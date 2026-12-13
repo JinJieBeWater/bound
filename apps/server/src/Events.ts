@@ -1,21 +1,51 @@
-import type { BookEvent } from "@bunsho/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
 import * as Stream from "effect/Stream";
 
+/** What changed in the open book. */
+export type BookEvent =
+  /** The server wrote this file (a save, a structure edit, an accepted draft change, a restore). */
+  | { readonly _tag: "Written"; readonly path: string }
+  /** A file changed outside the app; its text was committed as 外部改动. */
+  | { readonly _tag: "DocumentChanged"; readonly path: string }
+  /** book.json changed outside the app. */
+  | { readonly _tag: "PlanChanged" }
+  /** A `draft/*` branch appeared, moved or went away. */
+  | { readonly _tag: "DraftsChanged" }
+  | { readonly _tag: "Committed"; readonly sha: string; readonly author: string; readonly paths: ReadonlyArray<string> };
+
+const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
 const make = Effect.gen(function* () {
   const pubsub = yield* PubSub.unbounded<BookEvent>();
   return {
     publish: (event: BookEvent) => PubSub.publish(pubsub, event),
-    /** Events from now on, for one listener (a test, an rpc stream). */
+    /** Events from now on, for one listener. */
     subscribe: PubSub.subscribe(pubsub),
-    stream: Stream.fromPubSub(pubsub),
+    /**
+     * `compute` now, and again after each event `relevant` picks; equal consecutive values are dropped.
+     * The subscription starts before the first value, so no change slips between them.
+     */
+    watch: <A, E, R>(compute: Effect.Effect<A, E, R>, relevant: (event: BookEvent) => boolean) =>
+      Stream.unwrap(
+        Effect.gen(function* () {
+          const subscription = yield* PubSub.subscribe(pubsub);
+          const first = yield* compute;
+          return Stream.concat(
+            Stream.succeed(first),
+            Stream.fromSubscription(subscription).pipe(
+              Stream.filter(relevant),
+              Stream.mapEffect(() => compute),
+            ),
+          ).pipe(Stream.changesWith<A>(sameJson));
+        }),
+      ),
   };
 });
 
-/** Changes in the open book that clients should hear about. */
+/** Changes in the open book, for the watch streams clients read state from. */
 export class Events extends Context.Service<Events, Effect.Success<typeof make>>()("bunsho/Events") {
   static readonly layer = Layer.effect(Events, make);
 }

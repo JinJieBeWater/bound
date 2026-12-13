@@ -1,14 +1,16 @@
 import { describe, expect, it } from "@effect/vitest";
-import type { BookEvent } from "@bunsho/contracts";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as PubSub from "effect/PubSub";
+import { Drafts } from "./Drafts.ts";
+import { History } from "./History.ts";
 import * as BookLayout from "./BookLayout.ts";
-import { Events } from "./Events.ts";
+import { type BookEvent, Events } from "./Events.ts";
 import { Git } from "./Git.ts";
 import { Manuscript, Writer } from "./Manuscript.ts";
 import { Plan } from "./Plan.ts";
 import { classifyPath } from "./Watcher.ts";
-import { ServerTestLayer, tempBook, writeFile } from "./testing.ts";
+import { ServerTestLayer, tempBook, watching, writeFile } from "./testing.ts";
 
 const CHAPTER = "chapters/夜雨入城.md";
 
@@ -75,6 +77,24 @@ describe("Watcher", () => {
       const { dir, git, events } = yield* setup;
       yield* git.run(dir, ["branch", "draft/claude-proofread"]);
       yield* takeUntil(events, "DraftsChanged");
+    }).pipe(Effect.provide(ServerTestLayer), Effect.scoped),
+  );
+});
+
+describe("watch streams", () => {
+  it.effect("a document's text follows an outside edit, the drafts list a new branch, versions a commit", () =>
+    Effect.gen(function* () {
+      const { dir, git, manuscript } = yield* setup;
+      const texts = yield* watching(manuscript.watch({ path: CHAPTER, part: "body" }), 2);
+      const drafts = yield* watching((yield* Drafts).watch, 2);
+      const versions = yield* watching((yield* History).watchVersions(CHAPTER), 2);
+
+      yield* writeFile(dir, CHAPTER, BookLayout.formatChapter({ outline: "", title: "夜雨入城", body: "外面写的。\n" }));
+      expect(yield* Fiber.join(texts)).toEqual(["", "外面写的。\n"]);
+      expect(((yield* Fiber.join(versions))[1] ?? [])[0]?.author).toBe("外部改动");
+
+      yield* git.run(dir, ["branch", "draft/claude-proofread"]);
+      expect((yield* Fiber.join(drafts)).map((list) => list.map((d) => d.branch))).toEqual([[], ["draft/claude-proofread"]]);
     }).pipe(Effect.provide(ServerTestLayer), Effect.scoped),
   );
 });

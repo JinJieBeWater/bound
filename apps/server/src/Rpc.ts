@@ -1,6 +1,7 @@
 import { BunshoRpcs, ServerFailure } from "@bunsho/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
 import { HttpRouter } from "effect/http";
 import { RpcSerialization, RpcServer } from "effect/rpc";
 import { BunServices } from "@effect/platform-bun";
@@ -18,6 +19,8 @@ import { Watcher } from "./Watcher.ts";
 export const VERSION = "0.1.0";
 
 /** A failure the writer cannot fix from the app (git, the disk) reaches the client as a message, not a crash. */
+const toFailure = (defect: unknown): Stream.Stream<never, ServerFailure> =>
+  Stream.fail(new ServerFailure({ message: String(defect) }));
 const serve = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(Effect.catchDefect((defect) => Effect.fail(new ServerFailure({ message: String(defect) }))));
 
@@ -29,7 +32,6 @@ export const RpcHandlers = BunshoRpcs.toLayer(
     const history = yield* History;
     const drafts = yield* Drafts;
     const search = yield* Search;
-    const events = yield* Events;
 
     return {
       ServerInfo: () => Effect.succeed({ version: VERSION }),
@@ -39,7 +41,7 @@ export const RpcHandlers = BunshoRpcs.toLayer(
       OpenBook: ({ dir }) => serve(library.open(dir)),
       CloseBook: () => serve(library.close),
 
-      GetPlan: () => serve(plan.get),
+      WatchPlan: () => plan.watch.pipe(Stream.catchDefect(toFailure)),
       CreateVolume: (input) => serve(plan.createVolume(input)),
       RenameVolume: (input) => serve(plan.renameVolume(input)),
       DeleteVolume: (input) => serve(plan.deleteVolume(input)),
@@ -49,17 +51,17 @@ export const RpcHandlers = BunshoRpcs.toLayer(
       MoveChapter: (input) => serve(plan.moveChapter(input)),
       DeleteChapter: (input) => serve(plan.deleteChapter(input)),
 
-      ReadDocument: (input) => serve(manuscript.read(input)),
+      WatchDocument: (input) => manuscript.watch(input).pipe(Stream.catchDefect(toFailure)),
       ApplyChange: (input) => serve(manuscript.applyChange({ ...input, source: Writer })),
       CommitPending: () => serve(manuscript.commitWriting()),
 
-      Versions: ({ path }) => serve(history.versions(path)),
+      WatchVersions: ({ path }) => history.watchVersions(path).pipe(Stream.catchDefect(toFailure)),
       TextAt: (input) => serve(history.textAt(input)),
       Compare: (input) => serve(history.compare(input)),
       RestoreHunks: (input) => serve(history.restoreHunks(input)),
       Restore: (input) => serve(history.restore(input)),
 
-      ListDrafts: () => serve(drafts.list),
+      WatchDrafts: () => drafts.watch.pipe(Stream.catchDefect(toFailure)),
       OpenDraft: ({ branch }) => serve(drafts.open(branch)),
       AcceptChange: ({ branch, id }) => serve(drafts.accept(branch, id)),
       RejectChange: ({ branch, id }) => serve(drafts.reject(branch, id)),
@@ -67,7 +69,6 @@ export const RpcHandlers = BunshoRpcs.toLayer(
 
       Search: ({ query }) => serve(search.search(query)),
 
-      Events: () => events.stream,
     };
   }),
 );

@@ -16,6 +16,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import { CurrentBook } from "./Book.ts";
 import * as BookLayout from "./BookLayout.ts";
+import { Events } from "./Events.ts";
 import { Git, type NameStatus } from "./Git.ts";
 import { Manuscript } from "./Manuscript.ts";
 import * as Prose from "./Prose.ts";
@@ -61,6 +62,7 @@ const make = Effect.gen(function* () {
   const current = yield* CurrentBook;
   const manuscript = yield* Manuscript;
   const lock = yield* Semaphore.make(1);
+  const events = yield* Events;
 
   const stateFile = (dir: string, branch: string) =>
     path.join(dir, BookLayout.APP_DIR, "drafts", `${branch.replaceAll("/", "__")}.json`);
@@ -211,7 +213,15 @@ const make = Effect.gen(function* () {
       return { draft, files, finished: false } satisfies DraftReview;
     });
 
-  return { list, open, accept, reject, discard };
+  return {
+    list,
+    /** The drafts now, and whenever a `draft/*` branch appears, moves or goes. */
+    watch: events.watch(list, (e) => e._tag === "DraftsChanged"),
+    open,
+    accept,
+    reject,
+    discard,
+  };
 });
 
 /** Agents' drafts (`draft/*` branches in worktrees), merged into the book one change at a time. */

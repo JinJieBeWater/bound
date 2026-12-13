@@ -1,6 +1,8 @@
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
 import { BunServices } from "@effect/platform-bun";
 import { Library } from "./Book.ts";
 import { ServicesLayer } from "./Rpc.ts";
@@ -30,3 +32,21 @@ export const writeFile = (dir: string, path: string, content: string) =>
 
 export const readFile = (dir: string, path: string) =>
   Effect.flatMap(Effect.service(FileSystem.FileSystem), (fs) => fs.readFileString(`${dir}/${path}`));
+
+/**
+ * Starts reading `n` values of a watch stream and returns once the first arrived (the stream is
+ * subscribed by then); join the fiber for all `n`.
+ */
+export const watching = <A, E, R>(stream: Stream.Stream<A, E, R>, n: number) =>
+  Effect.gen(function* () {
+    const started = yield* Deferred.make<void>();
+    const fiber = yield* stream.pipe(
+      Stream.tap(() => Deferred.succeed(started, undefined)),
+      Stream.take(n),
+      Stream.runCollect,
+      Effect.map((values) => Array.from(values)),
+      Effect.forkScoped,
+    );
+    yield* Deferred.await(started);
+    return fiber;
+  });

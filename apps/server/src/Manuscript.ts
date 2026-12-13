@@ -147,6 +147,7 @@ const make = Effect.gen(function* () {
           yield* fs.makeDirectory(pathService.dirname(full), { recursive: true }).pipe(Effect.orDie);
           yield* fs.writeFileString(full, content).pipe(Effect.orDie);
           lastWritten.set(input.path, content);
+          yield* events.publish({ _tag: "Written", path: input.path });
           pending.set(input.path, { source: keepOwner ? owner.source : input.source, content });
           if (input.source._tag === "Writer") {
             yield* FiberHandle.run(idle, Effect.sleep(IDLE_COMMIT).pipe(Effect.andThen(commitWriting())));
@@ -181,6 +182,7 @@ const make = Effect.gen(function* () {
             }
           }
           yield* commitFiles(dir, { files, author: yield* git.writer(dir), message });
+          for (const file of files) yield* events.publish({ _tag: "Written", path: file.path });
         }).pipe(Effect.orDie);
         return result;
       }).pipe(lock.withPermits(1)),
@@ -224,6 +226,11 @@ const make = Effect.gen(function* () {
     commitWriting,
     writeStructure,
     noticeChange,
+    /** Runs `effect` while no write is half done: a read of several files sees one state of the book. */
+    snapshot: <A, E, R>(effect: Effect.Effect<A, E, R>) => lock.withPermits(1)(effect),
+    /** A document part's text now, and after every write to its file, by the server or from outside. */
+    watch: (input: { path: string; part: DocumentPart }) =>
+      events.watch(read(input), (e) => (e._tag === "Written" || e._tag === "DocumentChanged") && e.path === input.path),
     resolve,
     /** Files written since their last commit, and by whom. */
     pendingSource: (path: string) => pending.get(path)?.source,

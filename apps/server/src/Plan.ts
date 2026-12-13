@@ -14,6 +14,7 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import { CurrentBook, decodeBookJson } from "./Book.ts";
 import * as BookLayout from "./BookLayout.ts";
+import { Events } from "./Events.ts";
 import { Git } from "./Git.ts";
 import { Manuscript } from "./Manuscript.ts";
 import * as Prose from "./Prose.ts";
@@ -29,6 +30,7 @@ const make = Effect.gen(function* () {
   const current = yield* CurrentBook;
   const manuscript = yield* Manuscript;
   const git = yield* Git;
+  const events = yield* Events;
 
   const readFile = (dir: string, file: string) =>
     fs.readFileString(path.join(dir, file)).pipe(Effect.map(BookLayout.normalize), Effect.option);
@@ -69,7 +71,7 @@ const make = Effect.gen(function* () {
       onDisk || volumes.some((v) => v.chapters.includes(name)),
     );
 
-  const get = Effect.gen(function* () {
+  const readPlan = Effect.gen(function* () {
     const { dir, book, volumes } = yield* readBook;
     let words = 0;
     const listed = new Set<string>();
@@ -119,6 +121,9 @@ const make = Effect.gen(function* () {
       words,
     } satisfies PlanView;
   });
+
+  /** The plan, read between writes (a structure edit writes several files). */
+  const get = manuscript.snapshot(readPlan);
 
   const createVolume = (input: { title: string }) =>
     edit(({ book, volumes }) =>
@@ -247,6 +252,8 @@ const make = Effect.gen(function* () {
 
   return {
     get,
+    /** The plan now, and after every change to the book's files (word counts follow saves). */
+    watch: events.watch(get, (e) => e._tag === "Written" || e._tag === "DocumentChanged" || e._tag === "PlanChanged"),
     createVolume,
     renameVolume,
     deleteVolume,

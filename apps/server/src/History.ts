@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { CurrentBook } from "./Book.ts";
 import * as BookLayout from "./BookLayout.ts";
+import { Events } from "./Events.ts";
 import { Git } from "./Git.ts";
 import { Manuscript, Writer } from "./Manuscript.ts";
 import * as Prose from "./Prose.ts";
@@ -14,6 +15,7 @@ const make = Effect.gen(function* () {
   const git = yield* Git;
   const current = yield* CurrentBook;
   const manuscript = yield* Manuscript;
+  const events = yield* Events;
 
   const versions = (path: string) =>
     Effect.gen(function* () {
@@ -62,7 +64,15 @@ const make = Effect.gen(function* () {
       return yield* manuscript.applyChange({ path: input.path, part: input.part, base: now, text, source: Writer });
     });
 
-  return { versions, textAt, compare, restoreHunks, restore };
+  return {
+    versions,
+    /** A file's versions now, and after every commit that touches it. */
+    watchVersions: (path: string) => events.watch(versions(path), (e) => e._tag === "Committed" && e.paths.includes(path)),
+    textAt,
+    compare,
+    restoreHunks,
+    restore,
+  };
 });
 
 /** Each file's versions, comparing them, and restoring a whole file or one paragraph. */

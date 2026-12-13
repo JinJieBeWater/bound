@@ -3,7 +3,6 @@ import { Rpc, RpcGroup } from "effect/rpc";
 import { DocumentPart } from "./book.ts";
 import { ChangeNotFound, Draft, DraftNotFound, DraftReview } from "./drafts.ts";
 import { FolderNotEmpty, NoBookOpen, NotABook, ServerFailure } from "./errors.ts";
-import { BookEvent } from "./events.ts";
 import { DiffSegment, Hunk, StaleChange, Version, VersionNotFound } from "./history.ts";
 import { ApplyChangeInput, ApplyResult, DocumentRef, InvalidPath } from "./manuscript.ts";
 import { InvalidName, NameTaken, NotInPlan, Plan, VolumeNotEmpty } from "./plan.ts";
@@ -39,6 +38,13 @@ const rpc = <const Tag extends string, P extends Schema.Struct.Fields, S extends
   success: S,
 ) => Rpc.make(tag, { payload, success, error: BunshoError });
 
+/** State that changes: the current value at once, then a new one after every change. */
+const watch = <const Tag extends string, P extends Schema.Struct.Fields, S extends Schema.Top>(
+  tag: Tag,
+  payload: P,
+  success: S,
+) => Rpc.make(tag, { payload, success, error: BunshoError, stream: true });
+
 /** A request without input. */
 const query = <const Tag extends string, S extends Schema.Top>(tag: Tag, success: S) =>
   Rpc.make(tag, { success, error: BunshoError });
@@ -51,7 +57,8 @@ export class BunshoRpcs extends RpcGroup.make(
   rpc("OpenBook", { dir: Schema.String }, OpenedBook),
   query("CloseBook", Schema.Void),
 
-  query("GetPlan", Plan),
+  /** The plan now, and again after every change. */
+  Rpc.make("WatchPlan", { success: Plan, error: BunshoError, stream: true }),
   rpc("CreateVolume", { title: Schema.String }, Schema.String),
   rpc("RenameVolume", { name: Schema.String, title: Schema.String }, Schema.String),
   rpc("DeleteVolume", { name: Schema.String }, Schema.Void),
@@ -61,18 +68,21 @@ export class BunshoRpcs extends RpcGroup.make(
   rpc("MoveChapter", { name: Schema.String, volume: Schema.String, index: Schema.Number }, Schema.Void),
   rpc("DeleteChapter", { name: Schema.String }, Schema.Void),
 
-  rpc("ReadDocument", DocumentRef.fields, Schema.String),
+  /** A document part's text now, and again after every write to its file (the server's or an outside edit). */
+  watch("WatchDocument", DocumentRef.fields, Schema.String),
   rpc("ApplyChange", ApplyChangeInput.fields, ApplyResult),
   /** Commits the writer's saved words now: on switching or closing a chapter. */
   query("CommitPending", Schema.Void),
 
-  rpc("Versions", { path: Schema.String }, Schema.Array(Version)),
+  /** A file's versions, newest first, now and after every commit touching it. */
+  watch("WatchVersions", { path: Schema.String }, Schema.Array(Version)),
   rpc("TextAt", VersionInput.fields, Schema.String),
   rpc("Compare", { path: Schema.String, part: DocumentPart, from: Schema.String, to: Schema.String }, Schema.Array(DiffSegment)),
   rpc("RestoreHunks", VersionInput.fields, Schema.Array(Hunk)),
   rpc("Restore", { ...VersionInput.fields, hunk: Schema.optional(Hunk) }, ApplyResult),
 
-  query("ListDrafts", Schema.Array(Draft)),
+  /** The drafts now, and whenever a draft branch appears, moves or goes. */
+  Rpc.make("WatchDrafts", { success: Schema.Array(Draft), error: BunshoError, stream: true }),
   rpc("OpenDraft", { branch: Schema.String }, DraftReview),
   rpc("AcceptChange", { branch: Schema.String, id: Schema.String }, DraftReview),
   rpc("RejectChange", { branch: Schema.String, id: Schema.String }, DraftReview),
@@ -80,6 +90,4 @@ export class BunshoRpcs extends RpcGroup.make(
 
   rpc("Search", { query: Schema.String }, Schema.Array(SearchHit)),
 
-  /** Changes in the open book, from now on. */
-  Rpc.make("Events", { success: BookEvent, stream: true }),
 ) {}
