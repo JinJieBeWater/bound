@@ -1,0 +1,23 @@
+{
+  "name": "@bunsho/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check-types": "tsc --noEmit",
+    "dev": "bun src/main.ts"
+  },
+  "dependencies": {
+    "@bunsho/contracts": "workspace:*",
+    "@effect/platform-bun": "catalog:",
+    "diff": "catalog:",
+    "effect": "catalog:",
+    "node-diff3": "catalog:",
+    "yaml": "catalog:"
+  },
+  "devDependencies": {
+    "@bunsho/config": "workspace:*",
+    "@effect/vitest": "catalog:",
+    "@types/bun": "catalog:",
+    "typescript": "catalog:"
+  }
+}

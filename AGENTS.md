@@ -67,7 +67,7 @@ An empty database is a bad test. Seed your sandbox with a copy of real data inst
 
 ## Verifying
 
-- Fast check: `bun run check`. One test file: `bunx vp test <path>`.
+- Fast check: `bun run check`. One test file: `bunx --bun vp test <path>` (tests run under Bun, as the server does).
 
 - Test behavior that can break, such as orchestration, protocol translation, auth and permission guards, persistence and migrations, external-format parsing, race fixes, and the logic a bug fix changed. Leave out tests for what types already guarantee, trivial logic, copy text, smoke runs, mock-call mirrors, callback wiring, and props rendered to static markup.
 - Extend before you add. When an existing test or table covers the behavior, add a row or an assertion there. Write a new test only when no case fits.

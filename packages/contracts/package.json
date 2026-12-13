@@ -1,0 +1,18 @@
+{
+  "name": "@bunsho/contracts",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@bunsho/config": "workspace:*",
+    "typescript": "catalog:"
+  }
+}

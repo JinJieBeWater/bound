@@ -1,10 +1,22 @@
 {
   "name": "bunsho",
   "private": true,
-  "workspaces": [
-    "apps/*",
-    "packages/*"
-  ],
+  "workspaces": {
+    "packages": [
+      "apps/*",
+      "packages/*"
+    ],
+    "catalog": {
+      "effect": "4.2.1",
+      "@effect/platform-bun": "4.2.1",
+      "@effect/vitest": "4.2.1",
+      "@types/bun": "^1.3.0",
+      "typescript": "^6.0.3",
+      "diff": "9.0.0",
+      "node-diff3": "4.0.0",
+      "yaml": "2.9.1"
+    }
+  },
   "type": "module",
   "scripts": {
     "dev": "vp run -r dev",
@@ -14,7 +26,8 @@
     "lint": "vp lint",
     "format": "vp fmt",
     "staged": "vp staged",
-    "hooks:setup": "vp config"
+    "hooks:setup": "vp config",
+    "test": "bunx --bun vp test"
   },
   "dependencies": {
     "zod": "^4.6.7"
@@ -26,7 +39,8 @@
     "typescript": "^6.0.3",
     "varlock": "1.25.0",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.0",
-    "vite-plus": "1.9.0"
+    "vite-plus": "1.9.0",
+    "@effect/vitest": "catalog:"
   },
   "overrides": {
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.0"
