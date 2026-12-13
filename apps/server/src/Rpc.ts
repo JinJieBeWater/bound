@@ -1,8 +1,96 @@
+import { BunshoRpcs, ServerFailure } from "@bunsho/contracts";
 import * as Effect from "effect/Effect";
-import { BunshoRpcs } from "@bunsho/contracts";
+import * as Layer from "effect/Layer";
+import { HttpRouter } from "effect/http";
+import { RpcSerialization, RpcServer } from "effect/rpc";
+import { BunServices } from "@effect/platform-bun";
+import { CurrentBook, Library } from "./Book.ts";
+import { Drafts } from "./Drafts.ts";
+import { Events } from "./Events.ts";
+import { Git } from "./Git.ts";
+import { History } from "./History.ts";
+import { Manuscript, Writer } from "./Manuscript.ts";
+import { Plan } from "./Plan.ts";
+import { Search } from "./Search.ts";
+import { Settings } from "./Settings.ts";
+import { Watcher } from "./Watcher.ts";
 
 export const VERSION = "0.1.0";
 
-export const RpcHandlers = BunshoRpcs.toLayer({
-  ServerInfo: () => Effect.succeed({ version: VERSION }),
-});
+/** A failure the writer cannot fix from the app (git, the disk) reaches the client as a message, not a crash. */
+const serve = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  effect.pipe(Effect.catchDefect((defect) => Effect.fail(new ServerFailure({ message: String(defect) }))));
+
+export const RpcHandlers = BunshoRpcs.toLayer(
+  Effect.gen(function* () {
+    const library = yield* Library;
+    const plan = yield* Plan;
+    const manuscript = yield* Manuscript;
+    const history = yield* History;
+    const drafts = yield* Drafts;
+    const search = yield* Search;
+    const events = yield* Events;
+
+    return {
+      ServerInfo: () => Effect.succeed({ version: VERSION }),
+
+      RecentBooks: () => serve(library.recent),
+      CreateBook: (input) => serve(library.create(input)),
+      OpenBook: ({ dir }) => serve(library.open(dir)),
+      CloseBook: () => serve(library.close),
+
+      GetPlan: () => serve(plan.get),
+      CreateVolume: (input) => serve(plan.createVolume(input)),
+      RenameVolume: (input) => serve(plan.renameVolume(input)),
+      DeleteVolume: (input) => serve(plan.deleteVolume(input)),
+      MoveVolume: (input) => serve(plan.moveVolume(input)),
+      CreateChapter: (input) => serve(plan.createChapter(input)),
+      RenameChapter: (input) => serve(plan.renameChapter(input)),
+      MoveChapter: (input) => serve(plan.moveChapter(input)),
+      DeleteChapter: (input) => serve(plan.deleteChapter(input)),
+
+      ReadDocument: (input) => serve(manuscript.read(input)),
+      ApplyChange: (input) => serve(manuscript.applyChange({ ...input, source: Writer })),
+      CommitPending: () => serve(manuscript.commitPending()),
+
+      Versions: ({ path }) => serve(history.versions(path)),
+      TextAt: (input) => serve(history.textAt(input)),
+      Compare: (input) => serve(history.compare(input)),
+      RestoreHunks: (input) => serve(history.restoreHunks(input)),
+      Restore: (input) => serve(history.restore(input)),
+
+      ListDrafts: () => serve(drafts.list),
+      OpenDraft: ({ branch }) => serve(drafts.open(branch)),
+      AcceptChange: ({ branch, id }) => serve(drafts.accept(branch, id)),
+      RejectChange: ({ branch, id }) => serve(drafts.reject(branch, id)),
+      DiscardDraft: ({ branch }) => serve(drafts.discard(branch)),
+
+      Search: ({ query }) => serve(search.search(query)),
+
+      Events: () => events.stream,
+    };
+  }),
+);
+
+/** Every service of one server process, over the settings file at `settingsPath`. */
+export const ServicesLayer = (settingsPath: string) =>
+  Layer.mergeAll(Library.layer, Plan.layer, History.layer, Drafts.layer, Search.layer).pipe(
+    Layer.provideMerge(Watcher.layer),
+    Layer.provideMerge(Manuscript.layer),
+    Layer.provideMerge(Events.layer),
+    Layer.provideMerge(CurrentBook.layer),
+    Layer.provideMerge(Settings.layer(settingsPath)),
+    Layer.provideMerge(Git.layer),
+    Layer.provideMerge(BunServices.layer),
+  );
+
+/** The `/rpc` websocket route with every handler; needs an `HttpServer`. */
+export const RpcRoute = (settingsPath: string) =>
+  HttpRouter.serve(
+    RpcServer.layerHttp({ group: BunshoRpcs, path: "/rpc", protocol: "websocket" }).pipe(
+      Layer.provide(RpcHandlers),
+      Layer.provide(RpcSerialization.layerJson),
+    ),
+    { disableListenLog: true, disableLogger: true },
+  ).pipe(Layer.provide(ServicesLayer(settingsPath)));
+

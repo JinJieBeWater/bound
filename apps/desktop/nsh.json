@@ -1,0 +1,13 @@
+{
+  "name": "bunsho",
+  "id": "dev.bunsho.app",
+  "version": "0.1.0",
+  "build": 1,
+  "capabilities": {
+    "network": { "hosts": ["127.0.0.1"] },
+    "process": {
+      "execute": ["asset:/@bunsho/bunsho-server", "bun"],
+      "env": ["BUNSHO_SERVER_ENTRY"]
+    }
+  }
+}

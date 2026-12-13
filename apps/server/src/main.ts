@@ -1,15 +1,9 @@
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { HttpRouter, HttpServer } from "effect/http";
-import { RpcSerialization, RpcServer } from "effect/rpc";
+import { HttpServer } from "effect/http";
 import { BunHttpServer, BunRuntime } from "@effect/platform-bun";
-import { BunshoRpcs } from "@bunsho/contracts";
-import { RpcHandlers } from "./Rpc.ts";
-
-const RpcRoute = RpcServer.layerHttp({ group: BunshoRpcs, path: "/rpc", protocol: "websocket" }).pipe(
-  Layer.provide(RpcHandlers),
-  Layer.provide(RpcSerialization.layerJson),
-);
+import { RpcRoute } from "./Rpc.ts";
+import { defaultSettingsPath } from "./Settings.ts";
 
 // The desktop app reads the port from this line.
 const AnnouncePort = Layer.effectDiscard(
@@ -19,7 +13,7 @@ const AnnouncePort = Layer.effectDiscard(
   }),
 );
 
-// The app holds our stdin open; when it quits or dies, stdin ends and we shut down cleanly.
+// The app holds our stdin open; when it quits or dies, stdin ends and we shut down, committing pending words.
 const stdinClosed = new Promise<void>((resolve) => {
   process.stdin.on("end", resolve);
   process.stdin.on("close", resolve);
@@ -27,7 +21,7 @@ const stdinClosed = new Promise<void>((resolve) => {
 });
 const ParentGone = Effect.promise(() => stdinClosed);
 
-const Main = HttpRouter.serve(RpcRoute, { disableListenLog: true, disableLogger: true }).pipe(
+const Main = RpcRoute(process.env.BUNSHO_SETTINGS ?? defaultSettingsPath()).pipe(
   Layer.merge(AnnouncePort),
   Layer.provide(BunHttpServer.layer({ port: 0, hostname: "127.0.0.1" })),
 );

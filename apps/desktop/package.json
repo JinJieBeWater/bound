@@ -1,0 +1,14 @@
+{
+  "name": "@bunsho/desktop",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun run --cwd ../server build && nsh package --target macos",
+    "check-types": "nsh check",
+    "dev": "bun run --cwd ../server build && BUNSHO_SERVER_ENTRY=$(cd ../server && pwd)/src/main.ts nsh run"
+  },
+  "dependencies": {
+    "@bunsho/contracts": "workspace:*",
+    "effect": "catalog:"
+  }
+}

@@ -1,4 +1,7 @@
 import { describe, expect, it, onTestFinished } from "@effect/vitest";
+import * as fs from "node:fs/promises";
+import * as os from "node:os";
+import * as path from "node:path";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { RpcClient, RpcSerialization } from "effect/rpc";
@@ -20,7 +23,14 @@ async function readPort(stdout: ReadableStream<Uint8Array>): Promise<number> {
 
 describe("server process", () => {
   it("serves rpc over a localhost websocket and exits when stdin closes", async () => {
-    const child = Bun.spawn(["bun", entry], { stdin: "pipe", stdout: "pipe", stderr: "inherit" });
+    const home = await fs.mkdtemp(path.join(os.tmpdir(), "bunsho-home-"));
+    onTestFinished(() => fs.rm(home, { recursive: true, force: true }));
+    const child = Bun.spawn(["bun", entry], {
+      stdin: "pipe",
+      stdout: "pipe",
+      stderr: "inherit",
+      env: { ...process.env, BUNSHO_SETTINGS: path.join(home, "settings.json") },
+    });
     onTestFinished(() => child.kill());
     const port = await readPort(child.stdout);
 

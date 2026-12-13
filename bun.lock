@@ -18,6 +18,13 @@
         "vite-plus": "1.9.0",
       },
     },
+    "apps/desktop": {
+      "name": "@bunsho/desktop",
+      "dependencies": {
+        "@bunsho/contracts": "workspace:*",
+        "effect": "catalog:",
+      },
+    },
     "apps/server": {
       "name": "@bunsho/server",
       "dependencies": {
@@ -75,6 +82,8 @@
     "@bunsho/config": ["@bunsho/config@workspace:packages/config"],
 
     "@bunsho/contracts": ["@bunsho/contracts@workspace:packages/contracts"],
+
+    "@bunsho/desktop": ["@bunsho/desktop@workspace:apps/desktop"],
 
     "@bunsho/server": ["@bunsho/server@workspace:apps/server"],
 

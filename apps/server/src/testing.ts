@@ -2,29 +2,14 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import { BunServices } from "@effect/platform-bun";
-import { CurrentBook, Library } from "./Book.ts";
-import { Events } from "./Events.ts";
-import { Git } from "./Git.ts";
-import { Manuscript } from "./Manuscript.ts";
-import { Drafts } from "./Drafts.ts";
-import { History } from "./History.ts";
-import { Plan } from "./Plan.ts";
-import { Search } from "./Search.ts";
-import { Settings } from "./Settings.ts";
-import { Watcher } from "./Watcher.ts";
+import { Library } from "./Book.ts";
+import { ServicesLayer } from "./Rpc.ts";
 
-/** Services over a fresh temp home; every test makes its own books in temp folders. */
+/** Every service, over a fresh temp home; every test makes its own books in temp folders. */
 export const ServerTestLayer = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const home = yield* fs.makeTempDirectoryScoped({ prefix: "bunsho-home-" });
-  return Layer.mergeAll(Library.layer, Plan.layer, History.layer, Drafts.layer, Search.layer).pipe(
-    Layer.provideMerge(Watcher.layer),
-    Layer.provideMerge(Manuscript.layer),
-    Layer.provideMerge(Events.layer),
-    Layer.provideMerge(CurrentBook.layer),
-    Layer.provideMerge(Settings.layer(`${home}/settings.json`)),
-    Layer.provideMerge(Git.layer),
-  );
+  return ServicesLayer(`${home}/settings.json`);
 }).pipe(Layer.unwrap, Layer.provideMerge(BunServices.layer));
 
 /** A new, open book in a temp folder. */

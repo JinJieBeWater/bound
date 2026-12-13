@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "check-types": "tsc --noEmit",
-    "dev": "bun src/main.ts"
+    "dev": "bun src/main.ts",
+    "build": "bun build --compile src/main.ts --outfile ../desktop/@bunsho/bunsho-server"
   },
   "dependencies": {
     "@bunsho/contracts": "workspace:*",

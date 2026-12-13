@@ -1,0 +1,51 @@
+import { BunshoRpcs } from "@bunsho/contracts";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import { RpcClient, RpcSerialization } from "effect/rpc";
+import * as Socket from "effect/socket/Socket";
+import process from "process";
+// The compiled server ships inside the app. `process.spawn` runs only bundled files named
+// `asset:/@<package>/<file>`, hence the `@bunsho` folder.
+import bundledServer from "../@bunsho/bunsho-server?url";
+
+export interface RunningServer {
+  readonly port: number;
+  /** Ends the server; it commits pending words first. It also exits by itself when the app dies (stdin closes). */
+  readonly stop: () => void;
+}
+
+/** Starts the server: the bundled one in the packaged app, `bun <BUNSHO_SERVER_ENTRY>` in development. */
+export function startServer(onLog: (line: string) => void): Promise<RunningServer> {
+  const entry = process.env.BUNSHO_SERVER_ENTRY;
+  const child = entry
+    ? process.spawn("bun", [entry], { lines: true, stdin: "pipe" })
+    : process.spawn(bundledServer, [], { lines: true, stdin: "pipe" });
+  return new Promise((resolve, reject) => {
+    child.on("stdout", (line) => {
+      const listening = /^LISTENING (\d+)$/.exec(line);
+      if (listening) resolve({ port: Number(listening[1]), stop: () => child.kill() });
+      else onLog(line);
+    });
+    child.on("stderr", onLog);
+    child.on("exit", (result) => reject(new Error(`server exited: ${JSON.stringify(result)}`)));
+  });
+}
+
+/** The rpc client layer for a server on `port`. */
+export const ServerProtocol = (port: number) =>
+  RpcClient.layerProtocolSocket().pipe(
+    Layer.provide(Socket.layerWebSocket(`ws://127.0.0.1:${port}/rpc`)),
+    Layer.provide(Socket.layerWebSocketConstructorGlobal),
+    Layer.provide(RpcSerialization.layerJson),
+  );
+
+export const makeClient = RpcClient.make(BunshoRpcs);
+
+/** One request to the server, for the verification client. */
+export const serverInfo = (port: number) =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const client = yield* makeClient;
+      return yield* client.ServerInfo();
+    }).pipe(Effect.scoped, Effect.provide(ServerProtocol(port))),
+  );

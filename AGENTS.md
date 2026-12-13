@@ -56,6 +56,7 @@ Surfaces here: the NSH desktop app, the Effect server, and the book folder as an
 ## Dev servers
 
 - The NSH CLI (`nsh` 0.9) is not on npm; it must be installed on the host.
+- `bun run --cwd apps/desktop dev` compiles the server into `apps/desktop/@bunsho/` (the app needs the file to bundle) and runs the app against `bun apps/server/src/main.ts`; the bundled server only runs in a packaged app. The desktop app's test needs a real host: `nsh test apps/desktop --target macos` with `BUNSHO_SERVER_ENTRY` set.
 
 - Stop what you started, by the PID you tracked. See "Killing by pattern".
 - Run dev servers and builds from your own shell so they end with your session. Do not detach them with `systemd-run`, `nohup`, `setsid`, or `tmux` unless the user asks for one that outlives the session. Detached servers ran for weeks and filled RAM and swap.
@@ -118,7 +119,9 @@ The Effect 4 server (Bun, compiled to one binary) is the only process that write
 
 ## Where code lives
 
-- `apps/desktop` - NSH (TSX on QuickJS). No `Intl`, no file watching, no listening sockets: anything that needs them belongs in the server.
+- `apps/desktop` - NSH (TSX on QuickJS). No `Intl`, no file watching, no listening sockets: anything that needs them belongs in the server. For now only a verification client; the screens wait for the frontend design.
+- `apps/server` - the Effect services; `Rpc.ts` maps each rpc to one service method. Tests make books in temp folders.
+- `packages/contracts` - the rpc group and every schema that crosses the websocket.
 
 - `.repos/` - vendored read-only references. Prefer their patterns over invented ones. Never edit or import from them. Refresh one when you bump the dependency it mirrors.
 
