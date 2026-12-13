@@ -14,7 +14,7 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
-import { CurrentBook } from "./Book.ts";
+import { Book } from "./Book.ts";
 import * as BookLayout from "./BookLayout.ts";
 import { Events } from "./Events.ts";
 import { Git, type NameStatus } from "./Git.ts";
@@ -59,102 +59,100 @@ const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const git = yield* Git;
-  const current = yield* CurrentBook;
+  const { dir } = yield* Book;
   const manuscript = yield* Manuscript;
   const lock = yield* Semaphore.make(1);
   const events = yield* Events;
 
-  const stateFile = (dir: string, branch: string) =>
+  const stateFile = (branch: string) =>
     path.join(dir, BookLayout.APP_DIR, "drafts", `${branch.replaceAll("/", "__")}.json`);
 
-  const loadState = (dir: string, branch: string, head: string) =>
-    fs.readFileString(stateFile(dir, branch)).pipe(
+  const loadState = (branch: string, head: string) =>
+    fs.readFileString(stateFile(branch)).pipe(
       Effect.flatMap(decodeState),
       // A draft the agent added commits to since is reviewed afresh; accepted text already in the files merges as a no-op.
       Effect.map((s): ReviewState => (s.head === head ? { head, changes: { ...s.changes } } : { head, changes: {} })),
       Effect.orElseSucceed((): ReviewState => ({ head, changes: {} })),
     );
 
-  const saveState = (dir: string, branch: string, state: ReviewState) =>
-    Effect.gen(function* () {
-      const file = stateFile(dir, branch);
-      yield* fs.makeDirectory(path.dirname(file), { recursive: true });
-      yield* fs.writeFileString(file, JSON.stringify(state));
-    }).pipe(Effect.orDie);
+  const saveState = Effect.fn("Drafts.saveState")(function* (branch: string, state: ReviewState) {
+    const file = stateFile(branch);
+    yield* fs.makeDirectory(path.dirname(file), { recursive: true });
+    yield* fs.writeFileString(file, JSON.stringify(state));
+  });
 
-  const list = Effect.gen(function* () {
-    const { dir } = yield* current.get;
-    const branches = yield* git.listBranches(dir, DRAFT_PREFIX).pipe(Effect.orDie);
+  const list = Effect.fn("Drafts.list")(function* () {
+    const branches = yield* git.listBranches(dir, DRAFT_PREFIX);
     const drafts: Draft[] = [];
     for (const branch of branches) {
-      const base = yield* git.mergeBase(dir, "HEAD", branch.name).pipe(Effect.orDie);
+      const base = yield* git.mergeBase(dir, "HEAD", branch.name);
       drafts.push({ branch: branch.name, ...parseDraftBranch(branch.name), base, head: branch.sha });
     }
     return drafts;
   });
 
   const findDraft = (branch: string) =>
-    Effect.flatMap(list, (drafts) => {
+    Effect.flatMap(list(), (drafts) => {
       const draft = drafts.find((d) => d.branch === branch);
       return draft ? Effect.succeed(draft) : Effect.fail(new DraftNotFound({ branch }));
     });
 
-  const showOrEmpty = (dir: string, rev: string, file: string) =>
-    Effect.map(git.show(dir, rev, file).pipe(Effect.orDie), (content) =>
+  const showOrEmpty = (rev: string, file: string) =>
+    Effect.map(git.show(dir, rev, file), (content) =>
       content._tag === "Some" ? BookLayout.normalize(content.value) : "",
     );
 
   /** The draft's files and changes, with the review's decisions. */
-  const review = (draft: Draft, state: ReviewState) =>
-    Effect.gen(function* () {
-      const { dir } = yield* current.get;
-      const entries = yield* git.diffNameStatus(dir, draft.base, draft.head).pipe(Effect.orDie);
-      const files: DraftFile[] = [];
-      for (const entry of entries) {
-        const { kind, reason } = classify(entry);
-        const changes: DraftChange[] = [];
-        if (kind !== "unsupported") {
-          const from = yield* showOrEmpty(dir, draft.base, entry.path);
-          const to = yield* showOrEmpty(dir, draft.head, entry.path);
-          const hunks =
-            kind === "add"
-              ? [{ fromStart: 0, fromEnd: 1, toStart: 0, toEnd: to.split("\n").length, fromText: "", toText: to }]
-              : Prose.paragraphHunks(from, to);
-          hunks.forEach((hunk, i) => {
-            const id = `${entry.path}#${i}`;
-            changes.push({ id, path: entry.path, hunk, diff: Prose.diffChars(hunk.fromText, hunk.toText), state: state.changes[id] ?? "open" });
-          });
-        }
-        files.push({ path: entry.path, kind, ...(reason ? { reason } : {}), changes });
+  const review = Effect.fn("Drafts.review")(function* (draft: Draft, state: ReviewState) {
+    const entries = yield* git.diffNameStatus(dir, draft.base, draft.head);
+    const files: DraftFile[] = [];
+    for (const entry of entries) {
+      const { kind, reason } = classify(entry);
+      const changes: DraftChange[] = [];
+      if (kind !== "unsupported") {
+        const from = yield* showOrEmpty(draft.base, entry.path);
+        const to = yield* showOrEmpty(draft.head, entry.path);
+        const hunks =
+          kind === "add"
+            ? [{ fromStart: 0, fromEnd: 1, toStart: 0, toEnd: to.split("\n").length, fromText: "", toText: to }]
+            : Prose.paragraphHunks(from, to);
+        hunks.forEach((hunk, i) => {
+          const id = `${entry.path}#${i}`;
+          changes.push({ id, path: entry.path, hunk, diff: Prose.diffChars(hunk.fromText, hunk.toText), state: state.changes[id] ?? "open" });
+        });
       }
-      return files;
-    });
+      files.push({ path: entry.path, kind, ...(reason ? { reason } : {}), changes });
+    }
+    return files;
+  });
 
-  const finish = (dir: string, draft: Draft, files: ReadonlyArray<DraftFile>) =>
-    Effect.gen(function* () {
-      const touched = files.filter((f) => f.changes.some((c) => c.state === "accepted")).map((f) => f.path);
-      if (touched.length > 0) yield* manuscript.commitPending(touched);
-      const worktrees = yield* git.worktreeList(dir).pipe(Effect.orDie);
-      for (const worktree of worktrees.filter((w) => w.branch === draft.branch)) {
-        yield* git.worktreeRemove(dir, worktree.path).pipe(Effect.orDie);
-      }
-      yield* git.worktreePrune(dir).pipe(Effect.orDie);
-      yield* git.deleteBranch(dir, draft.branch).pipe(Effect.orDie);
-      yield* fs.remove(stateFile(dir, draft.branch), { force: true }).pipe(Effect.orDie);
-    });
+  const finish = Effect.fn("Drafts.finish")(function* (draft: Draft, files: ReadonlyArray<DraftFile>) {
+    const touched = files.filter((f) => f.changes.some((c) => c.state === "accepted")).map((f) => f.path);
+    if (touched.length > 0) yield* manuscript.commitPending(touched);
+    const worktrees = yield* git.worktreeList(dir);
+    for (const worktree of worktrees.filter((w) => w.branch === draft.branch)) {
+      yield* git.worktreeRemove(dir, worktree.path);
+    }
+    yield* git.worktreePrune(dir);
+    yield* git.deleteBranch(dir, draft.branch);
+    yield* fs.remove(stateFile(draft.branch), { force: true });
+    yield* Effect.logInfo(`草稿处理完：${draft.branch}`);
+  });
 
   /** Applies `decide` to the review, then finishes the draft once no change is open. */
-  const update = (branch: string, decide: (files: ReadonlyArray<DraftFile>, state: ReviewState) => Effect.Effect<void, ChangeNotFound>) =>
+  const update = <E>(
+    branch: string,
+    decide: (draft: Draft, files: ReadonlyArray<DraftFile>, state: ReviewState) => Effect.Effect<void, E>,
+  ) =>
     lock.withPermits(1)(
       Effect.gen(function* () {
-        const { dir } = yield* current.get;
         const draft = yield* findDraft(branch);
-        const state = yield* loadState(dir, branch, draft.head);
-        yield* decide(yield* review(draft, state), state);
-        yield* saveState(dir, branch, state);
+        const state = yield* loadState(branch, draft.head);
+        yield* decide(draft, yield* review(draft, state), state);
+        yield* saveState(branch, state);
         const files = yield* review(draft, state);
         const finished = files.every((f) => f.changes.every((c) => c.state !== "open"));
-        if (finished) yield* finish(dir, draft, files);
+        if (finished) yield* finish(draft, files);
         return { draft, files, finished } satisfies DraftReview;
       }),
     );
@@ -164,59 +162,54 @@ const make = Effect.gen(function* () {
     return change ? Effect.succeed(change) : Effect.fail(new ChangeNotFound({ id }));
   };
 
-  const accept = (branch: string, id: string) =>
-    Effect.gen(function* () {
-      const draft = yield* findDraft(branch);
-      const { dir } = yield* current.get;
-      return yield* update(branch, (files, state) =>
-        Effect.gen(function* () {
-          const change = yield* findChange(files, id);
-          if (change.state !== "open") return;
-          const base = yield* showOrEmpty(dir, draft.base, change.path);
-          // Merging base → base+this change into the file as it is now keeps the writer's words written meanwhile.
-          const result = yield* manuscript
-            .applyChange({
-              path: change.path,
-              part: "whole",
-              base,
-              text: Prose.applyHunk(base, change.hunk),
-              source: { _tag: "Agent", agent: draft.agent, draft: draft.branch },
-            })
-            .pipe(Effect.orDie);
-          state.changes[id] = result._tag === "Saved" ? "accepted" : "stale";
-        }),
-      );
-    });
+  const accept = Effect.fn("Drafts.accept")(function* (branch: string, id: string) {
+    return yield* update(branch, (draft, files, state) =>
+      Effect.gen(function* () {
+        const change = yield* findChange(files, id);
+        if (change.state !== "open") return;
+        const base = yield* showOrEmpty(draft.base, change.path);
+        // Merging base → base+this change into the file as it is now keeps the writer's words written meanwhile.
+        const result = yield* manuscript.applyChange({
+          path: change.path,
+          part: "whole",
+          base,
+          text: Prose.applyHunk(base, change.hunk),
+          source: { _tag: "Agent", agent: draft.agent, draft: draft.branch },
+        });
+        state.changes[id] = result._tag === "Saved" ? "accepted" : "stale";
+      }),
+    );
+  });
 
-  const reject = (branch: string, id: string) =>
-    update(branch, (files, state) =>
+  const reject = Effect.fn("Drafts.reject")(function* (branch: string, id: string) {
+    return yield* update(branch, (_draft, files, state) =>
       Effect.map(findChange(files, id), (change) => {
         if (change.state === "open") state.changes[id] = "rejected";
       }),
     );
+  });
 
   /** Drops what is still open; accepted changes stay and are committed as the agent. */
-  const discard = (branch: string) =>
-    update(branch, (files, state) =>
+  const discard = Effect.fn("Drafts.discard")(function* (branch: string) {
+    return yield* update(branch, (_draft, files, state) =>
       Effect.sync(() => {
         for (const change of files.flatMap((f) => f.changes)) {
           if (change.state === "open") state.changes[change.id] = "rejected";
         }
       }),
     );
+  });
 
-  const open = (branch: string) =>
-    Effect.gen(function* () {
-      const { dir } = yield* current.get;
-      const draft = yield* findDraft(branch);
-      const files = yield* review(draft, yield* loadState(dir, branch, draft.head));
-      return { draft, files, finished: false } satisfies DraftReview;
-    });
+  const open = Effect.fn("Drafts.open")(function* (branch: string) {
+    const draft = yield* findDraft(branch);
+    const files = yield* review(draft, yield* loadState(branch, draft.head));
+    return { draft, files, finished: false } satisfies DraftReview;
+  });
 
   return {
     list,
     /** The drafts now, and whenever a `draft/*` branch appears, moves or goes. */
-    watch: events.watch(list, (e) => e._tag === "DraftsChanged"),
+    watch: () => events.watch(list(), (e) => e._tag === "DraftsChanged"),
     open,
     accept,
     reject,

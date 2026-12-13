@@ -120,7 +120,7 @@ The Effect 4 server (Bun, compiled to one binary) is the only process that write
 ## Where code lives
 
 - `apps/desktop` - NSH (TSX on QuickJS). No `Intl`, no file watching, no listening sockets: anything that needs them belongs in the server. For now only a verification client; the screens wait for the frontend design.
-- `apps/server` - the Effect services; `Rpc.ts` maps each rpc to one service method. Tests make books in temp folders.
+- `apps/server` - the Effect services; `Rpc.ts` maps each rpc to one service method and turns git and disk failures into contract errors. Services that work on a book belong in `BookLayer` (`Library.ts`): built when the book opens, released when it closes. Tests make books in temp folders (`BookTestLayer`).
 - `packages/contracts` - the rpc group and every schema that crosses the websocket.
 
 - `.repos/` - vendored read-only references. Prefer their patterns over invented ones. Never edit or import from them. Refresh one when you bump the dependency it mirrors.

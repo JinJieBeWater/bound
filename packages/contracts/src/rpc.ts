@@ -2,7 +2,7 @@ import * as Schema from "effect/Schema";
 import { Rpc, RpcGroup } from "effect/rpc";
 import { DocumentPart } from "./book.ts";
 import { ChangeNotFound, Draft, DraftNotFound, DraftReview } from "./drafts.ts";
-import { FolderNotEmpty, NoBookOpen, NotABook, ServerFailure } from "./errors.ts";
+import { DiskFailed, FolderNotEmpty, GitFailed, InvalidBookJson, NoBookOpen, NotABook, ServerFailure } from "./errors.ts";
 import { DiffSegment, Hunk, StaleChange, Version, VersionNotFound } from "./history.ts";
 import { ApplyChangeInput, ApplyResult, DocumentRef, InvalidPath } from "./manuscript.ts";
 import { InvalidName, NameTaken, NotInPlan, Plan, VolumeNotEmpty } from "./plan.ts";
@@ -25,6 +25,9 @@ export const BunshoError = Schema.Union([
   VersionNotFound,
   DraftNotFound,
   ChangeNotFound,
+  InvalidBookJson,
+  GitFailed,
+  DiskFailed,
   ServerFailure,
 ]);
 export type BunshoError = typeof BunshoError.Type;

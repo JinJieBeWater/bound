@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
-import { CurrentBook } from "./Book.ts";
+import { Book } from "./Book.ts";
 import * as BookLayout from "./BookLayout.ts";
 
 const MAX_HITS = 500;
@@ -29,44 +29,41 @@ function findIn(text: string, query: string, at: { path: string; part: DocumentP
 const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const current = yield* CurrentBook;
+  const { dir } = yield* Book;
 
   /** The book's Markdown files, sorted; hidden folders (`.git`, `.novel`) are not walked. */
-  const markdownFiles = (dir: string) =>
-    Effect.gen(function* () {
-      const files: string[] = [];
-      for (const entry of yield* fs.readDirectory(dir)) {
-        if (entry.startsWith(".")) continue;
-        const info = yield* fs.stat(path.join(dir, entry));
-        if (info.type === "Directory") {
-          const nested = yield* fs.readDirectory(path.join(dir, entry), { recursive: true });
-          files.push(...nested.filter((e) => e.endsWith(".md")).map((e) => `${entry}/${e}`));
-        } else if (entry.endsWith(".md")) {
-          files.push(entry);
-        }
+  const markdownFiles = Effect.gen(function* () {
+    const files: string[] = [];
+    for (const entry of yield* fs.readDirectory(dir)) {
+      if (entry.startsWith(".")) continue;
+      const info = yield* fs.stat(path.join(dir, entry));
+      if (info.type === "Directory") {
+        const nested = yield* fs.readDirectory(path.join(dir, entry), { recursive: true });
+        files.push(...nested.filter((e) => e.endsWith(".md")).map((e) => `${entry}/${e}`));
+      } else if (entry.endsWith(".md")) {
+        files.push(entry);
       }
-      return files.sort();
-    });
+    }
+    return files.sort();
+  });
 
   /** Searches every chapter (body and outline), outline and note of the book, in memory. */
-  const search = (query: string) =>
-    Effect.gen(function* () {
-      const { dir } = yield* current.get;
-      const hits: SearchHit[] = [];
-      if (query.trim() === "") return hits;
-      for (const file of yield* markdownFiles(dir)) {
-        const raw = yield* fs.readFileString(path.join(dir, file));
-        if (file.startsWith(`${BookLayout.CHAPTERS_DIR}/`)) {
-          const chapter = BookLayout.parseChapter(raw);
-          findIn(chapter.outline, query, { path: file, part: "outline" }, hits);
-          findIn(chapter.body, query, { path: file, part: "body" }, hits);
-        } else {
-          findIn(BookLayout.normalize(raw), query, { path: file, part: "whole" }, hits);
-        }
-        if (hits.length >= MAX_HITS) break;
+  const search = Effect.fn("Search.search")(function* (query: string) {
+    const hits: SearchHit[] = [];
+    if (query.trim() === "") return hits;
+    for (const file of yield* markdownFiles) {
+      const raw = yield* fs.readFileString(path.join(dir, file));
+      if (file.startsWith(`${BookLayout.CHAPTERS_DIR}/`)) {
+        const chapter = BookLayout.parseChapter(raw);
+        findIn(chapter.outline, query, { path: file, part: "outline" }, hits);
+        findIn(chapter.body, query, { path: file, part: "body" }, hits);
+      } else {
+        findIn(BookLayout.normalize(raw), query, { path: file, part: "whole" }, hits);
       }
-      return hits;
-    }).pipe(Effect.orDie);
+      if (hits.length >= MAX_HITS) break;
+    }
+    return hits;
+  });
 
   return { search };
 });

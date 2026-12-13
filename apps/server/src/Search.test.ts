@@ -1,14 +1,15 @@
 import { describe, expect, it } from "@effect/vitest";
+import { Book } from "./Book.ts";
 import * as Effect from "effect/Effect";
 import { Manuscript, Writer } from "./Manuscript.ts";
 import { Plan } from "./Plan.ts";
 import { Search } from "./Search.ts";
-import { ServerTestLayer, tempBook, writeFile } from "./testing.ts";
+import { BookTestLayer, writeFile } from "./testing.ts";
 
 describe("Search", () => {
   it.effect("finds text in bodies, outlines, notes and outlines of volumes, with positions in each part", () =>
     Effect.gen(function* () {
-      const { dir } = yield* tempBook();
+      const { dir } = yield* Book;
       const plan = yield* Plan;
       const manuscript = yield* Manuscript;
       yield* plan.createVolume({ title: "卷一" });
@@ -27,17 +28,17 @@ describe("Search", () => {
         ["volumes/卷一.md", "whole", 0, 0],
       ]);
       expect(hits[1]?.snippet).toBe("陆沉走进城门。");
-    }).pipe(Effect.provide(ServerTestLayer), Effect.scoped),
+    }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
 
   it.effect("matches Latin letters in any case, and returns nothing for an empty query", () =>
     Effect.gen(function* () {
-      yield* tempBook();
+      yield* Book;
       const manuscript = yield* Manuscript;
       yield* manuscript.applyChange({ path: "notes/设定.md", part: "whole", base: "", text: "系统叫 System。\n", source: Writer });
       const search = yield* Search;
       expect((yield* search.search("system")).map((h) => h.column)).toEqual([4]);
       expect(yield* search.search("  ")).toEqual([]);
-    }).pipe(Effect.provide(ServerTestLayer), Effect.scoped),
+    }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
 });

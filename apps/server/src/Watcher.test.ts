@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
+import { Book } from "./Book.ts";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as PubSub from "effect/PubSub";
@@ -10,7 +11,7 @@ import { Git } from "./Git.ts";
 import { Manuscript, Writer } from "./Manuscript.ts";
 import { Plan } from "./Plan.ts";
 import { classifyPath } from "./Watcher.ts";
-import { ServerTestLayer, tempBook, watching, writeFile } from "./testing.ts";
+import { BookTestLayer, watching, writeFile } from "./testing.ts";
 
 const CHAPTER = "chapters/夜雨入城.md";
 
@@ -23,7 +24,7 @@ const takeUntil = <T extends BookEvent["_tag"]>(sub: PubSub.Subscription<BookEve
   });
 
 const setup = Effect.gen(function* () {
-  const { dir } = yield* tempBook();
+  const { dir } = yield* Book;
   const plan = yield* Plan;
   yield* plan.createVolume({ title: "卷一" });
   yield* plan.createChapter({ volume: "卷一", title: "夜雨入城" });
@@ -58,7 +59,7 @@ describe("Watcher", () => {
       expect(external?.author).toBe("外部改动");
       expect(writer?.author).toBe((yield* git.writer(dir)).name);
       expect(yield* manuscript.read({ path: CHAPTER, part: "body" })).toBe("作者的字。\n外部编辑器加的一句。\n");
-    }).pipe(Effect.provide(ServerTestLayer), Effect.scoped),
+    }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
 
   it.effect("does not take the server's own writes for outside ones", () =>
@@ -69,7 +70,7 @@ describe("Watcher", () => {
       yield* writeFile(dir, "notes/外部.md", "外部。\n");
       yield* takeUntil(events, "DocumentChanged", (e) => e.path === "notes/外部.md");
       expect((yield* git.logFollow(dir, CHAPTER)).map((v) => v.author)).not.toContain("外部改动");
-    }).pipe(Effect.provide(ServerTestLayer), Effect.scoped),
+    }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
 
   it.effect("hears a new draft branch", () =>
@@ -77,7 +78,7 @@ describe("Watcher", () => {
       const { dir, git, events } = yield* setup;
       yield* git.run(dir, ["branch", "draft/claude-proofread"]);
       yield* takeUntil(events, "DraftsChanged");
-    }).pipe(Effect.provide(ServerTestLayer), Effect.scoped),
+    }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
 });
 
@@ -86,7 +87,7 @@ describe("watch streams", () => {
     Effect.gen(function* () {
       const { dir, git, manuscript } = yield* setup;
       const texts = yield* watching(manuscript.watch({ path: CHAPTER, part: "body" }), 2);
-      const drafts = yield* watching((yield* Drafts).watch, 2);
+      const drafts = yield* watching((yield* Drafts).watch(), 2);
       const versions = yield* watching((yield* History).watchVersions(CHAPTER), 2);
 
       yield* writeFile(dir, CHAPTER, BookLayout.formatChapter({ outline: "", title: "夜雨入城", body: "外面写的。\n" }));
@@ -95,6 +96,6 @@ describe("watch streams", () => {
 
       yield* git.run(dir, ["branch", "draft/claude-proofread"]);
       expect((yield* Fiber.join(drafts)).map((list) => list.map((d) => d.branch))).toEqual([[], ["draft/claude-proofread"]]);
-    }).pipe(Effect.provide(ServerTestLayer), Effect.scoped),
+    }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
 });

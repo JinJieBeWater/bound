@@ -40,7 +40,7 @@ describe("server process", () => {
       stdin: "pipe",
       stdout: "pipe",
       stderr: "inherit",
-      env: { ...process.env, BUNSHO_SETTINGS: path.join(home, "settings.json") },
+      env: { ...process.env, BUNSHO_DATA_DIR: home },
     });
     onTestFinished(() => child.kill());
     const { port, token } = await readAnnouncement(child.stdout);
@@ -65,5 +65,6 @@ describe("server process", () => {
 
     child.stdin.end();
     expect(await child.exited).toBe(0);
+    expect(await fs.readdir(home)).toContain("server.log");
   });
 });

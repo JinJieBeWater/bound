@@ -11,32 +11,37 @@ const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(SettingsJson));
 
 const MAX_RECENT = 10;
 
-export const defaultSettingsPath = () => `${process.env.HOME ?? "."}/Library/Application Support/bunsho/settings.json`;
+/** Where the app keeps what is not part of any book: settings and the server log. */
+export const defaultDataDir = () => `${process.env.HOME ?? "."}/Library/Application Support/bunsho`;
 
-const make = (file: string) =>
+const make = (dataDir: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
+    const file = path.join(dataDir, "settings.json");
 
+    // A missing or unreadable settings file starts the app with none.
     const read = fs.readFileString(file).pipe(
       Effect.flatMap(decode),
       Effect.orElseSucceed((): SettingsJson => ({ recentBooks: [] })),
     );
-    const write = (settings: SettingsJson) =>
-      fs.makeDirectory(path.dirname(file), { recursive: true }).pipe(
-        Effect.andThen(fs.writeFileString(file, `${JSON.stringify(settings, null, 2)}\n`)),
-      );
+    const write = Effect.fn("Settings.write")(function* (settings: SettingsJson) {
+      yield* fs.makeDirectory(dataDir, { recursive: true });
+      yield* fs.writeFileString(file, `${JSON.stringify(settings, null, 2)}\n`);
+    });
 
     return {
-      recentBooks: Effect.map(read, (s) => s.recentBooks),
-      addRecentBook: (dir: string) =>
-        Effect.flatMap(read, (s) =>
-          write({ ...s, recentBooks: [dir, ...s.recentBooks.filter((d) => d !== dir)].slice(0, MAX_RECENT) }),
-        ),
+      recentBooks: Effect.fn("Settings.recentBooks")(function* () {
+        return (yield* read).recentBooks;
+      }),
+      addRecentBook: Effect.fn("Settings.addRecentBook")(function* (dir: string) {
+        const settings = yield* read;
+        yield* write({ ...settings, recentBooks: [dir, ...settings.recentBooks.filter((d) => d !== dir)].slice(0, MAX_RECENT) });
+      }),
     };
   });
 
-/** App settings that are not part of any book, in a JSON file under Application Support. */
+/** App settings that are not part of any book, in `settings.json` in the app's data folder. */
 export class Settings extends Context.Service<Settings, Effect.Success<ReturnType<typeof make>>>()("bunsho/Settings") {
-  static readonly layer = (file: string) => Layer.effect(Settings, make(file));
+  static readonly layer = (dataDir: string) => Layer.effect(Settings, make(dataDir));
 }

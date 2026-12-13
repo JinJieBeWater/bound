@@ -18,8 +18,10 @@ import { watching } from "./testing.ts";
 const connect = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const home = yield* fs.makeTempDirectoryScoped({ prefix: "bunsho-home-" });
+  // Made before the server, so it is removed after the server closed the book in it.
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "bunsho-book-" });
   const server = yield* Layer.build(
-    RpcRoute({ settingsPath: `${home}/settings.json`, token: "test-token" }).pipe(Layer.provideMerge(BunHttpServer.layer({ port: 0, hostname: "127.0.0.1" }))),
+    RpcRoute({ dataDir: home, token: "test-token" }).pipe(Layer.provideMerge(BunHttpServer.layer({ port: 0, hostname: "127.0.0.1" }))),
   );
   const { address } = Context.get(server, HttpServer.HttpServer);
   if (address._tag === "UnixPathAddress") throw new Error("expected a tcp address");
@@ -31,7 +33,7 @@ const connect = Effect.gen(function* () {
     ),
   );
   const client = yield* RpcClient.make(BunshoRpcs).pipe(Effect.provide(protocol));
-  return { client, root: yield* fs.makeTempDirectoryScoped({ prefix: "bunsho-book-" }) };
+  return { client, root };
 });
 
 describe("rpc", () => {
@@ -68,4 +70,46 @@ describe("rpc", () => {
       expect(invalid._tag).toBe("InvalidPath");
     }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
   );
+
+  it.live("tells the client what failed: git, the disk, or a broken book.json", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const { client, root } = yield* connect;
+      const dir = `${root}/夜行`;
+      yield* client.CreateBook({ dir, title: "夜行" });
+      yield* client.ApplyChange({ path: "notes/人物.md", part: "whole", base: "", text: "陆沉。\n" });
+
+      // Another git holding HEAD's lock makes our commit fail.
+      yield* fs.writeFileString(`${dir}/.git/HEAD.lock`, "");
+      expect(yield* Effect.flip(client.CommitPending())).toMatchObject({ _tag: "GitFailed" });
+      yield* fs.remove(`${dir}/.git/HEAD.lock`);
+
+      yield* fs.makeDirectory(`${dir}/notes/地图.md`);
+      const disk = yield* Effect.flip(client.ApplyChange({ path: "notes/地图.md", part: "whole", base: "", text: "城。\n" }));
+      expect(disk).toMatchObject({ _tag: "DiskFailed", path: `${dir}/notes/地图.md` });
+
+      yield* fs.writeFileString(`${dir}/book.json`, "{ broken");
+      expect(yield* Effect.flip(client.CreateVolume({ title: "卷一" }))).toMatchObject({ _tag: "InvalidBookJson" });
+    }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
+  );
+
+  it.live("opening another book ends the first book's streams, and the next book starts clean", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const { client, root } = yield* connect;
+      yield* client.CreateBook({ dir: `${root}/甲`, title: "甲" });
+      const plans = yield* watching(client.WatchPlan(), 100);
+      yield* client.ApplyChange({ path: "notes/人物.md", part: "whole", base: "", text: "陆沉。\n" });
+
+      const other = `${root}/乙`;
+      yield* client.CreateBook({ dir: other, title: "乙" });
+      expect(new Set((yield* Fiber.join(plans)).map((p) => p.title))).toEqual(new Set(["甲"]));
+
+      // The same words written from outside into the other book are its own external change, not 甲's save.
+      const versions = yield* watching(client.WatchVersions({ path: "notes/人物.md" }), 2);
+      yield* fs.writeFileString(`${other}/notes/人物.md`, "陆沉。\n");
+      expect((yield* Fiber.join(versions)).map((list) => list.map((v) => v.author))).toEqual([[], ["外部改动"]]);
+    }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
+  );
 });
+

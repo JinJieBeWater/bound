@@ -1,5 +1,6 @@
 import {
   type BookJson,
+  InvalidBookJson,
   InvalidName,
   NameTaken,
   NotInPlan,
@@ -11,11 +12,12 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import { CurrentBook, decodeBookJson } from "./Book.ts";
+import { Book, decodeBookJson } from "./Book.ts";
 import * as BookLayout from "./BookLayout.ts";
 import { Events } from "./Events.ts";
-import { Git } from "./Git.ts";
+import { type CommitFile, Git } from "./Git.ts";
 import { Manuscript } from "./Manuscript.ts";
 import * as Prose from "./Prose.ts";
 
@@ -27,28 +29,32 @@ const clampIndex = (index: number | undefined, length: number) =>
 const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const current = yield* CurrentBook;
+  const { dir } = yield* Book;
   const manuscript = yield* Manuscript;
   const git = yield* Git;
   const events = yield* Events;
 
-  const readFile = (dir: string, file: string) =>
-    fs.readFileString(path.join(dir, file)).pipe(Effect.map(BookLayout.normalize), Effect.option);
+  /** A book file's text; none when it does not exist. */
+  const readFile = (file: string) =>
+    fs.readFileString(path.join(dir, file)).pipe(
+      Effect.map((text) => Option.some(BookLayout.normalize(text))),
+      Effect.catchIf(
+        (e) => e.reason._tag === "NotFound",
+        () => Effect.succeed(Option.none<string>()),
+      ),
+    );
 
-  const readBookIn = (dir: string) =>
-    Effect.gen(function* () {
-      const raw = yield* fs.readFileString(path.join(dir, BookLayout.BOOK_JSON)).pipe(Effect.orDie);
-      const book = yield* decodeBookJson(raw).pipe(Effect.orDie);
-      const volumes: Volumes = book.volumes.map((v) => ({ name: v.name, chapters: [...v.chapters] }));
-      return { dir, book, volumes };
-    });
-
-  const readBook = Effect.flatMap(current.get, ({ dir }) => readBookIn(dir));
+  const readBook = Effect.gen(function* () {
+    const raw = yield* fs.readFileString(path.join(dir, BookLayout.BOOK_JSON));
+    const book = yield* decodeBookJson(raw).pipe(Effect.mapError((e) => new InvalidBookJson({ reason: e.message })));
+    const volumes: Volumes = book.volumes.map((v) => ({ name: v.name, chapters: [...v.chapters] }));
+    return { book, volumes };
+  });
 
   /** Reads book.json, decides the edit and writes it in one step under the manuscript lock. */
   const edit = <A, E>(
-    decide: (book: Effect.Success<ReturnType<typeof readBookIn>>) => Effect.Effect<{ files: Array<{ path: string; content: string | null }>; message: string; result: A }, E>,
-  ) => manuscript.writeStructure((dir) => Effect.flatMap(readBookIn(dir), decide));
+    decide: (book: Effect.Success<typeof readBook>) => Effect.Effect<{ files: Array<CommitFile>; message: string; result: A }, E>,
+  ) => manuscript.writeStructure(Effect.flatMap(readBook, decide));
 
   const bookFile = (book: BookJson, volumes: Volumes) => ({
     path: BookLayout.BOOK_JSON,
@@ -66,13 +72,13 @@ const make = Effect.gen(function* () {
       Effect.mapError(() => new NotInPlan({ name })),
     );
 
-  const chapterTaken = (dir: string, volumes: Volumes, name: string) =>
-    Effect.map(fs.exists(path.join(dir, BookLayout.chapterPath(name))).pipe(Effect.orDie), (onDisk) =>
+  const chapterTaken = (volumes: Volumes, name: string) =>
+    Effect.map(fs.exists(path.join(dir, BookLayout.chapterPath(name))), (onDisk) =>
       onDisk || volumes.some((v) => v.chapters.includes(name)),
     );
 
   const readPlan = Effect.gen(function* () {
-    const { dir, book, volumes } = yield* readBook;
+    const { book, volumes } = yield* readBook;
     let words = 0;
     const listed = new Set<string>();
     const planVolumes = [];
@@ -81,26 +87,29 @@ const make = Effect.gen(function* () {
       for (const name of volume.chapters) {
         listed.add(name);
         const file = BookLayout.chapterPath(name);
-        const raw = yield* readFile(dir, file);
+        const raw = yield* readFile(file);
         const chapter = raw._tag === "Some" ? BookLayout.parseChapter(raw.value) : { outline: "", body: "" };
         const count = Prose.countWords(chapter.body);
         words += count;
         chapters.push({ name, path: file, outline: chapter.outline, words: count, missing: raw._tag === "None" });
       }
       const volumeFile = BookLayout.volumePath(volume.name);
-      const outline = yield* readFile(dir, volumeFile);
+      const outline = yield* readFile(volumeFile);
       planVolumes.push({ name: volume.name, path: volumeFile, outline: outline._tag === "Some" ? outline.value : "", chapters });
     }
-    const onDisk = yield* fs.readDirectory(path.join(dir, BookLayout.CHAPTERS_DIR)).pipe(Effect.orElseSucceed(() => []));
+    const onDisk = yield* fs.readDirectory(path.join(dir, BookLayout.CHAPTERS_DIR)).pipe(
+      Effect.catchIf(
+        (e) => e.reason._tag === "NotFound",
+        () => Effect.succeed([]),
+      ),
+    );
     const unlisted = onDisk
       .filter((f) => f.endsWith(".md"))
       .map((f) => f.slice(0, -3))
       .filter((name) => !listed.has(name))
       .sort();
     // Chapters deleted at some point and not back on disk: restorable from their history.
-    const removed = yield* git
-      .run(dir, ["log", "--diff-filter=D", "--format=", "--name-only", "--", `${BookLayout.CHAPTERS_DIR}/`])
-      .pipe(Effect.orDie);
+    const removed = yield* git.run(dir, ["log", "--diff-filter=D", "--format=", "--name-only", "--", `${BookLayout.CHAPTERS_DIR}/`]);
     const onDiskNames = new Set(onDisk.filter((f) => f.endsWith(".md")).map((f) => f.slice(0, -3)));
     const deleted = [
       ...new Set(
@@ -111,7 +120,7 @@ const make = Effect.gen(function* () {
           .filter((name) => !onDiskNames.has(name)),
       ),
     ];
-    const master = yield* readFile(dir, BookLayout.MASTER_OUTLINE);
+    const master = yield* readFile(BookLayout.MASTER_OUTLINE);
     return {
       title: book.title,
       master: { path: BookLayout.MASTER_OUTLINE, text: master._tag === "Some" ? master.value : "" },
@@ -123,10 +132,12 @@ const make = Effect.gen(function* () {
   });
 
   /** The plan, read between writes (a structure edit writes several files). */
-  const get = manuscript.snapshot(readPlan);
+  const get = Effect.fn("Plan.get")(function* () {
+    return yield* manuscript.snapshot(readPlan);
+  });
 
-  const createVolume = (input: { title: string }) =>
-    edit(({ book, volumes }) =>
+  const createVolume = Effect.fn("Plan.createVolume")(function* (input: { title: string }) {
+    return yield* edit(({ book, volumes }) =>
       Effect.gen(function* () {
         const name = yield* nameFor(input.title);
         if (volumes.some((v) => v.name === name)) return yield* new NameTaken({ name });
@@ -138,14 +149,15 @@ const make = Effect.gen(function* () {
         };
       }),
     );
+  });
 
-  const renameVolume = (input: { name: string; title: string }) =>
-    edit(({ dir, book, volumes }) =>
+  const renameVolume = Effect.fn("Plan.renameVolume")(function* (input: { name: string; title: string }) {
+    return yield* edit(({ book, volumes }) =>
       Effect.gen(function* () {
         const volume = yield* findVolume(volumes, input.name);
         const name = yield* nameFor(input.title);
         if (name !== volume.name && volumes.some((v) => v.name === name)) return yield* new NameTaken({ name });
-        const outline = yield* readFile(dir, BookLayout.volumePath(volume.name));
+        const outline = yield* readFile(BookLayout.volumePath(volume.name));
         volume.name = name;
         return {
           files:
@@ -161,9 +173,10 @@ const make = Effect.gen(function* () {
         };
       }),
     );
+  });
 
-  const deleteVolume = (input: { name: string }) =>
-    edit(({ book, volumes }) =>
+  const deleteVolume = Effect.fn("Plan.deleteVolume")(function* (input: { name: string }) {
+    return yield* edit(({ book, volumes }) =>
       Effect.gen(function* () {
         const volume = yield* findVolume(volumes, input.name);
         if (volume.chapters.length > 0) return yield* new VolumeNotEmpty({ name: input.name });
@@ -174,9 +187,10 @@ const make = Effect.gen(function* () {
         };
       }),
     );
+  });
 
-  const moveVolume = (input: { name: string; index: number }) =>
-    edit(({ book, volumes }) =>
+  const moveVolume = Effect.fn("Plan.moveVolume")(function* (input: { name: string; index: number }) {
+    return yield* edit(({ book, volumes }) =>
       Effect.gen(function* () {
         const volume = yield* findVolume(volumes, input.name);
         const rest = volumes.filter((v) => v !== volume);
@@ -184,13 +198,14 @@ const make = Effect.gen(function* () {
         return { files: [bookFile(book, rest)], message: `调整卷顺序：${input.name}`, result: undefined };
       }),
     );
+  });
 
-  const createChapter = (input: { volume: string; title: string; index?: number }) =>
-    edit(({ dir, book, volumes }) =>
+  const createChapter = Effect.fn("Plan.createChapter")(function* (input: { volume: string; title: string; index?: number }) {
+    return yield* edit(({ book, volumes }) =>
       Effect.gen(function* () {
         const volume = yield* findVolume(volumes, input.volume);
         const name = yield* nameFor(input.title);
-        if (yield* chapterTaken(dir, volumes, name)) return yield* new NameTaken({ name });
+        if (yield* chapterTaken(volumes, name)) return yield* new NameTaken({ name });
         volume.chapters.splice(clampIndex(input.index, volume.chapters.length), 0, name);
         const content = BookLayout.formatChapter({ outline: "", title: input.title.trim(), body: "" });
         return {
@@ -200,14 +215,15 @@ const make = Effect.gen(function* () {
         };
       }),
     );
+  });
 
-  const renameChapter = (input: { name: string; title: string }) =>
-    edit(({ dir, book, volumes }) =>
+  const renameChapter = Effect.fn("Plan.renameChapter")(function* (input: { name: string; title: string }) {
+    return yield* edit(({ book, volumes }) =>
       Effect.gen(function* () {
         const volume = yield* findChapter(volumes, input.name);
         const name = yield* nameFor(input.title);
-        if (name !== input.name && (yield* chapterTaken(dir, volumes, name))) return yield* new NameTaken({ name });
-        const raw = yield* readFile(dir, BookLayout.chapterPath(input.name));
+        if (name !== input.name && (yield* chapterTaken(volumes, name))) return yield* new NameTaken({ name });
+        const raw = yield* readFile(BookLayout.chapterPath(input.name));
         const content = BookLayout.retitle(raw._tag === "Some" ? raw.value : "", input.title.trim());
         volume.chapters[volume.chapters.indexOf(input.name)] = name;
         return {
@@ -221,24 +237,26 @@ const make = Effect.gen(function* () {
         };
       }),
     );
+  });
 
   /** Moves a chapter to `index` in `volume`; a chapter file book.json does not list is put back this way. */
-  const moveChapter = (input: { name: string; volume: string; index: number }) =>
-    edit(({ dir, book, volumes }) =>
+  const moveChapter = Effect.fn("Plan.moveChapter")(function* (input: { name: string; volume: string; index: number }) {
+    return yield* edit(({ book, volumes }) =>
       Effect.gen(function* () {
         const to = yield* findVolume(volumes, input.volume);
         const from = volumes.find((v) => v.chapters.includes(input.name));
         if (from) from.chapters.splice(from.chapters.indexOf(input.name), 1);
-        else if (!(yield* fs.exists(path.join(dir, BookLayout.chapterPath(input.name))).pipe(Effect.orDie))) {
+        else if (!(yield* fs.exists(path.join(dir, BookLayout.chapterPath(input.name))))) {
           return yield* new NotInPlan({ name: input.name });
         }
         to.chapters.splice(clampIndex(input.index, to.chapters.length), 0, input.name);
         return { files: [bookFile(book, volumes)], message: `调整章顺序：${input.name}`, result: undefined };
       }),
     );
+  });
 
-  const deleteChapter = (input: { name: string }) =>
-    edit(({ book, volumes }) =>
+  const deleteChapter = Effect.fn("Plan.deleteChapter")(function* (input: { name: string }) {
+    return yield* edit(({ book, volumes }) =>
       Effect.gen(function* () {
         const volume = yield* findChapter(volumes, input.name);
         volume.chapters.splice(volume.chapters.indexOf(input.name), 1);
@@ -249,11 +267,12 @@ const make = Effect.gen(function* () {
         };
       }),
     );
+  });
 
   return {
     get,
     /** The plan now, and after every change to the book's files (word counts follow saves). */
-    watch: events.watch(get, (e) => e._tag === "Written" || e._tag === "DocumentChanged" || e._tag === "PlanChanged"),
+    watch: () => events.watch(get(), (e) => e._tag === "Written" || e._tag === "DocumentChanged" || e._tag === "PlanChanged"),
     createVolume,
     renameVolume,
     deleteVolume,

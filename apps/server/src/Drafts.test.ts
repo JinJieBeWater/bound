@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
+import { Book } from "./Book.ts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -6,7 +7,7 @@ import { Drafts } from "./Drafts.ts";
 import { Git } from "./Git.ts";
 import { Manuscript, Writer } from "./Manuscript.ts";
 import { Plan } from "./Plan.ts";
-import { readFile, ServerTestLayer, tempBook, writeFile } from "./testing.ts";
+import { readFile, BookTestLayer, writeFile } from "./testing.ts";
 
 const CHAPTER = "chapters/夜雨入城.md";
 const BRANCH = "draft/claude-proofread";
@@ -14,7 +15,7 @@ const body = "雨下的很急。他走进城门。\n\n守卫没有抬头。\n\n�
 
 /** A book with one committed chapter, and an agent's draft made the way the book's AGENTS.md says. */
 const bookWithDraft = Effect.gen(function* () {
-  const { dir } = yield* tempBook();
+  const { dir } = yield* Book;
   const plan = yield* Plan;
   const manuscript = yield* Manuscript;
   const git = yield* Git;
@@ -40,9 +41,9 @@ describe("Drafts", () => {
   it.effect("lists drafts by branch, with the agent from the branch name", () =>
     Effect.gen(function* () {
       const { drafts } = yield* bookWithDraft;
-      const [draft] = yield* drafts.list;
+      const [draft] = yield* drafts.list();
       expect(draft).toMatchObject({ branch: BRANCH, agent: "claude", task: "proofread" });
-    }).pipe(Effect.provide(ServerTestLayer), Effect.scoped),
+    }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
 
   it.effect("opens a draft as paragraph changes, a new note, and unsupported structure changes", () =>
@@ -59,7 +60,7 @@ describe("Drafts", () => {
       expect(byPath["notes/人物.md"]).toMatchObject({ kind: "add", changes: [{ state: "open" }] });
       expect(byPath["chapters/番外.md"]?.kind).toBe("unsupported");
       expect(review.finished).toBe(false);
-    }).pipe(Effect.provide(ServerTestLayer), Effect.scoped),
+    }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
 
   it.effect("merges accepted changes around the writer's unsaved words, commits as the agent, and cleans up", () =>
@@ -88,9 +89,9 @@ describe("Drafts", () => {
       expect(Option.getOrThrow(yield* git.show(dir, `${writerCommit!.sha}`, CHAPTER))).toContain("摸了摸怀里的信");
       expect((yield* git.run(dir, ["status", "--porcelain"])).stdout).toBe("");
 
-      expect(yield* drafts.list).toEqual([]);
+      expect(yield* drafts.list()).toEqual([]);
       expect(yield* fs.exists(worktree)).toBe(false);
-    }).pipe(Effect.provide(ServerTestLayer), Effect.scoped),
+    }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
 
   it.effect("marks a change stale when the writer rewrote the same sentence", () =>
@@ -102,7 +103,7 @@ describe("Drafts", () => {
       const after = yield* drafts.accept(BRANCH, first.id);
       expect(after.files.find((f) => f.path === CHAPTER)!.changes[0]!.state).toBe("stale");
       expect(yield* manuscript.read({ path: CHAPTER, part: "body" })).toContain("雨下个不停。");
-    }).pipe(Effect.provide(ServerTestLayer), Effect.scoped),
+    }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
 
   it.effect("discards a draft: open changes are dropped, the branch and worktree go", () =>
@@ -112,8 +113,8 @@ describe("Drafts", () => {
       yield* drafts.discard(BRANCH);
       expect(yield* manuscript.read({ path: CHAPTER, part: "body" })).toBe(body);
       expect((yield* git.logFollow(dir, CHAPTER)).length).toBe(before);
-      expect(yield* drafts.list).toEqual([]);
+      expect(yield* drafts.list()).toEqual([]);
       expect(yield* fs.exists(worktree)).toBe(false);
-    }).pipe(Effect.provide(ServerTestLayer), Effect.scoped),
+    }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
 });

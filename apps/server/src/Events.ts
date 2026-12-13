@@ -1,4 +1,5 @@
 import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
@@ -20,13 +21,19 @@ const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringif
 
 const make = Effect.gen(function* () {
   const pubsub = yield* PubSub.unbounded<BookEvent>();
+  const closed = yield* Deferred.make<void>();
+  // Closing the book ends every watch stream on it; clients subscribe again on the next book.
+  yield* Effect.addFinalizer(() => Deferred.succeed(closed, undefined));
+
   return {
-    publish: (event: BookEvent) => PubSub.publish(pubsub, event),
+    publish: Effect.fn("Events.publish")(function* (event: BookEvent) {
+      yield* PubSub.publish(pubsub, event);
+    }),
     /** Events from now on, for one listener. */
     subscribe: PubSub.subscribe(pubsub),
     /**
      * `compute` now, and again after each event `relevant` picks; equal consecutive values are dropped.
-     * The subscription starts before the first value, so no change slips between them.
+     * The subscription starts before the first value, so no change slips between them. Ends when the book closes.
      */
     watch: <A, E, R>(compute: Effect.Effect<A, E, R>, relevant: (event: BookEvent) => boolean) =>
       Stream.unwrap(
@@ -41,7 +48,7 @@ const make = Effect.gen(function* () {
             ),
           ).pipe(Stream.changesWith<A>(sameJson));
         }),
-      ),
+      ).pipe(Stream.interruptWhen(Deferred.await(closed))),
   };
 });
 

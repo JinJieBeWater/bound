@@ -2,11 +2,11 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
-import * as Option from "effect/Option";
-import { CurrentBook, Library } from "./Book.ts";
+import { Book } from "./Book.ts";
+import { Library } from "./Library.ts";
 import { Git } from "./Git.ts";
 import { Settings } from "./Settings.ts";
-import { ServerTestLayer as TestLayer } from "./testing.ts";
+import { AppTestLayer as TestLayer } from "./testing.ts";
 
 const tempDir = Effect.flatMap(Effect.service(FileSystem.FileSystem), (fs) => fs.makeTempDirectoryScoped({ prefix: "bunsho-book-" }));
 
@@ -27,8 +27,8 @@ describe("Library", () => {
       expect(log).toHaveLength(1);
       expect((yield* (yield* Git).run(dir, ["status", "--porcelain"])).stdout).toBe("");
 
-      expect((yield* (yield* CurrentBook).get).dir).toBe(dir);
-      expect(yield* library.recent).toEqual([dir]);
+      expect((yield* library.use(Book)).dir).toBe(dir);
+      expect(yield* library.recent()).toEqual([dir]);
     }).pipe(Effect.provide(TestLayer), Effect.scoped),
   );
 
@@ -53,8 +53,8 @@ describe("Library", () => {
       const exit = yield* Effect.exit(library.open(dir));
       expect(Exit.isFailure(exit) && exit.cause.toString()).toContain("NotABook");
       expect((yield* fs.readDirectory(dir)).sort()).toEqual(["book.json", "稿.md"]);
-      expect(Option.isNone(yield* (yield* CurrentBook).option)).toBe(true);
-      expect(yield* library.recent).toEqual([]);
+      expect((yield* Effect.flip(library.use(Book)))._tag).toBe("NoBookOpen");
+      expect(yield* library.recent()).toEqual([]);
     }).pipe(Effect.provide(TestLayer), Effect.scoped),
   );
 
@@ -65,7 +65,7 @@ describe("Library", () => {
       for (const dir of dirs) yield* settings.addRecentBook(dir);
       yield* settings.addRecentBook(dirs[3]!);
 
-      const recent = yield* settings.recentBooks;
+      const recent = yield* settings.recentBooks();
       expect(recent).toHaveLength(10);
       expect(recent[0]).toBe(dirs[3]);
       expect(recent[1]).toBe(dirs[11]);

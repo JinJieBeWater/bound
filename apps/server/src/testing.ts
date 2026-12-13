@@ -4,23 +4,27 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import { BunServices } from "@effect/platform-bun";
-import { Library } from "./Book.ts";
+import { type BookServices, Library } from "./Library.ts";
 import { ServicesLayer } from "./Rpc.ts";
 
-/** Every service, over a fresh temp home; every test makes its own books in temp folders. */
-export const ServerTestLayer = Effect.gen(function* () {
+/** The server's own services, over a fresh temp data folder; tests make their books in temp folders. */
+export const AppTestLayer = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
-  const home = yield* fs.makeTempDirectoryScoped({ prefix: "bunsho-home-" });
-  return ServicesLayer(`${home}/settings.json`);
+  return ServicesLayer(yield* fs.makeTempDirectoryScoped({ prefix: "bunsho-data-" }));
 }).pipe(Layer.unwrap, Layer.provideMerge(BunServices.layer));
 
-/** A new, open book in a temp folder. */
-export const tempBook = (title = "夜行") =>
+/** A new book 夜行 in a temp folder, open, with every service on it (`Book` holds its folder). */
+export const BookTestLayer = Layer.effectContext(
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
+    const library = yield* Library;
     const root = yield* fs.makeTempDirectoryScoped({ prefix: "bunsho-book-" });
-    return yield* (yield* Library).create({ dir: `${root}/${title}`, title });
-  });
+    yield* library.create({ dir: `${root}/夜行`, title: "夜行" });
+    // Close the book (committing pending words) before its temp folder goes.
+    yield* Effect.addFinalizer(() => Effect.ignore(library.close()));
+    return yield* library.use(Effect.context<BookServices>());
+  }),
+).pipe(Layer.provideMerge(AppTestLayer));
 
 export const writeFile = (dir: string, path: string, content: string) =>
   Effect.gen(function* () {
