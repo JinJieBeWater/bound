@@ -145,6 +145,28 @@ const make = Effect.gen(function* () {
       }),
     );
 
+  /** Structure edits (book.json, new, renamed or deleted files): written and committed at once, as the writer. */
+  const writeStructure = (input: { files: ReadonlyArray<{ path: string; content: string | null }>; message: string }) =>
+    Effect.flatMap(current.get, ({ dir }) =>
+      Effect.gen(function* () {
+        const paths = input.files.map((f) => f.path);
+        yield* commitPendingUnlocked(paths);
+        for (const file of input.files) {
+          const full = pathService.join(dir, file.path);
+          if (file.content === null) {
+            yield* fs.remove(full, { force: true });
+            lastWritten.delete(file.path);
+          } else {
+            yield* fs.makeDirectory(pathService.dirname(full), { recursive: true });
+            yield* fs.writeFileString(full, file.content);
+            lastWritten.set(file.path, file.content);
+          }
+        }
+        const sha = yield* git.commit(dir, { files: input.files, author: yield* git.writer(dir), message: input.message });
+        if (sha._tag === "Some") yield* PubSub.publish(commits, { sha: sha.value, source: Writer, paths });
+      }).pipe(Effect.orDie, lock.withPermits(1)),
+    );
+
   const read = (input: { path: string; part: DocumentPart }) =>
     Effect.gen(function* () {
       const { dir } = yield* current.get;
@@ -159,6 +181,7 @@ const make = Effect.gen(function* () {
     read,
     applyChange,
     commitPending,
+    writeStructure,
     resolve,
     /** Every commit the server makes from now on. */
     subscribeCommits: PubSub.subscribe(commits),

@@ -71,6 +71,18 @@ describe("readPart / replacePart", () => {
   });
 });
 
+describe("retitle", () => {
+  it("rewrites the heading and keeps the rest", () => {
+    const next = BookLayout.retitle(chapter, "雨夜进城");
+    expect(BookLayout.parseChapter(next)).toEqual({ ...BookLayout.parseChapter(chapter), title: "雨夜进城" });
+    expect(next.replace("雨夜进城", "夜雨入城")).toBe(chapter);
+  });
+
+  it("adds a heading to a file without one", () => {
+    expect(BookLayout.parseChapter(BookLayout.retitle("正文。\n", "新章"))).toEqual({ outline: "", title: "新章", body: "正文。\n" });
+  });
+});
+
 describe("names", () => {
   it.each([
     ["夜雨入城", "夜雨入城"],

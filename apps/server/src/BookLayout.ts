@@ -95,6 +95,17 @@ export function replacePart(raw: string, part: DocumentPart, partText: string): 
   return `---\n${doc.toString({ blockQuote: "literal" })}---\n${rest}`;
 }
 
+/** Sets the chapter's `# title` line, adding one when the file has none; the rest stays as it is. */
+export function retitle(raw: string, title: string): string {
+  const l = layout(raw);
+  const heading = `# ${title}\n`;
+  if (l.title !== "" || l.text.startsWith("# ", l.afterFrontmatter)) {
+    const lineEnd = l.text.indexOf("\n", l.afterFrontmatter);
+    return l.text.slice(0, l.afterFrontmatter) + heading + (lineEnd === -1 ? "\n" : l.text.slice(lineEnd + 1));
+  }
+  return l.text.slice(0, l.afterFrontmatter) + heading + "\n" + l.text.slice(l.afterFrontmatter);
+}
+
 /** The file name (without `.md`) for a chapter or volume title; undefined for a blank title. */
 export function fileNameFor(title: string): string | undefined {
   const name = title
