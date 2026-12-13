@@ -131,6 +131,7 @@ The Effect 4 server (Bun, compiled to one binary) is the only process that write
 - Server features are services; transports stay thin. An RPC handler, HTTP route, or MCP tool decodes input, calls one service method, and maps errors.
 - UI library components own their look. Pick a `variant` or `size`; do not restyle one with `className`. If none fits and the look is a generic concept, add a variant to the component; a look that belongs to one feature stays in that feature's own component. Layout classes (width, flex, margin, position) belong on the parent.
 - Inferred types over annotations. `any` is the enemy.
+- File names follow Effect and T3 Code: a module imported as a namespace or exporting one service is PascalCase after it (`import * as Prose from "./Prose.ts"`, `Manuscript.ts`); entry points, helpers and the contracts' schema files are camelCase; a test takes its file's name.
 - Default to no comment. Write one only for a constraint, an external quirk, or an invariant the code can't show, in one line where you can and four at most. Don't restate names or signatures, narrate steps, record history, or explain the fix you just made; the PR carries that.
 - No continuously repainting animations; they peg the GPU on high-refresh displays.
 - If a rule here fights the task in front of you, say so loudly and get a human sign-off before breaking it.
