@@ -5,10 +5,10 @@ import * as FiberHandle from "effect/FiberHandle";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
-import * as PubSub from "effect/PubSub";
 import * as Semaphore from "effect/Semaphore";
 import * as BookLayout from "./BookLayout.ts";
 import { CurrentBook } from "./Book.ts";
+import { Events } from "./Events.ts";
 import { type Author, Git } from "./Git.ts";
 import * as Prose from "./Prose.ts";
 
@@ -29,13 +29,6 @@ const sameSource = (a: Source, b: Source) =>
 
 export const IDLE_COMMIT = "5 minutes";
 
-/** A commit the server made. */
-export interface Committed {
-  readonly sha: string;
-  readonly source: Source;
-  readonly paths: ReadonlyArray<string>;
-}
-
 interface Pending {
   readonly source: Source;
   /** The file as the server last wrote it: what gets committed, even if the disk changed since. */
@@ -51,7 +44,7 @@ const make = Effect.gen(function* () {
   const lastWritten = new Map<string, string>();
   const lock = yield* Semaphore.make(1);
   const idle = yield* FiberHandle.make();
-  const commits = yield* PubSub.unbounded<Committed>();
+  const events = yield* Events;
 
   /** Checks that `path` names a Markdown file inside the book (no `..`, not in `.git` or `.novel`, no symlink out). */
   const resolve = (dir: string, path: string, part: DocumentPart) =>
@@ -84,6 +77,14 @@ const make = Effect.gen(function* () {
     return source._tag === "Writer" ? `写作：${names}` : source._tag === "Agent" ? `合入草稿 ${source.draft}` : `外部改动：${names}`;
   };
 
+  const commitFiles = (dir: string, input: { files: ReadonlyArray<{ path: string; content: string | null }>; author: Author; message: string }) =>
+    Effect.gen(function* () {
+      const sha = yield* git.commit(dir, input);
+      if (sha._tag === "Some") {
+        yield* events.publish({ _tag: "Committed", sha: sha.value, author: input.author.name, paths: input.files.map((f) => f.path) });
+      }
+    });
+
   /** Commits pending files (all, or those in `paths`), one commit per source. */
   const commitPendingUnlocked = (paths?: ReadonlyArray<string>) =>
     Effect.gen(function* () {
@@ -98,15 +99,13 @@ const make = Effect.gen(function* () {
         else groups.push({ source: entry.source, files: [[path, entry.content]] });
       }
       for (const group of groups) {
-        const sha = yield* git.commit(dir, {
+        const paths = group.files.map(([path]) => path);
+        yield* commitFiles(dir, {
           files: group.files.map(([path, content]) => ({ path, content })),
           author: yield* authorOf(dir, group.source),
-          message: messageOf(group.source, group.files.map(([path]) => path)),
+          message: messageOf(group.source, paths),
         });
-        for (const [path] of group.files) pending.delete(path);
-        if (sha._tag === "Some") {
-          yield* PubSub.publish(commits, { sha: sha.value, source: group.source, paths: group.files.map(([path]) => path) });
-        }
+        for (const path of paths) pending.delete(path);
       }
     }).pipe(Effect.orDie);
 
@@ -162,8 +161,28 @@ const make = Effect.gen(function* () {
             lastWritten.set(file.path, file.content);
           }
         }
-        const sha = yield* git.commit(dir, { files: input.files, author: yield* git.writer(dir), message: input.message });
-        if (sha._tag === "Some") yield* PubSub.publish(commits, { sha: sha.value, source: Writer, paths });
+        yield* commitFiles(dir, { files: input.files, author: yield* git.writer(dir), message: input.message });
+      }).pipe(Effect.orDie, lock.withPermits(1)),
+    );
+
+  /**
+   * Called when `path` may have changed on disk. A change the server did not write is external:
+   * the writer's pending text is committed first, then the disk content as `外部改动`. Returns whether it was external.
+   */
+  const noticeChange = (path: string) =>
+    Effect.flatMap(current.get, ({ dir }) =>
+      Effect.gen(function* () {
+        const full = pathService.join(dir, path);
+        const disk = (yield* fs.exists(full)) ? BookLayout.normalize(yield* fs.readFileString(full)) : null;
+        const known = lastWritten.has(path)
+          ? (lastWritten.get(path) ?? null)
+          : yield* Effect.map(git.show(dir, "HEAD", path), (c) => (c._tag === "Some" ? BookLayout.normalize(c.value) : null));
+        if (disk === known) return false;
+        yield* commitPendingUnlocked([path]);
+        yield* commitFiles(dir, { files: [{ path, content: disk }], author: EXTERNAL_AUTHOR, message: messageOf(External, [path]) });
+        if (disk === null) lastWritten.delete(path);
+        else lastWritten.set(path, disk);
+        return true;
       }).pipe(Effect.orDie, lock.withPermits(1)),
     );
 
@@ -182,13 +201,10 @@ const make = Effect.gen(function* () {
     applyChange,
     commitPending,
     writeStructure,
+    noticeChange,
     resolve,
-    /** Every commit the server makes from now on. */
-    subscribeCommits: PubSub.subscribe(commits),
     /** Files written since their last commit, and by whom. */
     pendingSource: (path: string) => pending.get(path)?.source,
-    /** What the server last wrote to `path`, to tell its own writes from external ones. */
-    lastWritten: (path: string) => lastWritten.get(path),
   };
 });
 

@@ -11,6 +11,7 @@ import * as BookLayout from "./BookLayout.ts";
 import { Git } from "./Git.ts";
 import { Manuscript } from "./Manuscript.ts";
 import { Settings } from "./Settings.ts";
+import { Watcher } from "./Watcher.ts";
 
 export interface OpenBook {
   /** Absolute path of the book folder. */
@@ -42,6 +43,7 @@ const makeLibrary = Effect.gen(function* () {
   const settings = yield* Settings;
   const current = yield* CurrentBook;
   const manuscript = yield* Manuscript;
+  const watcher = yield* Watcher;
 
   const validate = (dir: string) =>
     Effect.gen(function* () {
@@ -62,6 +64,7 @@ const makeLibrary = Effect.gen(function* () {
       yield* manuscript.commitPending();
       yield* fs.makeDirectory(path.join(dir, BookLayout.APP_DIR), { recursive: true }).pipe(Effect.orDie);
       yield* current.set(Option.some({ dir }));
+      yield* watcher.start(dir);
       yield* settings.addRecentBook(dir).pipe(Effect.orDie);
       return { dir };
     });
@@ -95,7 +98,7 @@ const makeLibrary = Effect.gen(function* () {
   return {
     create,
     open,
-    close: Effect.andThen(manuscript.commitPending(), current.set(Option.none())),
+    close: manuscript.commitPending().pipe(Effect.andThen(watcher.stop), Effect.andThen(current.set(Option.none()))),
     recent: settings.recentBooks,
   };
 });

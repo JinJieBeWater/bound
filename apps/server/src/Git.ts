@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
@@ -74,6 +75,9 @@ const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 const make = Effect.gen(function* () {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const fs = yield* FileSystem.FileSystem;
+  // HEAD is read, then moved: two commits at once would race on it.
+  const commitLock = yield* Semaphore.make(1);
+  let indexCounter = 0;
 
   const run = (dir: string, args: ReadonlyArray<string>, options: RunOptions = {}) =>
     Effect.gen(function* () {
@@ -133,7 +137,7 @@ const make = Effect.gen(function* () {
     Effect.gen(function* () {
       const committer = yield* writer(dir);
       const parent = yield* head(dir);
-      const indexFile = (yield* out(dir, ["rev-parse", "--path-format=absolute", "--git-path", `bunsho-index-${process.pid}-${Date.now()}`])).trim();
+      const indexFile = (yield* out(dir, ["rev-parse", "--path-format=absolute", "--git-path", `bunsho-index-${process.pid}-${++indexCounter}`])).trim();
       // A private index lets us commit text that is not on disk (the writer's words before an external edit).
       const env = { GIT_INDEX_FILE: indexFile };
       return yield* Effect.gen(function* () {
@@ -168,7 +172,7 @@ const make = Effect.gen(function* () {
         yield* run(dir, ["reset", "-q", "--", ...input.files.map((f) => f.path)], { okCodes: [1] });
         return Option.some(sha);
       }).pipe(Effect.ensuring(fs.remove(indexFile).pipe(Effect.ignore)));
-    });
+    }).pipe(commitLock.withPermits(1));
 
   const show = (dir: string, rev: string, path: string) =>
     Effect.map(run(dir, ["cat-file", "-p", `${rev}:${path}`], { okCodes: [128] }), (r) =>

@@ -6,9 +6,11 @@ import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as FileSystem from "effect/FileSystem";
 import { BunServices } from "@effect/platform-bun";
-import { Library } from "./Book.ts";
+import { CurrentBook, Library } from "./Book.ts";
+import { Plan } from "./Plan.ts";
 import { TestClock } from "effect/testing";
 import * as BookLayout from "./BookLayout.ts";
+import { Events } from "./Events.ts";
 import { Git } from "./Git.ts";
 import { Manuscript, Writer } from "./Manuscript.ts";
 import { readFile, ServerTestLayer, tempBook, writeFile } from "./testing.ts";
@@ -17,12 +19,16 @@ const CHAPTER = "chapters/夜雨入城.md";
 const body0 = "雨下得很急。他走进城门。守卫没有抬头。\n";
 
 const bookWithChapter = Effect.gen(function* () {
-  const { dir } = yield* tempBook();
-  const git = yield* Git;
-  const content = BookLayout.formatChapter({ outline: "进城。", title: "夜雨入城", body: body0 });
-  yield* writeFile(dir, CHAPTER, content);
-  yield* git.commit(dir, { files: [{ path: CHAPTER, content }], author: yield* git.writer(dir), message: "章" });
-  return { dir, git, manuscript: yield* Manuscript };
+  yield* tempBook();
+  const plan = yield* Plan;
+  const manuscript = yield* Manuscript;
+  yield* plan.createVolume({ title: "卷一" });
+  yield* plan.createChapter({ volume: "卷一", title: "夜雨入城" });
+  yield* manuscript.applyChange({ path: CHAPTER, part: "outline", base: "", text: "进城。", source: Writer });
+  yield* manuscript.applyChange({ path: CHAPTER, part: "body", base: "", text: body0, source: Writer });
+  yield* manuscript.commitPending();
+  const { dir } = yield* (yield* CurrentBook).get;
+  return { dir, git: yield* Git, manuscript };
 });
 
 const commitCount = (git: Git["Service"], dir: string) =>
@@ -111,11 +117,11 @@ describe("commit timing", () => {
       yield* manuscript.applyChange({ path: CHAPTER, part: "body", base: body0, text: "一。\n", source: Writer });
       yield* TestClock.adjust("4 minutes");
       yield* manuscript.applyChange({ path: CHAPTER, part: "body", base: "一。\n", text: "一。二。\n", source: Writer });
-      const commits = yield* manuscript.subscribeCommits;
+      const commits = yield* (yield* Events).subscribe;
       yield* TestClock.adjust("4 minutes");
       expect(yield* commitCount(git, dir)).toBe(before);
       yield* TestClock.adjust("1 minute");
-      expect((yield* PubSub.take(commits)).paths).toEqual([CHAPTER]);
+      expect(yield* PubSub.take(commits)).toMatchObject({ _tag: "Committed", paths: [CHAPTER] });
       expect(yield* commitCount(git, dir)).toBe(before + 1);
       const [latest] = yield* git.logFollow(dir, CHAPTER);
       expect(latest?.author).toBe((yield* git.writer(dir)).name);
