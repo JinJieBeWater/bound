@@ -5,6 +5,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import { CurrentBook, Library } from "./Book.ts";
 import { Git } from "./Git.ts";
+import { Settings } from "./Settings.ts";
 import { ServerTestLayer as TestLayer } from "./testing.ts";
 
 const tempDir = Effect.flatMap(Effect.service(FileSystem.FileSystem), (fs) => fs.makeTempDirectoryScoped({ prefix: "bunsho-book-" }));
@@ -59,13 +60,12 @@ describe("Library", () => {
 
   it.effect("keeps recent books newest first, without duplicates, at most ten", () =>
     Effect.gen(function* () {
-      const library = yield* Library;
-      const root = yield* tempDir;
-      const dirs = Array.from({ length: 12 }, (_, i) => `${root}/书${i}`);
-      for (const dir of dirs) yield* library.create({ dir, title: "书" });
-      yield* library.open(dirs[3]!);
+      const settings = yield* Settings;
+      const dirs = Array.from({ length: 12 }, (_, i) => `/books/书${i}`);
+      for (const dir of dirs) yield* settings.addRecentBook(dir);
+      yield* settings.addRecentBook(dirs[3]!);
 
-      const recent = yield* library.recent;
+      const recent = yield* settings.recentBooks;
       expect(recent).toHaveLength(10);
       expect(recent[0]).toBe(dirs[3]);
       expect(recent[1]).toBe(dirs[11]);
