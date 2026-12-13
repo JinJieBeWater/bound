@@ -14,6 +14,9 @@ export default defineConfig({
     semi: true,
     sortPackageJson: true,
   },
+  test: {
+    exclude: ["**/node_modules/**", "**/.git/**", "**/.workspace/**"],
+  },
   staged: {
     "*.{js,ts,jsx,tsx,vue,svelte,json,jsonc,css,md}": "vp check --fix",
   },
