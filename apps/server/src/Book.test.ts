@@ -2,22 +2,10 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
-import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import { BunServices } from "@effect/platform-bun";
 import { CurrentBook, Library } from "./Book.ts";
 import { Git } from "./Git.ts";
-import { Settings } from "./Settings.ts";
-
-const TestLayer = Effect.gen(function* () {
-  const fs = yield* FileSystem.FileSystem;
-  const home = yield* fs.makeTempDirectoryScoped({ prefix: "bunsho-home-" });
-  return Library.layer.pipe(
-    Layer.provideMerge(CurrentBook.layer),
-    Layer.provideMerge(Settings.layer(`${home}/settings.json`)),
-    Layer.provideMerge(Git.layer),
-  );
-}).pipe(Layer.unwrap, Layer.provideMerge(BunServices.layer));
+import { ServerTestLayer as TestLayer } from "./testing.ts";
 
 const tempDir = Effect.flatMap(Effect.service(FileSystem.FileSystem), (fs) => fs.makeTempDirectoryScoped({ prefix: "bunsho-book-" }));
 
@@ -40,7 +28,7 @@ describe("Library", () => {
 
       expect((yield* (yield* CurrentBook).get).dir).toBe(dir);
       expect(yield* library.recent).toEqual([dir]);
-    }).pipe(Effect.scoped, Effect.provide(TestLayer)),
+    }).pipe(Effect.provide(TestLayer), Effect.scoped),
   );
 
   it.effect("refuses to create a book in a folder that has files", () =>
@@ -50,7 +38,7 @@ describe("Library", () => {
       yield* fs.writeFileString(`${dir}/稿.txt`, "x");
       const exit = yield* Effect.exit((yield* Library).create({ dir, title: "x" }));
       expect(Exit.isFailure(exit) && exit.cause.toString()).toContain("FolderNotEmpty");
-    }).pipe(Effect.scoped, Effect.provide(TestLayer)),
+    }).pipe(Effect.provide(TestLayer), Effect.scoped),
   );
 
   it.effect("refuses a folder that is not a book and writes nothing to it", () =>
@@ -66,7 +54,7 @@ describe("Library", () => {
       expect((yield* fs.readDirectory(dir)).sort()).toEqual(["book.json", "稿.md"]);
       expect(Option.isNone(yield* (yield* CurrentBook).option)).toBe(true);
       expect(yield* library.recent).toEqual([]);
-    }).pipe(Effect.scoped, Effect.provide(TestLayer)),
+    }).pipe(Effect.provide(TestLayer), Effect.scoped),
   );
 
   it.effect("keeps recent books newest first, without duplicates, at most ten", () =>
@@ -82,6 +70,6 @@ describe("Library", () => {
       expect(recent[0]).toBe(dirs[3]);
       expect(recent[1]).toBe(dirs[11]);
       expect(new Set(recent).size).toBe(10);
-    }).pipe(Effect.scoped, Effect.provide(TestLayer)),
+    }).pipe(Effect.provide(TestLayer), Effect.scoped),
   );
 });

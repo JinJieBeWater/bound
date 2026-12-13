@@ -1,0 +1,172 @@
+import { describe, expect, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as PubSub from "effect/PubSub";
+import * as FileSystem from "effect/FileSystem";
+import { BunServices } from "@effect/platform-bun";
+import { Library } from "./Book.ts";
+import { TestClock } from "effect/testing";
+import * as BookLayout from "./BookLayout.ts";
+import { Git } from "./Git.ts";
+import { Manuscript, Writer } from "./Manuscript.ts";
+import { readFile, ServerTestLayer, tempBook, writeFile } from "./testing.ts";
+
+const CHAPTER = "chapters/夜雨入城.md";
+const body0 = "雨下得很急。他走进城门。守卫没有抬头。\n";
+
+const bookWithChapter = Effect.gen(function* () {
+  const { dir } = yield* tempBook();
+  const git = yield* Git;
+  const content = BookLayout.formatChapter({ outline: "进城。", title: "夜雨入城", body: body0 });
+  yield* writeFile(dir, CHAPTER, content);
+  yield* git.commit(dir, { files: [{ path: CHAPTER, content }], author: yield* git.writer(dir), message: "章" });
+  return { dir, git, manuscript: yield* Manuscript };
+});
+
+const commitCount = (git: Git["Service"], dir: string) =>
+  Effect.map(git.run(dir, ["rev-list", "--count", "HEAD"]), (r) => Number(r.stdout.trim()));
+
+describe("applyChange", () => {
+  it.effect("writes the body when the file still matches the base, and commits nothing yet", () =>
+    Effect.gen(function* () {
+      const { dir, git, manuscript } = yield* bookWithChapter;
+      const before = yield* commitCount(git, dir);
+      const result = yield* manuscript.applyChange({ path: CHAPTER, part: "body", base: body0, text: "雨停了。\n", source: Writer });
+      expect(result).toEqual({ _tag: "Saved", text: "雨停了。\n" });
+      expect(BookLayout.parseChapter(yield* readFile(dir, CHAPTER))).toMatchObject({ outline: "进城。", body: "雨停了。\n" });
+      expect(yield* commitCount(git, dir)).toBe(before);
+    }).pipe(Effect.provide(ServerTestLayer), Effect.scoped),
+  );
+
+  it.effect("merges an edit to another sentence made on disk since the base", () =>
+    Effect.gen(function* () {
+      const { dir, manuscript } = yield* bookWithChapter;
+      const onDisk = (yield* readFile(dir, CHAPTER)).replace("守卫没有抬头。", "守卫打着哈欠。");
+      yield* writeFile(dir, CHAPTER, onDisk);
+      const result = yield* manuscript.applyChange({
+        path: CHAPTER,
+        part: "body",
+        base: body0,
+        text: "雨下得很大。他走进城门。守卫没有抬头。\n",
+        source: Writer,
+      });
+      expect(result).toEqual({ _tag: "Saved", text: "雨下得很大。他走进城门。守卫打着哈欠。\n" });
+      expect(BookLayout.parseChapter(yield* readFile(dir, CHAPTER)).body).toBe("雨下得很大。他走进城门。守卫打着哈欠。\n");
+    }).pipe(Effect.provide(ServerTestLayer), Effect.scoped),
+  );
+
+  it.effect("returns both sides and writes nothing when the same sentence changed on disk", () =>
+    Effect.gen(function* () {
+      const { dir, manuscript } = yield* bookWithChapter;
+      const onDisk = (yield* readFile(dir, CHAPTER)).replace("他走进城门。", "他溜进城门。");
+      yield* writeFile(dir, CHAPTER, onDisk);
+      const result = yield* manuscript.applyChange({
+        path: CHAPTER,
+        part: "body",
+        base: body0,
+        text: "雨下得很急。他冲进城门。守卫没有抬头。\n",
+        source: Writer,
+      });
+      expect(result._tag).toBe("Conflict");
+      if (result._tag === "Conflict") {
+        expect(result.disk).toBe("雨下得很急。他溜进城门。守卫没有抬头。\n");
+        expect(result.chunks).toContainEqual({ _tag: "Conflict", base: "他走进城门。", ours: "他溜进城门。", theirs: "他冲进城门。" });
+      }
+      expect(yield* readFile(dir, CHAPTER)).toBe(onDisk);
+    }).pipe(Effect.provide(ServerTestLayer), Effect.scoped),
+  );
+
+  it.effect("edits the outline without touching the body", () =>
+    Effect.gen(function* () {
+      const { dir, manuscript } = yield* bookWithChapter;
+      yield* manuscript.applyChange({ path: CHAPTER, part: "outline", base: "进城。", text: "夜里进城。", source: Writer });
+      expect(BookLayout.parseChapter(yield* readFile(dir, CHAPTER))).toMatchObject({ outline: "夜里进城。", body: body0 });
+      expect(yield* manuscript.read({ path: CHAPTER, part: "outline" })).toBe("夜里进城。");
+    }).pipe(Effect.provide(ServerTestLayer), Effect.scoped),
+  );
+
+  it.effect.each([
+    ["../outside.md", "whole"],
+    ["/etc/hosts.md", "whole"],
+    [".git/config.md", "whole"],
+    [".novel/x.md", "whole"],
+    ["notes/人物.txt", "whole"],
+    ["notes/人物.md", "body"],
+  ] as const)("refuses %s (%s)", ([path, part]) =>
+    Effect.gen(function* () {
+      const { manuscript } = yield* bookWithChapter;
+      const exit = yield* Effect.exit(manuscript.applyChange({ path, part, base: "", text: "x", source: Writer }));
+      expect(Exit.isFailure(exit) && exit.cause.toString()).toContain("InvalidPath");
+    }).pipe(Effect.provide(ServerTestLayer), Effect.scoped),
+  );
+});
+
+describe("commit timing", () => {
+  it.effect("commits the writer's text five minutes after the last save", () =>
+    Effect.gen(function* () {
+      const { dir, git, manuscript } = yield* bookWithChapter;
+      const before = yield* commitCount(git, dir);
+      yield* manuscript.applyChange({ path: CHAPTER, part: "body", base: body0, text: "一。\n", source: Writer });
+      yield* TestClock.adjust("4 minutes");
+      yield* manuscript.applyChange({ path: CHAPTER, part: "body", base: "一。\n", text: "一。二。\n", source: Writer });
+      const commits = yield* manuscript.subscribeCommits;
+      yield* TestClock.adjust("4 minutes");
+      expect(yield* commitCount(git, dir)).toBe(before);
+      yield* TestClock.adjust("1 minute");
+      expect((yield* PubSub.take(commits)).paths).toEqual([CHAPTER]);
+      expect(yield* commitCount(git, dir)).toBe(before + 1);
+      const [latest] = yield* git.logFollow(dir, CHAPTER);
+      expect(latest?.author).toBe((yield* git.writer(dir)).name);
+      expect(BookLayout.parseChapter(Option.getOrThrow(yield* git.show(dir, "HEAD", CHAPTER))).body).toBe("一。二。\n");
+    }).pipe(Effect.provide(ServerTestLayer), Effect.scoped),
+  );
+
+  it.effect("commits at once on commitPending, and only once", () =>
+    Effect.gen(function* () {
+      const { dir, git, manuscript } = yield* bookWithChapter;
+      const before = yield* commitCount(git, dir);
+      yield* manuscript.applyChange({ path: "notes/人物.md", part: "whole", base: "", text: "陆沉\n", source: Writer });
+      yield* manuscript.commitPending();
+      yield* manuscript.commitPending();
+      yield* TestClock.adjust("10 minutes");
+      expect(yield* commitCount(git, dir)).toBe(before + 1);
+      expect(yield* git.show(dir, "HEAD", "notes/人物.md")).toEqual(Option.some("陆沉\n"));
+    }).pipe(Effect.provide(ServerTestLayer), Effect.scoped),
+  );
+
+  it.effect("commits an agent's writes under the agent's name, after the writer's pending text", () =>
+    Effect.gen(function* () {
+      const { dir, git, manuscript } = yield* bookWithChapter;
+      yield* manuscript.applyChange({ path: CHAPTER, part: "body", base: body0, text: "作者改的。\n", source: Writer });
+      yield* manuscript.applyChange({
+        path: CHAPTER,
+        part: "body",
+        base: "作者改的。\n",
+        text: "agent 改的。\n",
+        source: { _tag: "Agent", agent: "claude", draft: "draft/claude-proofread" },
+      });
+      yield* manuscript.commitPending();
+      const [agent, writer] = yield* git.logFollow(dir, CHAPTER);
+      expect([agent?.author, agent?.subject]).toEqual(["claude", "合入草稿 draft/claude-proofread"]);
+      expect(writer?.author).toBe((yield* git.writer(dir)).name);
+    }).pipe(Effect.provide(ServerTestLayer), Effect.scoped),
+  );
+
+  it.effect("commits pending text when the server shuts down", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const dir = `${yield* fs.makeTempDirectoryScoped({ prefix: "bunsho-book-" })}/书`;
+      const before = yield* Effect.gen(function* () {
+        yield* (yield* Library).create({ dir, title: "书" });
+        const manuscript = yield* Manuscript;
+        yield* manuscript.applyChange({ path: "notes/人物.md", part: "whole", base: "", text: "陆沉\n", source: Writer });
+        return yield* commitCount(yield* Git, dir);
+      }).pipe(Effect.provide(ServerTestLayer));
+      const git = yield* Git;
+      expect(yield* commitCount(git, dir)).toBe(before + 1);
+      expect(yield* git.show(dir, "HEAD", "notes/人物.md")).toEqual(Option.some("陆沉\n"));
+    }).pipe(Effect.scoped, Effect.provide(Git.layer.pipe(Layer.provideMerge(BunServices.layer)))),
+  );
+});

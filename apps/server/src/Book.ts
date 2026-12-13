@@ -9,6 +9,7 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as BookLayout from "./BookLayout.ts";
 import { Git } from "./Git.ts";
+import { Manuscript } from "./Manuscript.ts";
 import { Settings } from "./Settings.ts";
 
 export interface OpenBook {
@@ -40,6 +41,7 @@ const makeLibrary = Effect.gen(function* () {
   const git = yield* Git;
   const settings = yield* Settings;
   const current = yield* CurrentBook;
+  const manuscript = yield* Manuscript;
 
   const validate = (dir: string) =>
     Effect.gen(function* () {
@@ -57,6 +59,7 @@ const makeLibrary = Effect.gen(function* () {
     Effect.gen(function* () {
       const dir = path.resolve(input);
       yield* validate(dir);
+      yield* manuscript.commitPending();
       yield* fs.makeDirectory(path.join(dir, BookLayout.APP_DIR), { recursive: true }).pipe(Effect.orDie);
       yield* current.set(Option.some({ dir }));
       yield* settings.addRecentBook(dir).pipe(Effect.orDie);
@@ -92,7 +95,7 @@ const makeLibrary = Effect.gen(function* () {
   return {
     create,
     open,
-    close: current.set(Option.none()),
+    close: Effect.andThen(manuscript.commitPending(), current.set(Option.none())),
     recent: settings.recentBooks,
   };
 });
