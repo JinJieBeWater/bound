@@ -64,24 +64,26 @@ describe("applyChange", () => {
     }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
 
-  it.effect("returns both sides and writes nothing when the same sentence changed on disk", () =>
+  it.effect("keeps the writer's sentence when the same one changed on disk, after committing the disk's as an external change", () =>
     Effect.gen(function* () {
-      const { dir, manuscript } = yield* bookWithChapter;
-      const onDisk = (yield* readFile(dir, CHAPTER)).replace("他走进城门。", "他溜进城门。");
+      const { dir, git, manuscript } = yield* bookWithChapter;
+      const onDisk = (yield* readFile(dir, CHAPTER)).replace("雨下得很急。", "雨下得很大。").replace("守卫没有抬头。", "守卫打着哈欠。");
       yield* writeFile(dir, CHAPTER, onDisk);
       const result = yield* manuscript.applyChange({
         path: CHAPTER,
         part: "body",
         base: body0,
-        text: "雨下得很急。他冲进城门。守卫没有抬头。\n",
+        text: "雨下个不停。他走进城门。守卫没有抬头。\n",
         source: Writer,
       });
-      expect(result._tag).toBe("Conflict");
-      if (result._tag === "Conflict") {
-        expect(result.disk).toBe("雨下得很急。他溜进城门。守卫没有抬头。\n");
-        expect(result.chunks).toContainEqual({ _tag: "Conflict", base: "他走进城门。", ours: "他溜进城门。", theirs: "他冲进城门。" });
-      }
-      expect(yield* readFile(dir, CHAPTER)).toBe(onDisk);
+      const mine = "雨下个不停。他走进城门。守卫打着哈欠。\n";
+      expect(result).toEqual({ _tag: "Saved", text: mine });
+      expect(BookLayout.parseChapter(yield* readFile(dir, CHAPTER)).body).toBe(mine);
+
+      yield* manuscript.commitWriting();
+      const [writer, external] = yield* git.logFollow(dir, CHAPTER);
+      expect([writer?.author, external?.author]).toEqual([(yield* git.writer(dir)).name, "外部改动"]);
+      expect(yield* git.show(dir, external!.sha, CHAPTER)).toEqual(Option.some(onDisk));
     }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
 

@@ -17,21 +17,11 @@ export const ApplyChangeInput = Schema.Struct({
 });
 export type ApplyChangeInput = typeof ApplyChangeInput.Type;
 
-export const MergeChunk = Schema.Union([
-  Schema.TaggedStruct("Ok", { text: Schema.String }),
-  Schema.TaggedStruct("Conflict", { base: Schema.String, ours: Schema.String, theirs: Schema.String }),
-]);
-export type MergeChunk = typeof MergeChunk.Type;
-
 /**
- * `Saved`: the part now reads `text` (the edit, merged with changes made elsewhere).
- * `Conflict`: the same sentences changed elsewhere; nothing was written. In each conflict chunk
- * `ours` is the file on disk and `theirs` is the edit; `disk` is the part as it is on disk.
+ * The part now reads `text`: the edit merged by sentence with the file as it is now. Where the same
+ * sentence changed on disk too, the edit's wins and the disk's is committed first as `外部改动`.
  */
-export const ApplyResult = Schema.Union([
-  Schema.TaggedStruct("Saved", { text: Schema.String }),
-  Schema.TaggedStruct("Conflict", { chunks: Schema.Array(MergeChunk), disk: Schema.String }),
-]);
+export const ApplyResult = Schema.TaggedStruct("Saved", { text: Schema.String });
 export type ApplyResult = typeof ApplyResult.Type;
 
 export class InvalidPath extends Schema.TaggedError<InvalidPath>()("InvalidPath", {

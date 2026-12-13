@@ -18,7 +18,7 @@ export type Source =
   | { readonly _tag: "Agent"; readonly agent: string; readonly draft: string }
   | { readonly _tag: "External" };
 
-export const Writer: Source = { _tag: "Writer" };
+export const Writer = { _tag: "Writer" } as const satisfies Source;
 export const External: Source = { _tag: "External" };
 
 export const EXTERNAL_AUTHOR: Author = { name: "外部改动", email: "external@bunsho.local" };
@@ -28,6 +28,20 @@ const sameSource = (a: Source, b: Source) =>
   a._tag === b._tag && (a._tag !== "Agent" || (b._tag === "Agent" && a.draft === b.draft));
 
 export const IDLE_COMMIT = "5 minutes";
+
+export interface Change {
+  readonly path: string;
+  readonly part: DocumentPart;
+  /** The text the edit started from. */
+  readonly base: string;
+  readonly text: string;
+  readonly source: Source;
+}
+
+/** An agent's change whose sentences were rewritten since its base: nothing was written. */
+export interface Stale {
+  readonly _tag: "Stale";
+}
 
 interface Pending {
   readonly source: Source;
@@ -144,8 +158,8 @@ const make = Effect.gen(function* () {
     Effect.catchCause((cause) => Effect.logWarning("自动提交失败", cause)),
   );
 
-  const applyChange = Effect.fn("Manuscript.applyChange")(
-    function* (input: { path: string; part: DocumentPart; base: string; text: string; source: Source }) {
+  const apply = Effect.fn("Manuscript.applyChange")(
+    function* (input: Change) {
       const full = yield* resolve(input.path, input.part);
       const owner = pending.get(input.path);
       // The writer's edits to a draft's accepted text (an undo) belong to that draft's merge commit.
@@ -158,9 +172,16 @@ const make = Effect.gen(function* () {
       if (disk === input.base || disk === input.text) {
         next = input.text;
       } else {
-        const merged = Prose.merge3(input.base, disk, input.text);
-        if (merged._tag === "Conflict") return { _tag: "Conflict", chunks: merged.chunks, disk } satisfies ApplyResult;
-        next = merged.text;
+        const merged = Prose.merge3(input.base, input.text, disk);
+        if (merged._tag === "Clean") {
+          next = merged.text;
+        } else if (input.source._tag === "Writer") {
+          // The writer's sentences win; what they replace stays in history as an external change.
+          yield* noticeChangeUnlocked(input.path);
+          next = merged.chunks.map((c) => (c._tag === "Ok" ? c.text : c.ours)).join("");
+        } else {
+          return { _tag: "Stale" } satisfies Stale;
+        }
       }
 
       const content = BookLayout.replacePart(raw, input.part, next);
@@ -169,13 +190,23 @@ const make = Effect.gen(function* () {
         yield* fs.writeFileString(full, content);
         lastWritten.set(input.path, content);
         yield* events.publish({ _tag: "Written", path: input.path });
-        pending.set(input.path, { source: keepOwner ? owner.source : input.source, content });
+        const source = keepOwner && pending.get(input.path) === owner ? owner.source : input.source;
+        pending.set(input.path, { source, content });
         if (input.source._tag === "Writer") yield* FiberHandle.run(idle, idleCommit);
       }
       return { _tag: "Saved", text: next } satisfies ApplyResult;
     },
     locked,
   );
+
+  type Applied = Effect.Success<ReturnType<typeof apply>>;
+  type ApplyError = Effect.Error<ReturnType<typeof apply>>;
+  /** Writes an edit merged by sentence with the file as it is now. Only an agent's change can come back `Stale`. */
+  function applyChange(input: Change & { readonly source: { readonly _tag: "Writer" } }): Effect.Effect<ApplyResult, ApplyError>;
+  function applyChange(input: Change): Effect.Effect<Applied, ApplyError>;
+  function applyChange(input: Change) {
+    return apply(input);
+  }
 
   /**
    * Structure edits (book.json, new, renamed or deleted files), written and committed at once as the writer.
@@ -209,23 +240,22 @@ const make = Effect.gen(function* () {
    * Called when `path` may have changed on disk. A change the server did not write is external:
    * the writer's pending text is committed first, then the disk content as `外部改动`. Returns whether it was external.
    */
-  const noticeChange = Effect.fn("Manuscript.noticeChange")(
-    function* (path: string) {
-      const full = pathService.join(dir, path);
-      const disk = (yield* fs.exists(full)) ? BookLayout.normalize(yield* fs.readFileString(full)) : null;
-      const known = lastWritten.has(path)
-        ? (lastWritten.get(path) ?? null)
-        : yield* Effect.map(git.show(dir, "HEAD", path), (c) => (c._tag === "Some" ? BookLayout.normalize(c.value) : null));
-      if (disk === known) return false;
-      yield* commitPendingUnlocked([path]);
-      yield* commitFiles({ files: [{ path, content: disk }], author: EXTERNAL_AUTHOR, message: messageOf(External, [path]) });
-      if (disk === null) lastWritten.delete(path);
-      else lastWritten.set(path, disk);
-      yield* Effect.logInfo(`外部改动：${path}`);
-      return true;
-    },
-    locked,
-  );
+  const noticeChangeUnlocked = Effect.fn("Manuscript.noticeChange")(function* (path: string) {
+    const full = pathService.join(dir, path);
+    const disk = (yield* fs.exists(full)) ? BookLayout.normalize(yield* fs.readFileString(full)) : null;
+    const known = lastWritten.has(path)
+      ? (lastWritten.get(path) ?? null)
+      : yield* Effect.map(git.show(dir, "HEAD", path), (c) => (c._tag === "Some" ? BookLayout.normalize(c.value) : null));
+    if (disk === known) return false;
+    yield* commitPendingUnlocked([path]);
+    yield* commitFiles({ files: [{ path, content: disk }], author: EXTERNAL_AUTHOR, message: messageOf(External, [path]) });
+    if (disk === null) lastWritten.delete(path);
+    else lastWritten.set(path, disk);
+    yield* Effect.logInfo(`外部改动：${path}`);
+    return true;
+  });
+
+  const noticeChange = (path: string) => locked(noticeChangeUnlocked(path));
 
   const read = Effect.fn("Manuscript.read")(function* (input: { path: string; part: DocumentPart }) {
     const full = yield* resolve(input.path, input.part);
