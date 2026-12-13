@@ -1,0 +1,3 @@
+{
+  "extends": "@bunsho/config/tsconfig.base.json"
+}
