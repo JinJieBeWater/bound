@@ -17,13 +17,13 @@ const connect = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const home = yield* fs.makeTempDirectoryScoped({ prefix: "bunsho-home-" });
   const server = yield* Layer.build(
-    RpcRoute(`${home}/settings.json`).pipe(Layer.provideMerge(BunHttpServer.layer({ port: 0, hostname: "127.0.0.1" }))),
+    RpcRoute({ settingsPath: `${home}/settings.json`, token: "test-token" }).pipe(Layer.provideMerge(BunHttpServer.layer({ port: 0, hostname: "127.0.0.1" }))),
   );
   const { address } = Context.get(server, HttpServer.HttpServer);
   if (address._tag === "UnixPathAddress") throw new Error("expected a tcp address");
   const protocol = yield* Layer.build(
     RpcClient.layerProtocolSocket().pipe(
-      Layer.provide(Socket.layerWebSocket(`ws://127.0.0.1:${address.port}/rpc`)),
+      Layer.provide(Socket.layerWebSocket(`ws://127.0.0.1:${address.port}/rpc/test-token`)),
       Layer.provide(Socket.layerWebSocketConstructorGlobal),
       Layer.provide(RpcSerialization.layerJson),
     ),

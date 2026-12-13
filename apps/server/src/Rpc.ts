@@ -51,7 +51,7 @@ export const RpcHandlers = BunshoRpcs.toLayer(
 
       ReadDocument: (input) => serve(manuscript.read(input)),
       ApplyChange: (input) => serve(manuscript.applyChange({ ...input, source: Writer })),
-      CommitPending: () => serve(manuscript.commitPending()),
+      CommitPending: () => serve(manuscript.commitWriting()),
 
       Versions: ({ path }) => serve(history.versions(path)),
       TextAt: (input) => serve(history.textAt(input)),
@@ -84,13 +84,13 @@ export const ServicesLayer = (settingsPath: string) =>
     Layer.provideMerge(BunServices.layer),
   );
 
-/** The `/rpc` websocket route with every handler; needs an `HttpServer`. */
-export const RpcRoute = (settingsPath: string) =>
+/** The rpc websocket route at `/rpc/<token>` with every handler; needs an `HttpServer`. */
+export const RpcRoute = (options: { settingsPath: string; token: string }) =>
   HttpRouter.serve(
-    RpcServer.layerHttp({ group: BunshoRpcs, path: "/rpc", protocol: "websocket" }).pipe(
+    RpcServer.layerHttp({ group: BunshoRpcs, path: `/rpc/${options.token}`, protocol: "websocket" }).pipe(
       Layer.provide(RpcHandlers),
       Layer.provide(RpcSerialization.layerJson),
     ),
     { disableListenLog: true, disableLogger: true },
-  ).pipe(Layer.provide(ServicesLayer(settingsPath)));
+  ).pipe(Layer.provide(ServicesLayer(options.settingsPath)));
 

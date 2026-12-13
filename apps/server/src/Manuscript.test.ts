@@ -98,6 +98,8 @@ describe("applyChange", () => {
     ["/etc/hosts.md", "whole"],
     [".git/config.md", "whole"],
     [".novel/x.md", "whole"],
+    [".NOVEL/x.md", "whole"],
+    [".Git/x.md", "whole"],
     ["notes/人物.txt", "whole"],
     ["notes/人物.md", "body"],
   ] as const)("refuses %s (%s)", ([path, part]) =>
@@ -174,5 +176,23 @@ describe("commit timing", () => {
       expect(yield* commitCount(git, dir)).toBe(before + 1);
       expect(yield* git.show(dir, "HEAD", "notes/人物.md")).toEqual(Option.some("陆沉\n"));
     }).pipe(Effect.scoped, Effect.provide(Git.layer.pipe(Layer.provideMerge(BunServices.layer)))),
+  );
+
+  it.effect("keeps a draft's accepted text out of the writer's commits until the draft is finished", () =>
+    Effect.gen(function* () {
+      const { dir, git, manuscript } = yield* bookWithChapter;
+      const agent = { _tag: "Agent", agent: "claude", draft: "draft/claude-proofread" } as const;
+      yield* manuscript.applyChange({ path: CHAPTER, part: "body", base: body0, text: "agent 改的。\n", source: agent });
+      // The writer undoes part of it in the editor, saves, switches chapters, and pauses.
+      yield* manuscript.applyChange({ path: CHAPTER, part: "body", base: "agent 改的。\n", text: "agent 改的，作者又改。\n", source: Writer });
+      yield* manuscript.commitWriting();
+      yield* TestClock.adjust("10 minutes");
+      expect((yield* git.logFollow(dir, CHAPTER)).map((v) => v.author)).not.toContain("claude");
+
+      yield* manuscript.commitPending([CHAPTER]);
+      const [merge] = yield* git.logFollow(dir, CHAPTER);
+      expect([merge?.author, merge?.subject]).toEqual(["claude", "合入草稿 draft/claude-proofread"]);
+      expect(BookLayout.parseChapter(Option.getOrThrow(yield* git.show(dir, "HEAD", CHAPTER))).body).toBe("agent 改的，作者又改。\n");
+    }).pipe(Effect.provide(ServerTestLayer), Effect.scoped),
   );
 });

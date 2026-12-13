@@ -5,11 +5,14 @@ import { BunHttpServer, BunRuntime } from "@effect/platform-bun";
 import { RpcRoute } from "./Rpc.ts";
 import { defaultSettingsPath } from "./Settings.ts";
 
-// The desktop app reads the port from this line.
+// Any web page in a browser can reach a localhost port; only the app, which reads this token
+// from our stdout, knows the rpc path.
+const token = crypto.randomUUID();
+
 const AnnouncePort = Layer.effectDiscard(
   Effect.gen(function* () {
     const { address } = yield* HttpServer.HttpServer;
-    if (address._tag !== "UnixPathAddress") console.log(`LISTENING ${address.port}`);
+    if (address._tag !== "UnixPathAddress") console.log(`LISTENING ${address.port} ${token}`);
   }),
 );
 
@@ -21,7 +24,7 @@ const stdinClosed = new Promise<void>((resolve) => {
 });
 const ParentGone = Effect.promise(() => stdinClosed);
 
-const Main = RpcRoute(process.env.BUNSHO_SETTINGS ?? defaultSettingsPath()).pipe(
+const Main = RpcRoute({ settingsPath: process.env.BUNSHO_SETTINGS ?? defaultSettingsPath(), token }).pipe(
   Layer.merge(AnnouncePort),
   Layer.provide(BunHttpServer.layer({ port: 0, hostname: "127.0.0.1" })),
 );

@@ -11,7 +11,7 @@ function App() {
   startServer((line) => console.log(`[server] ${line}`))
     .then(async (running) => {
       server = running;
-      const info = await serverInfo(running.port);
+      const info = await serverInfo(running);
       status.set(`服务已连接：bunsho-server ${info.version}，端口 ${running.port}`);
     })
     .catch((error: unknown) => status.set(`服务启动失败：${String(error)}`));

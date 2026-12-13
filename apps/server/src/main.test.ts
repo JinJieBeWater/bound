@@ -10,19 +10,30 @@ import { BunshoRpcs } from "@bunsho/contracts";
 
 const entry = new URL("./main.ts", import.meta.url).pathname;
 
-async function readPort(stdout: ReadableStream<Uint8Array>): Promise<number> {
+async function readAnnouncement(stdout: ReadableStream<Uint8Array>): Promise<{ port: number; token: string }> {
   const decoder = new TextDecoder();
   let buffered = "";
   for await (const chunk of stdout) {
     buffered += decoder.decode(chunk, { stream: true });
-    const match = /^LISTENING (\d+)$/m.exec(buffered);
-    if (match) return Number(match[1]);
+    const match = /^LISTENING (\d+) (\S+)$/m.exec(buffered);
+    if (match) return { port: Number(match[1]), token: match[2]! };
   }
   throw new Error(`server ended before announcing a port: ${buffered}`);
 }
 
+/** Whether a websocket to `url` opens; a web page in the browser could try any localhost port. */
+const opens = (url: string) =>
+  new Promise<boolean>((resolve) => {
+    const ws = new WebSocket(url, { headers: { Origin: "https://example.com" } } as never);
+    ws.onopen = () => {
+      ws.close();
+      resolve(true);
+    };
+    ws.onerror = () => resolve(false);
+  });
+
 describe("server process", () => {
-  it("serves rpc over a localhost websocket and exits when stdin closes", async () => {
+  it("serves rpc over a localhost websocket only at its secret path, and exits when stdin closes", async () => {
     const home = await fs.mkdtemp(path.join(os.tmpdir(), "bunsho-home-"));
     onTestFinished(() => fs.rm(home, { recursive: true, force: true }));
     const child = Bun.spawn(["bun", entry], {
@@ -32,7 +43,8 @@ describe("server process", () => {
       env: { ...process.env, BUNSHO_SETTINGS: path.join(home, "settings.json") },
     });
     onTestFinished(() => child.kill());
-    const port = await readPort(child.stdout);
+    const { port, token } = await readAnnouncement(child.stdout);
+    expect(await opens(`ws://127.0.0.1:${port}/rpc`)).toBe(false);
 
     const info = await Effect.runPromise(
       Effect.gen(function* () {
@@ -42,7 +54,7 @@ describe("server process", () => {
         Effect.scoped,
         Effect.provide(
           RpcClient.layerProtocolSocket().pipe(
-            Layer.provide(Socket.layerWebSocket(`ws://127.0.0.1:${port}/rpc`)),
+            Layer.provide(Socket.layerWebSocket(`ws://127.0.0.1:${port}/rpc/${token}`)),
             Layer.provide(Socket.layerWebSocketConstructorGlobal),
             Layer.provide(RpcSerialization.layerJson),
           ),

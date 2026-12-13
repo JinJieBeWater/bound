@@ -53,7 +53,8 @@ const make = Effect.gen(function* () {
       const normalized = pathService.normalize(path);
       if (pathService.isAbsolute(path) || normalized.startsWith("..") || normalized !== path) return yield* refuse("不是书里的相对路径");
       if (!path.endsWith(".md")) return yield* refuse("只能改 Markdown 文件");
-      const [top] = path.split("/");
+      // macOS folders ignore case: `.GIT/x.md` is `.git/x.md`.
+      const top = (path.split("/")[0] ?? "").toLowerCase();
       if (top === ".git" || top === BookLayout.APP_DIR) return yield* refuse("这个目录不属于书稿");
       if (part !== "whole" && top !== BookLayout.CHAPTERS_DIR) return yield* refuse("只有章节分正文和章纲");
       const full = pathService.join(dir, path);
@@ -85,13 +86,15 @@ const make = Effect.gen(function* () {
       }
     });
 
-  /** Commits pending files (all, or those in `paths`), one commit per source. */
-  const commitPendingUnlocked = (paths?: ReadonlyArray<string>) =>
+  /** Commits pending files (all, or those in `paths`; only the writer's with `writerOnly`), one commit per source. */
+  const commitPendingUnlocked = (paths?: ReadonlyArray<string>, writerOnly = false) =>
     Effect.gen(function* () {
       const book = yield* current.option;
       if (book._tag === "None" || pending.size === 0) return;
       const dir = book.value.dir;
-      const entries = [...pending].filter(([path]) => paths === undefined || paths.includes(path));
+      const entries = [...pending].filter(
+        ([path, entry]) => (paths === undefined || paths.includes(path)) && (!writerOnly || entry.source._tag === "Writer"),
+      );
       const groups: Array<{ source: Source; files: Array<[string, string]> }> = [];
       for (const [path, entry] of entries) {
         const group = groups.find((g) => sameSource(g.source, entry.source));
@@ -109,7 +112,14 @@ const make = Effect.gen(function* () {
       }
     }).pipe(Effect.orDie);
 
+  /** Commits everything pending: closing the book, quitting, finishing a draft (with its paths). */
   const commitPending = (paths?: ReadonlyArray<string>) => lock.withPermits(1)(commitPendingUnlocked(paths));
+
+  /**
+   * Commits the writer's own pending words: after 5 idle minutes, on switching or closing a chapter.
+   * A draft under review keeps its accepted text pending until it is finished, so the merge is one commit.
+   */
+  const commitWriting = () => lock.withPermits(1)(commitPendingUnlocked(undefined, true));
 
   const applyChange = (input: { path: string; part: DocumentPart; base: string; text: string; source: Source }) =>
     lock.withPermits(1)(
@@ -117,7 +127,9 @@ const make = Effect.gen(function* () {
         const { dir } = yield* current.get;
         const full = yield* resolve(dir, input.path, input.part);
         const owner = pending.get(input.path);
-        if (owner && !sameSource(owner.source, input.source)) yield* commitPendingUnlocked([input.path]);
+        // The writer's edits to a draft's accepted text (an undo) belong to that draft's merge commit.
+        const keepOwner = owner?.source._tag === "Agent" && input.source._tag === "Writer";
+        if (owner && !keepOwner && !sameSource(owner.source, input.source)) yield* commitPendingUnlocked([input.path]);
 
         const raw = yield* readRaw(full);
         const disk = BookLayout.readPart(raw, input.part);
@@ -135,34 +147,43 @@ const make = Effect.gen(function* () {
           yield* fs.makeDirectory(pathService.dirname(full), { recursive: true }).pipe(Effect.orDie);
           yield* fs.writeFileString(full, content).pipe(Effect.orDie);
           lastWritten.set(input.path, content);
-          pending.set(input.path, { source: input.source, content });
+          pending.set(input.path, { source: keepOwner ? owner.source : input.source, content });
           if (input.source._tag === "Writer") {
-            yield* FiberHandle.run(idle, Effect.sleep(IDLE_COMMIT).pipe(Effect.andThen(commitPending())));
+            yield* FiberHandle.run(idle, Effect.sleep(IDLE_COMMIT).pipe(Effect.andThen(commitWriting())));
           }
         }
         return { _tag: "Saved", text: next } satisfies ApplyResult;
       }),
     );
 
-  /** Structure edits (book.json, new, renamed or deleted files): written and committed at once, as the writer. */
-  const writeStructure = (input: { files: ReadonlyArray<{ path: string; content: string | null }>; message: string }) =>
+  /**
+   * Structure edits (book.json, new, renamed or deleted files), written and committed at once as the writer.
+   * `build` reads the book and decides the files inside the lock, so concurrent edits and saves cannot interleave.
+   */
+  const writeStructure = <A, E>(
+    build: (dir: string) => Effect.Effect<{ files: ReadonlyArray<{ path: string; content: string | null }>; message: string; result: A }, E>,
+  ) =>
     Effect.flatMap(current.get, ({ dir }) =>
       Effect.gen(function* () {
-        const paths = input.files.map((f) => f.path);
+        const { files, message, result } = yield* build(dir);
+        const paths = files.map((f) => f.path);
         yield* commitPendingUnlocked(paths);
-        for (const file of input.files) {
-          const full = pathService.join(dir, file.path);
-          if (file.content === null) {
-            yield* fs.remove(full, { force: true });
-            lastWritten.delete(file.path);
-          } else {
-            yield* fs.makeDirectory(pathService.dirname(full), { recursive: true });
-            yield* fs.writeFileString(full, file.content);
-            lastWritten.set(file.path, file.content);
+        yield* Effect.gen(function* () {
+          for (const file of files) {
+            const full = pathService.join(dir, file.path);
+            if (file.content === null) {
+              yield* fs.remove(full, { force: true });
+              lastWritten.delete(file.path);
+            } else {
+              yield* fs.makeDirectory(pathService.dirname(full), { recursive: true });
+              yield* fs.writeFileString(full, file.content);
+              lastWritten.set(file.path, file.content);
+            }
           }
-        }
-        yield* commitFiles(dir, { files: input.files, author: yield* git.writer(dir), message: input.message });
-      }).pipe(Effect.orDie, lock.withPermits(1)),
+          yield* commitFiles(dir, { files, author: yield* git.writer(dir), message });
+        }).pipe(Effect.orDie);
+        return result;
+      }).pipe(lock.withPermits(1)),
     );
 
   /**
@@ -200,6 +221,7 @@ const make = Effect.gen(function* () {
     read,
     applyChange,
     commitPending,
+    commitWriting,
     writeStructure,
     noticeChange,
     resolve,

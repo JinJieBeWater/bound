@@ -4,6 +4,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as BookLayout from "./BookLayout.ts";
 import { Git } from "./Git.ts";
 import { Manuscript, Writer } from "./Manuscript.ts";
+import { History } from "./History.ts";
 import { Plan } from "./Plan.ts";
 import { readFile, ServerTestLayer, tempBook } from "./testing.ts";
 
@@ -104,6 +105,39 @@ describe("Plan", () => {
       const { dir, plan, fs } = yield* setup;
       yield* fs.writeFileString(`${dir}/chapters/番外.md`, "# 番外\n\n正文。\n");
       expect((yield* plan.get).unlisted).toEqual(["番外"]);
+    }).pipe(Effect.provide(ServerTestLayer), Effect.scoped),
+  );
+
+  it.effect("keeps every chapter when structure edits arrive at once", () =>
+    Effect.gen(function* () {
+      const { dir, plan } = yield* setup;
+      yield* Effect.all(
+        ["一", "二", "三"].map((title) => plan.createChapter({ volume: "第一卷 起风", title })),
+        { concurrency: "unbounded" },
+      );
+      const listed = JSON.parse(yield* readFile(dir, "book.json")).volumes[0].chapters;
+      expect([...listed].sort()).toEqual(["一", "三", "二", "城门告示", "夜雨入城", "客栈"].sort());
+      expect((yield* plan.get).unlisted).toEqual([]);
+    }).pipe(Effect.provide(ServerTestLayer), Effect.scoped),
+  );
+
+  it.effect("brings a deleted chapter back: listed as deleted, restored from history, put back in a volume", () =>
+    Effect.gen(function* () {
+      const { plan, manuscript } = yield* setup;
+      const history = yield* History;
+      const path = "chapters/客栈.md";
+      yield* manuscript.applyChange({ path, part: "body", base: "", text: "客栈很小。\n", source: Writer });
+      yield* plan.deleteChapter({ name: "客栈" });
+      expect((yield* plan.get).deleted).toEqual(["客栈"]);
+
+      const [, beforeDelete] = yield* history.versions(path);
+      yield* history.restore({ path, part: "whole", sha: beforeDelete!.sha });
+      expect((yield* plan.get).unlisted).toEqual(["客栈"]);
+      yield* plan.moveChapter({ name: "客栈", volume: "第一卷 起风", index: 0 });
+
+      const view = yield* plan.get;
+      expect(view.volumes[0]?.chapters[0]).toMatchObject({ name: "客栈", words: 4 });
+      expect([view.unlisted, view.deleted]).toEqual([[], []]);
     }).pipe(Effect.provide(ServerTestLayer), Effect.scoped),
   );
 });

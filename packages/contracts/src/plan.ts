@@ -25,6 +25,8 @@ export const Plan = Schema.Struct({
   volumes: Schema.Array(PlanVolume),
   /** Chapter files that book.json does not list (written by another tool). */
   unlisted: Schema.Array(Schema.String),
+  /** Chapters deleted earlier and not back on disk; restore one from its history, then move it into a volume. */
+  deleted: Schema.Array(Schema.String),
   words: Schema.Number,
 });
 export type Plan = typeof Plan.Type;

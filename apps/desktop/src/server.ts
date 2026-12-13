@@ -10,6 +10,8 @@ import bundledServer from "../@bunsho/bunsho-server?url";
 
 export interface RunningServer {
   readonly port: number;
+  /** The secret part of the rpc path. */
+  readonly token: string;
   /** Ends the server; it commits pending words first. It also exits by itself when the app dies (stdin closes). */
   readonly stop: () => void;
 }
@@ -22,8 +24,8 @@ export function startServer(onLog: (line: string) => void): Promise<RunningServe
     : process.spawn(bundledServer, [], { lines: true, stdin: "pipe" });
   return new Promise((resolve, reject) => {
     child.on("stdout", (line) => {
-      const listening = /^LISTENING (\d+)$/.exec(line);
-      if (listening) resolve({ port: Number(listening[1]), stop: () => child.kill() });
+      const listening = /^LISTENING (\d+) (\S+)$/.exec(line);
+      if (listening) resolve({ port: Number(listening[1]), token: listening[2]!, stop: () => child.kill() });
       else onLog(line);
     });
     child.on("stderr", onLog);
@@ -31,10 +33,10 @@ export function startServer(onLog: (line: string) => void): Promise<RunningServe
   });
 }
 
-/** The rpc client layer for a server on `port`. */
-export const ServerProtocol = (port: number) =>
+/** The rpc client layer for a running server. */
+export const ServerProtocol = (server: Pick<RunningServer, "port" | "token">) =>
   RpcClient.layerProtocolSocket().pipe(
-    Layer.provide(Socket.layerWebSocket(`ws://127.0.0.1:${port}/rpc`)),
+    Layer.provide(Socket.layerWebSocket(`ws://127.0.0.1:${server.port}/rpc/${server.token}`)),
     Layer.provide(Socket.layerWebSocketConstructorGlobal),
     Layer.provide(RpcSerialization.layerJson),
   );
@@ -42,10 +44,10 @@ export const ServerProtocol = (port: number) =>
 export const makeClient = RpcClient.make(BunshoRpcs);
 
 /** One request to the server, for the verification client. */
-export const serverInfo = (port: number) =>
+export const serverInfo = (server: RunningServer) =>
   Effect.runPromise(
     Effect.gen(function* () {
       const client = yield* makeClient;
       return yield* client.ServerInfo();
-    }).pipe(Effect.scoped, Effect.provide(ServerProtocol(port))),
+    }).pipe(Effect.scoped, Effect.provide(ServerProtocol(server))),
   );
