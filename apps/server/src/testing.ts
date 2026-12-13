@@ -5,6 +5,7 @@ import { BunServices } from "@effect/platform-bun";
 import { CurrentBook, Library } from "./Book.ts";
 import { Git } from "./Git.ts";
 import { Manuscript } from "./Manuscript.ts";
+import { Drafts } from "./Drafts.ts";
 import { History } from "./History.ts";
 import { Plan } from "./Plan.ts";
 import { Settings } from "./Settings.ts";
@@ -13,7 +14,7 @@ import { Settings } from "./Settings.ts";
 export const ServerTestLayer = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const home = yield* fs.makeTempDirectoryScoped({ prefix: "bunsho-home-" });
-  return Layer.mergeAll(Library.layer, Plan.layer, History.layer).pipe(
+  return Layer.mergeAll(Library.layer, Plan.layer, History.layer, Drafts.layer).pipe(
     Layer.provideMerge(Manuscript.layer),
     Layer.provideMerge(CurrentBook.layer),
     Layer.provideMerge(Settings.layer(`${home}/settings.json`)),
