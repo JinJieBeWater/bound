@@ -3,3 +3,4 @@ export * from "./book.ts";
 export * from "./errors.ts";
 export * from "./manuscript.ts";
 export * from "./plan.ts";
+export * from "./history.ts";
