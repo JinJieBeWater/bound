@@ -6,3 +6,4 @@ export * from "./plan.ts";
 export * from "./history.ts";
 export * from "./drafts.ts";
 export * from "./events.ts";
+export * from "./search.ts";

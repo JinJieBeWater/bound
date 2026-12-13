@@ -9,6 +9,7 @@ import { Manuscript } from "./Manuscript.ts";
 import { Drafts } from "./Drafts.ts";
 import { History } from "./History.ts";
 import { Plan } from "./Plan.ts";
+import { Search } from "./Search.ts";
 import { Settings } from "./Settings.ts";
 import { Watcher } from "./Watcher.ts";
 
@@ -16,7 +17,7 @@ import { Watcher } from "./Watcher.ts";
 export const ServerTestLayer = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const home = yield* fs.makeTempDirectoryScoped({ prefix: "bunsho-home-" });
-  return Layer.mergeAll(Library.layer, Plan.layer, History.layer, Drafts.layer).pipe(
+  return Layer.mergeAll(Library.layer, Plan.layer, History.layer, Drafts.layer, Search.layer).pipe(
     Layer.provideMerge(Watcher.layer),
     Layer.provideMerge(Manuscript.layer),
     Layer.provideMerge(Events.layer),
