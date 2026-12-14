@@ -193,6 +193,32 @@ describe("Plan", () => {
     }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
 
+  it.effect("names structure commits by the chapters' and volumes' numbers and titles", () =>
+    Effect.gen(function* () {
+      const { dir, plan, manuscript, volume, chapters, git } = yield* setup;
+      const subjects = Effect.map(git.run(dir, ["log", "--format=%s"]), (r) => r.stdout.trim().split("\n"));
+      yield* manuscript.applyChange({ path: BookLayout.chapterPath(chapters[1]!), part: "body", base: "", text: "告示上有画像。\n", source: Writer });
+      const extra = yield* plan.createVolume({ title: "番外", extra: true });
+      yield* plan.moveChapter({ id: chapters[2]!, volume: extra, index: 0 });
+      yield* plan.splitChapter({ id: chapters[0]!, at: 0 });
+      yield* plan.mergeChapter({ id: chapters[0]! });
+      yield* plan.deleteChapter({ id: chapters[1]! });
+      yield* plan.moveVolume({ id: volume, index: 1 });
+      expect((yield* subjects).slice(0, 8)).toEqual([
+        "调整卷顺序：第 1 卷 第一卷 起风",
+        "删除章：第 2 章 城门告示",
+        "写作：第 2 章 城门告示",
+        "合章：第 2 章 并入 第 1 章 夜雨入城",
+        "拆章：第 1 章 夜雨入城",
+        "调整章顺序：第 3 章",
+        "新建卷：番外卷 番外",
+        "写作：第 1 章 夜雨入城、第 2 章 城门告示",
+      ]);
+      expect((yield* git.run(dir, ["log", "-1", "--format=%B", "--grep=^删除章"])).stdout).toContain("Words: -6");
+      expect((yield* git.run(dir, ["log", "-1", "--format=%B", "--grep=^合章"])).stdout).not.toContain("Words:");
+    }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
+  );
+
   it.effect("brings a deleted chapter back: listed with its title, restored from history, put back in a volume", () =>
     Effect.gen(function* () {
       const { plan, manuscript, volume, chapters, git, dir } = yield* setup;

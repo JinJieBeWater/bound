@@ -30,8 +30,8 @@ describe("History", () => {
       const { history } = yield* threeVersions;
       const versions = yield* history.versions(PATH);
       expect(versions).toHaveLength(4);
-      expect(versions[0]?.subject).toBe("写作：yeyu01");
-      expect(versions[3]?.subject).toBe("写作：yeyu01");
+      expect(versions[0]?.subject).toBe("写作：第 1 章 夜雨入城");
+      expect(versions[3]?.subject).toBe("写作：第 1 章 夜雨入城");
       expect(yield* history.textAt({ path: PATH, part: "body", sha: versions[2]!.sha })).toBe(v1);
     }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
@@ -100,12 +100,12 @@ describe("History", () => {
 
       const versions = yield* history.versions(rest);
       expect(versions.map((v) => [v.subject, v.path])).toEqual([
-        ["写作：" + rest.slice(9, -3), rest],
-        ["拆章", rest],
-        ["写作：yeyu01", PATH],
-        ["写作：yeyu01", PATH],
-        ["写作：yeyu01", PATH],
-        ["写作：yeyu01", PATH],
+        ["写作：第 2 章", rest],
+        ["拆章：第 1 章 夜雨入城", rest],
+        ["写作：第 1 章 夜雨入城", PATH],
+        ["写作：第 1 章 夜雨入城", PATH],
+        ["写作：第 1 章 夜雨入城", PATH],
+        ["写作：第 1 章 夜雨入城", PATH],
       ]);
       expect(yield* history.textAt({ path: versions[2]!.path, part: "body", sha: versions[2]!.sha })).toBe(v3);
       expect((yield* history.versions(PATH)).map((v) => v.path).every((p) => p === PATH)).toBe(true);
@@ -123,13 +123,13 @@ describe("History", () => {
 
       const versions = yield* history.versions(PATH);
       expect(versions.map((v) => [v.subject, v.path])).toEqual([
-        ["合章", PATH],
-        ["写作：yeyu02", next],
-        ["写作：yeyu02", next],
-        ["写作：yeyu01", PATH],
-        ["写作：yeyu01", PATH],
-        ["写作：yeyu01", PATH],
-        ["写作：yeyu01", PATH],
+        ["合章：第 2 章 城门告示 并入 第 1 章 夜雨入城", PATH],
+        ["写作：第 2 章 城门告示", next],
+        ["写作：第 2 章 城门告示", next],
+        ["写作：第 1 章 夜雨入城", PATH],
+        ["写作：第 1 章 夜雨入城", PATH],
+        ["写作：第 1 章 夜雨入城", PATH],
+        ["写作：第 1 章 夜雨入城", PATH],
       ]);
     }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
@@ -143,8 +143,8 @@ describe("History", () => {
       const versions = yield* history.versions(PATH);
       // The split touched both files; it is listed once, as this chapter's.
       expect(versions.slice(0, 2).map((v) => [v.subject, v.path])).toEqual([
-        ["合章", PATH],
-        ["拆章", PATH],
+        ["合章：第 2 章 并入 第 1 章 夜雨入城", PATH],
+        ["拆章：第 1 章 夜雨入城", PATH],
       ]);
       expect(yield* history.versions(`chapters/${rest}.md`)).toHaveLength(6);
       expect(new Set(versions.map((v) => v.sha)).size).toBe(versions.length);

@@ -12,6 +12,8 @@ export const LORE_DIR = "lore";
 export const DELETED_CHAPTER = "Deleted-Chapter";
 export const SPLIT_FROM = "Split-From";
 export const MERGED_FROM = "Merged-From";
+/** Trailer with the net change in chapter body words a commit made (`+1834`), for writing statistics. */
+export const WORDS = "Words";
 /** App state that is not the book; git-ignored. */
 export const APP_DIR = ".novel";
 
@@ -122,6 +124,38 @@ export function newId(taken: (id: string) => boolean): string {
     for (let i = 0; i < ID_LENGTH; i++) id += ID_ALPHABET[randomInt(ID_ALPHABET.length)];
     if (!taken(id)) return id;
   }
+}
+
+type Order = { readonly volumes: ReadonlyArray<{ readonly id: string; readonly extra?: boolean; readonly chapters: ReadonlyArray<string> }> };
+
+/**
+ * How a commit message names a file, for people reading the history: `第 12 章 夜雨入城`, `第 2 卷 起风`, `番外 …`,
+ * `总纲`, or the path. `raw` is the file's text (null when it is deleted); `order` is book.json as it stands then.
+ */
+export function label(order: Order | undefined, path: string, raw: string | null): string {
+  const title = raw === null ? "" : readPart(raw, "title");
+  const named = (head: string) => (title === "" ? head : `${head} ${title}`);
+  const id = path.slice(path.indexOf("/") + 1, -".md".length);
+  if (path.startsWith(`${CHAPTERS_DIR}/`)) {
+    let number = 0;
+    for (const volume of order?.volumes ?? []) {
+      for (const chapter of volume.chapters) {
+        if (!volume.extra) number++;
+        if (chapter === id) return named(volume.extra ? "番外" : `第 ${number} 章`);
+      }
+    }
+    return title || id;
+  }
+  if (path.startsWith(`${VOLUMES_DIR}/`)) {
+    let number = 0;
+    for (const volume of order?.volumes ?? []) {
+      if (!volume.extra) number++;
+      if (volume.id === id) return named(volume.extra ? "番外卷" : `第 ${number} 卷`);
+    }
+    return title || id;
+  }
+  if (path === SYNOPSIS) return "总纲";
+  return path.endsWith(".md") ? path.slice(0, -".md".length) : path;
 }
 
 export const chapterPath = (id: string) => `${CHAPTERS_DIR}/${id}.md`;

@@ -84,6 +84,23 @@ describe("applyChange", () => {
     }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
 
+  it.effect("names commits by chapter number and title, with the net change in body words as a trailer", () =>
+    Effect.gen(function* () {
+      const { dir, git, manuscript } = yield* bookWithChapter;
+      const lastMessage = Effect.map(git.run(dir, ["log", "-1", "--format=%B"]), (r) => r.stdout.trim());
+      expect(yield* lastMessage).toBe("写作：第 1 章 夜雨入城\n\nWords: +16");
+
+      yield* manuscript.applyChange({ path: CHAPTER, part: "body", base: body0, text: "雨下得很急。\n", source: Writer });
+      yield* manuscript.commitPending();
+      expect(yield* lastMessage).toBe("写作：第 1 章 夜雨入城\n\nWords: -11");
+
+      yield* manuscript.applyChange({ path: CHAPTER, part: "outline", base: "进城。", text: "夜里进城。", source: Writer });
+      yield* manuscript.applyChange({ path: "synopsis.md", part: "whole", base: "", text: "主线。\n", source: Writer });
+      yield* manuscript.commitPending();
+      expect(yield* lastMessage).toBe("写作：第 1 章 夜雨入城、总纲");
+    }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
+  );
+
   it.effect("edits the outline without touching the body", () =>
     Effect.gen(function* () {
       const { dir, manuscript } = yield* bookWithChapter;

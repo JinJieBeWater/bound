@@ -68,9 +68,9 @@ export const addChapter = (id: string, title: string) =>
     const manuscript = yield* Manuscript;
     const path = BookLayout.chapterPath(id);
     yield* manuscript.applyChange({ path, part: "title", base: "", text: title, source: Writer });
-    yield* manuscript.commitPending();
     const first = (yield* plan.get()).volumes[0];
     const volume = first?.id ?? (yield* plan.createVolume({ title: "卷一" }));
     yield* plan.moveChapter({ id, volume, index: first?.chapters.length ?? 0 });
+    yield* manuscript.commitPending();
     return path;
   });

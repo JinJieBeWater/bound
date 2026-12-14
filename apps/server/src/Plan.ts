@@ -89,6 +89,10 @@ const make = Effect.gen(function* () {
       return BookLayout.newId((id) => used.has(id) || onDisk.has(id));
     });
 
+  /** How a commit message names a chapter or volume file as book.json `volumes` order it. */
+  const labelOf = (volumes: ReadonlyArray<Volume>, file: string) =>
+    Effect.map(readFile(file), (raw) => BookLayout.label({ volumes }, file, Option.getOrNull(raw)));
+
   const findVolume = (volumes: ReadonlyArray<Volume>, id: string) =>
     Effect.fromNullishOr(volumes.find((v) => v.id === id)).pipe(Effect.mapError(() => new NotInPlan({ id })));
 
@@ -179,9 +183,11 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         const id = yield* freshId(volumes, BookLayout.VOLUMES_DIR);
         volumes.splice(clampIndex(input.index, volumes.length), 0, { id, ...(input.extra ? { extra: true } : {}), chapters: [] });
+        const file = BookLayout.volumePath(id);
+        const content = BookLayout.replacePart("", "title", input.title ?? "");
         return {
-          files: [{ path: BookLayout.volumePath(id), content: BookLayout.replacePart("", "title", input.title ?? "") }, bookFile(book, volumes)],
-          message: "新建卷",
+          files: [{ path: file, content }, bookFile(book, volumes)],
+          message: `新建卷：${BookLayout.label({ volumes }, file, content)}`,
           result: id,
         };
       }),
@@ -192,9 +198,10 @@ const make = Effect.gen(function* () {
     return yield* edit(({ book, volumes }) =>
       Effect.gen(function* () {
         const volume = yield* findVolume(volumes, input.id);
+        const was = yield* labelOf(volumes, BookLayout.volumePath(input.id));
         if (input.extra) volume.extra = true;
         else delete volume.extra;
-        return { files: [bookFile(book, volumes)], message: input.extra ? "设为番外卷" : "设为正文卷", result: undefined };
+        return { files: [bookFile(book, volumes)], message: `${input.extra ? "设为番外卷" : "设为正文卷"}：${was}`, result: undefined };
       }),
     );
   });
@@ -204,9 +211,10 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         const volume = yield* findVolume(volumes, input.id);
         if (volume.chapters.length > 0) return yield* new VolumeNotEmpty({ id: input.id });
+        const was = yield* labelOf(volumes, BookLayout.volumePath(input.id));
         return {
           files: [{ path: BookLayout.volumePath(input.id), content: null }, bookFile(book, volumes.filter((v) => v !== volume))],
-          message: "删除卷",
+          message: `删除卷：${was}`,
           result: undefined,
         };
       }),
@@ -217,9 +225,10 @@ const make = Effect.gen(function* () {
     return yield* edit(({ book, volumes }) =>
       Effect.gen(function* () {
         const volume = yield* findVolume(volumes, input.id);
+        const was = yield* labelOf(volumes, BookLayout.volumePath(input.id));
         const rest = volumes.filter((v) => v !== volume);
         rest.splice(clampIndex(input.index, rest.length), 0, volume);
-        return { files: [bookFile(book, rest)], message: "调整卷顺序", result: undefined };
+        return { files: [bookFile(book, rest)], message: `调整卷顺序：${was}`, result: undefined };
       }),
     );
   });
@@ -232,7 +241,7 @@ const make = Effect.gen(function* () {
         volume.chapters.splice(clampIndex(input.index, volume.chapters.length), 0, id);
         return {
           files: [{ path: BookLayout.chapterPath(id), content: "" }, bookFile(book, volumes)],
-          message: "新建章",
+          message: `新建章：${BookLayout.label({ volumes }, BookLayout.chapterPath(id), "")}`,
           result: id,
         };
       }),
@@ -244,13 +253,14 @@ const make = Effect.gen(function* () {
     return yield* edit(({ book, volumes }) =>
       Effect.gen(function* () {
         const to = yield* findVolume(volumes, input.volume);
+        const was = yield* labelOf(volumes, BookLayout.chapterPath(input.id));
         const from = volumes.find((v) => v.chapters.includes(input.id));
         if (from) from.chapters.splice(from.chapters.indexOf(input.id), 1);
         else if (!(yield* fs.exists(path.join(dir, BookLayout.chapterPath(input.id))))) {
           return yield* new NotInPlan({ id: input.id });
         }
         to.chapters.splice(clampIndex(input.index, to.chapters.length), 0, input.id);
-        return { files: [bookFile(book, volumes)], message: "调整章顺序", result: undefined };
+        return { files: [bookFile(book, volumes)], message: `调整章顺序：${was}`, result: undefined };
       }),
     );
   });
@@ -259,10 +269,11 @@ const make = Effect.gen(function* () {
     return yield* edit(({ book, volumes }) =>
       Effect.gen(function* () {
         const volume = yield* findChapter(volumes, input.id);
+        const was = yield* labelOf(volumes, BookLayout.chapterPath(input.id));
         volume.chapters.splice(volume.chapters.indexOf(input.id), 1);
         return {
           files: [{ path: BookLayout.chapterPath(input.id), content: null }, bookFile(book, volumes)],
-          message: "删除章",
+          message: `删除章：${was}`,
           trailers: [[BookLayout.DELETED_CHAPTER, input.id]],
           result: undefined,
         };
@@ -279,6 +290,7 @@ const make = Effect.gen(function* () {
         const raw = Option.getOrElse(yield* readFile(path), () => "");
         const body = BookLayout.readPart(raw, "body");
         const at = clampIndex(input.at, body.length);
+        const was = BookLayout.label({ volumes }, path, raw);
         const id = yield* freshId(volumes, BookLayout.CHAPTERS_DIR);
         volume.chapters.splice(volume.chapters.indexOf(input.id) + 1, 0, id);
         return {
@@ -287,7 +299,7 @@ const make = Effect.gen(function* () {
             { path: BookLayout.chapterPath(id), content: body.slice(at).replace(/^\n+/, "") },
             bookFile(book, volumes),
           ],
-          message: "拆章",
+          message: `拆章：${was}`,
           trailers: [[BookLayout.SPLIT_FROM, input.id]],
           result: id,
         };
@@ -304,6 +316,7 @@ const make = Effect.gen(function* () {
         if (next === undefined) return yield* new NotInPlan({ id: input.id });
         const path = BookLayout.chapterPath(input.id);
         const raw = Option.getOrElse(yield* readFile(path), () => "");
+        const message = `合章：${yield* labelOf(volumes, BookLayout.chapterPath(next))} 并入 ${BookLayout.label({ volumes }, path, raw)}`;
         const other = BookLayout.parseChapter(Option.getOrElse(yield* readFile(BookLayout.chapterPath(next)), () => ""));
         const join = (a: string, b: string, gap: string) => (a.trim() === "" ? b : b.trim() === "" ? a : `${a.trimEnd()}${gap}${b}`);
         const outline = join(BookLayout.readPart(raw, "outline"), other.outline, "\n");
@@ -312,7 +325,7 @@ const make = Effect.gen(function* () {
         volume.chapters.splice(volume.chapters.indexOf(next), 1);
         return {
           files: [{ path, content: merged }, { path: BookLayout.chapterPath(next), content: null }, bookFile(book, volumes)],
-          message: "合章",
+          message,
           trailers: [[BookLayout.MERGED_FROM, next]],
           result: undefined,
         };

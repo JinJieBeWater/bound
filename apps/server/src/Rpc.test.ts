@@ -61,7 +61,7 @@ describe("rpc", () => {
       yield* client.CommitPending();
 
       const versions = yield* first(client.WatchVersions({ path }));
-      expect(versions.map((v) => v.subject)).toEqual([`写作：${id}`, "新建章"]);
+      expect(versions.map((v) => v.subject)).toEqual(["写作：第 1 章 夜雨入城", "新建章：第 1 章"]);
       expect((yield* first(client.WatchPlan())).words).toBe(5);
       expect(yield* first(client.WatchDrafts())).toEqual([]);
       expect((yield* client.Search({ query: "很急" }))[0]).toMatchObject({ path, part: "body" });

@@ -4,12 +4,14 @@ import * as Effect from "effect/Effect";
 import * as FiberHandle from "effect/FiberHandle";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Semaphore from "effect/Semaphore";
 import * as BookLayout from "./BookLayout.ts";
 import { Book } from "./Book.ts";
 import { Events } from "./Events.ts";
-import { type Author, type CommitInput, Git } from "./Git.ts";
+import { type Author, type CommitFile, type CommitInput, Git } from "./Git.ts";
+import { decodeBookJson } from "./Book.ts";
 import * as Prose from "./Prose.ts";
 
 /** Who wrote a change: decides the commit's author. */
@@ -105,13 +107,34 @@ const make = Effect.gen(function* () {
       ? git.writer(dir)
       : Effect.succeed(source._tag === "Agent" ? agentAuthor(source.agent) : EXTERNAL_AUTHOR);
 
-  const messageOf = (source: Source, paths: ReadonlyArray<string>) => {
-    const names = paths.map((p) => pathService.basename(p, ".md")).join("、");
-    return source._tag === "Writer" ? `写作：${names}` : source._tag === "Agent" ? `合入草稿 ${source.draft}` : `外部改动：${names}`;
-  };
+  /** book.json as it is on disk; none when it does not parse (an outside tool broke it). */
+  const readOrder = fs.readFileString(pathService.join(dir, BookLayout.BOOK_JSON)).pipe(
+    Effect.flatMap(decodeBookJson),
+    Effect.option,
+    Effect.map(Option.getOrUndefined),
+  );
+
+  const messageOf = Effect.fnUntraced(function* (source: Source, files: ReadonlyArray<CommitFile>) {
+    if (source._tag === "Agent") return `合入草稿 ${source.draft}`;
+    const order = yield* readOrder;
+    const names = files.map((f) => BookLayout.label(order, f.path, f.content));
+    const shown = names.length > 3 ? `${names.slice(0, 3).join("、")} 等 ${names.length} 处` : names.join("、");
+    return `${source._tag === "Writer" ? "写作" : "外部改动"}：${shown}`;
+  });
+
+  /** The net change in chapter body words the commit makes, as a `Words: +N` trailer; none when it is zero. */
+  const wordsTrailer = Effect.fnUntraced(function* (files: ReadonlyArray<CommitFile>) {
+    const chapters = files.filter((f) => f.path.startsWith(`${BookLayout.CHAPTERS_DIR}/`));
+    if (chapters.length === 0) return [];
+    const before = yield* git.showMany(dir, chapters.map((f) => `HEAD:${f.path}`));
+    const words = (raw: string | null) => (raw === null ? 0 : Prose.countWords(BookLayout.readPart(raw, "body")));
+    const delta = chapters.reduce((sum, f, i) => sum + words(f.content) - words(Option.getOrNull(before[i] ?? Option.none())), 0);
+    return delta === 0 ? [] : [[BookLayout.WORDS, `${delta > 0 ? "+" : ""}${delta}`] as const];
+  });
 
   const commitFiles = Effect.fn("Manuscript.commitFiles")(function* (input: CommitInput) {
-    const sha = yield* git.commit(dir, input);
+    const trailers = [...(input.trailers ?? []), ...(yield* wordsTrailer(input.files))];
+    const sha = yield* git.commit(dir, { ...input, trailers });
     if (sha._tag === "Some" && ++commitsSinceUpkeep >= COMMITS_PER_UPKEEP) {
       commitsSinceUpkeep = 0;
       yield* git.maintain(dir).pipe(
@@ -143,7 +166,7 @@ const make = Effect.gen(function* () {
       yield* commitFiles({
         files: group.files.map(([path, content]) => ({ path, content })),
         author: yield* authorOf(group.source),
-        message: messageOf(group.source, paths),
+        message: yield* messageOf(group.source, group.files.map(([path, content]) => ({ path, content }))),
       });
       for (const path of paths) pending.delete(path);
     }
@@ -255,7 +278,8 @@ const make = Effect.gen(function* () {
       : yield* Effect.map(git.show(dir, "HEAD", path), (c) => (c._tag === "Some" ? BookLayout.normalize(c.value) : null));
     if (disk === known) return false;
     yield* commitPendingUnlocked([path]);
-    yield* commitFiles({ files: [{ path, content: disk }], author: EXTERNAL_AUTHOR, message: messageOf(External, [path]) });
+    const files = [{ path, content: disk }];
+    yield* commitFiles({ files, author: EXTERNAL_AUTHOR, message: yield* messageOf(External, files) });
     if (disk === null) lastWritten.delete(path);
     else lastWritten.set(path, disk);
     yield* Effect.logInfo(`外部改动：${path}`);
