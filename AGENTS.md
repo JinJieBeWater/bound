@@ -28,7 +28,7 @@ We need to be on the same page with terminology. When communicating, use this la
 - **we, us, and maintainers** mean the people building this project. These are who you are talking to now.
 - **user** means the person using what this project ships.
 
-- **book** is one novel's folder: `book.json` (volume and chapter order by id), `synopsis.md` (总纲), `volumes/<id>.md` (a volume's `# title` and outline), `chapters/<id>.md`, `lore/` (设定: one file per entry, sub-folders are the writer's categories), `AGENTS.md`.
+- **book** is one novel's folder: `book.json` (volume and chapter order by id), `synopsis.md` (总纲), `volumes/<id>.md` (a volume's `title` in frontmatter, its outline below), `chapters/<id>.md` (`title` and `outline` in frontmatter, the text below), `lore/` (设定: one file per entry, sub-folders are the writer's categories), `AGENTS.md`.
 - **chapter number** is a chapter's place among the chapters of non-extra volumes; it is computed, never stored. Files are named by id so numbers and titles can change freely.
 - **outline** without a qualifier means a chapter outline (章纲), the `outline` frontmatter field of a chapter file.
 - **draft** is an agent's proposal: a `draft/<agent>-<task>` branch with its worktree under `.novel/worktrees/`. Not a chapter the writer has not finished.

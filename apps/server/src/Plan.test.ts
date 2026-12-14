@@ -38,7 +38,7 @@ describe("Plan", () => {
       expect(chapters.every((id) => /^[0-9a-z]{6}$/.test(id))).toBe(true);
       expect(new Set([volume, ...chapters]).size).toBe(4);
       expect(yield* bookJson(dir)).toEqual([{ id: volume, chapters }]);
-      expect(yield* readFile(dir, `volumes/${volume}.md`)).toBe("# 第一卷 起风\n\n");
+      expect(yield* readFile(dir, `volumes/${volume}.md`)).toBe("---\ntitle: 第一卷 起风\n---\n");
       expect(yield* readFile(dir, `chapters/${chapters[2]}.md`)).toBe("");
       expect((yield* git.run(dir, ["status", "--porcelain"])).stdout).toBe("");
 
@@ -96,7 +96,7 @@ describe("Plan", () => {
       yield* manuscript.applyChange({ path, part: "body", base: "", text: "雨下得很急。\n", source: Writer });
       yield* manuscript.applyChange({ path, part: "title", base: "夜雨入城", text: "雨夜进城", source: Writer });
       yield* manuscript.commitWriting();
-      expect(yield* readFile(dir, path)).toBe("# 雨夜进城\n\n雨下得很急。\n");
+      expect(yield* readFile(dir, path)).toBe("---\ntitle: 雨夜进城\n---\n雨下得很急。\n");
       expect((yield* plan.get()).volumes[0]?.chapters[0]?.title).toBe("雨夜进城");
       expect((yield* git.run(dir, ["status", "--porcelain"])).stdout).toBe("");
       expect((yield* git.log(dir, path)).length).toBe(3);
@@ -137,7 +137,7 @@ describe("Plan", () => {
     Effect.gen(function* () {
       const { dir, plan, volume, fs } = yield* setup;
       const events = yield* (yield* Events).subscribe;
-      yield* fs.writeFileString(`${dir}/chapters/byhand.md`, "# 手写的章\n\n正文。\n");
+      yield* fs.writeFileString(`${dir}/chapters/byhand.md`, "---\ntitle: 手写的章\n---\n正文。\n");
       yield* takeUntil(events, "DocumentChanged", (e) => e.path === "chapters/byhand.md");
       expect((yield* plan.get()).unlisted).toEqual(["byhand"]);
       yield* plan.moveChapter({ id: "byhand", volume, index: 0 });
@@ -210,7 +210,7 @@ describe("Plan", () => {
       const events = yield* (yield* Events).subscribe;
       const path = BookLayout.chapterPath(chapters[2]!);
       expect((yield* plan.get()).words).toBe(0);
-      yield* fs.writeFileString(`${dir}/${path}`, "# 客栈\n\n客栈很小。\n");
+      yield* fs.writeFileString(`${dir}/${path}`, "---\ntitle: 客栈\n---\n客栈很小。\n");
       yield* takeUntil(events, "DocumentChanged", (e) => e.path === path);
       expect((yield* plan.get()).volumes[0]?.chapters[2]).toMatchObject({ title: "客栈", words: 4 });
     }).pipe(Effect.provide(BookTestLayer), Effect.scoped),

@@ -38,7 +38,7 @@ describe("Watcher", () => {
     Effect.gen(function* () {
       const { dir, git, manuscript, events } = yield* setup;
       yield* manuscript.applyChange({ path: CHAPTER, part: "body", base: "", text: "作者的字。\n", source: Writer });
-      const outside = "# 夜雨入城\n\n作者的字。\n外部编辑器加的一句。\n";
+      const outside = "---\ntitle: 夜雨入城\n---\n作者的字。\n外部编辑器加的一句。\n";
       yield* writeFile(dir, CHAPTER, outside);
 
       yield* takeUntil(events, "DocumentChanged", (e) => e.path === CHAPTER);
@@ -77,7 +77,7 @@ describe("watch streams", () => {
       const drafts = yield* watching((yield* Drafts).watch(), 2);
       const versions = yield* watching((yield* History).watchVersions(CHAPTER), 2);
 
-      yield* writeFile(dir, CHAPTER, "# 夜雨入城\n\n外面写的。\n");
+      yield* writeFile(dir, CHAPTER, "---\ntitle: 夜雨入城\n---\n外面写的。\n");
       expect(yield* Fiber.join(texts)).toEqual(["", "外面写的。\n"]);
       expect(((yield* Fiber.join(versions))[1] ?? [])[0]?.author).toBe("外部改动");
 

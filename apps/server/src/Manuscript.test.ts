@@ -119,7 +119,7 @@ describe("applyChange", () => {
       const volume = "volumes/juan01.md";
       yield* manuscript.applyChange({ path: volume, part: "body", base: "", text: "卷纲。\n", source: Writer });
       yield* manuscript.applyChange({ path: volume, part: "title", base: "", text: "第一卷 起风", source: Writer });
-      expect(yield* readFile(dir, volume)).toBe("# 第一卷 起风\n\n卷纲。\n");
+      expect(yield* readFile(dir, volume)).toBe("---\ntitle: 第一卷 起风\n---\n卷纲。\n");
     }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
 

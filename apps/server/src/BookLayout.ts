@@ -28,9 +28,7 @@ interface Layout {
   readonly text: string;
   /** The YAML between the `---` lines, or undefined without frontmatter. */
   readonly frontmatter: string | undefined;
-  /** Where the text after the frontmatter starts. */
-  readonly afterFrontmatter: number;
-  readonly title: string;
+  /** Where the body (everything after the frontmatter) starts. */
   readonly bodyStart: number;
 }
 
@@ -46,61 +44,41 @@ function notKeyValues(yaml: string): boolean {
 
 function layout(raw: string): Layout {
   const text = normalize(raw);
-  let frontmatter: string | undefined;
-  let afterFrontmatter = 0;
   // As Slidev reads it: `---` followed by a blank line is a scene break, not frontmatter, and so is a block that is not key-value pairs.
   if (text.startsWith("---\n") && text[4] !== "\n") {
     const close = text.indexOf("\n---", 3);
     if (close !== -1 && (text[close + 4] === "\n" || close + 4 === text.length) && !notKeyValues(text.slice(4, close + 1))) {
-      frontmatter = text.slice(4, close + 1);
-      afterFrontmatter = Math.min(close + 5, text.length);
+      return { text, frontmatter: text.slice(4, close + 1), bodyStart: Math.min(close + 5, text.length) };
     }
   }
-  let title = "";
-  let bodyStart = afterFrontmatter;
-  if (text.startsWith("# ", afterFrontmatter)) {
-    const lineEnd = text.indexOf("\n", afterFrontmatter);
-    const end = lineEnd === -1 ? text.length : lineEnd;
-    title = text.slice(afterFrontmatter + 2, end).trim();
-    bodyStart = lineEnd === -1 ? text.length : lineEnd + 1;
-    if (text[bodyStart] === "\n") bodyStart++;
-  }
-  return { text, frontmatter, afterFrontmatter, title, bodyStart };
+  return { text, frontmatter: undefined, bodyStart: 0 };
 }
 
-function outlineOf(frontmatter: string | undefined): string {
-  if (frontmatter === undefined) return "";
+/** The frontmatter's keys; broken YAML (an agent's slip) reads as none, and the body still opens. */
+function fieldsOf(frontmatter: string | undefined): Record<string, unknown> {
+  if (frontmatter === undefined) return {};
   try {
     const value: unknown = YAML.parse(frontmatter);
-    if (value && typeof value === "object" && "outline" in value) {
-      const outline = (value as { outline: unknown }).outline;
-      return outline == null ? "" : String(outline);
-    }
+    return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
   } catch {
-    // An agent's broken frontmatter reads as no outline; the body still opens.
+    return {};
   }
-  return "";
 }
 
-const frontmatterFor = (outline: string) => `---\n${YAML.stringify({ outline }, { blockQuote: "literal" })}---\n`;
+const text = (value: unknown) => (value == null ? "" : String(value));
 
 /** A lore file's other names: frontmatter `aliases`, a list or one string. Broken frontmatter reads as none. */
 export function aliasesOf(raw: string): Array<string> {
-  const { frontmatter } = layout(raw);
-  if (frontmatter === undefined) return [];
-  try {
-    const value: unknown = YAML.parse(frontmatter);
-    const aliases = value && typeof value === "object" && "aliases" in value ? (value as { aliases: unknown }).aliases : undefined;
-    const list = Array.isArray(aliases) ? aliases : aliases == null ? [] : [aliases];
-    return list.map((a) => String(a).trim()).filter((a) => a !== "");
-  } catch {
-    return [];
-  }
+  const aliases = fieldsOf(layout(raw).frontmatter).aliases;
+  const list = Array.isArray(aliases) ? aliases : aliases == null ? [] : [aliases];
+  return list.map((a) => String(a).trim()).filter((a) => a !== "");
 }
 
+/** A chapter file: frontmatter `title` and `outline`, then the body. A volume file is the same without an outline. */
 export function parseChapter(raw: string): Chapter {
   const l = layout(raw);
-  return { outline: outlineOf(l.frontmatter), title: l.title, body: l.text.slice(l.bodyStart) };
+  const fields = fieldsOf(l.frontmatter);
+  return { title: text(fields.title).trim(), outline: text(fields.outline), body: l.text.slice(l.bodyStart) };
 }
 
 export function readPart(raw: string, part: DocumentPart): string {
@@ -109,32 +87,23 @@ export function readPart(raw: string, part: DocumentPart): string {
   return part === "body" ? chapter.body : part === "title" ? chapter.title : chapter.outline;
 }
 
-/** Replaces one part of a file; the rest stays byte for byte (frontmatter keys an agent added included). */
+/**
+ * Replaces one part of a file; the rest stays byte for byte (frontmatter keys an agent added included). A title is
+ * kept to one line; a blank title or outline drops its key, and frontmatter left with no keys goes.
+ */
 export function replacePart(raw: string, part: DocumentPart, partText: string): string {
   if (part === "whole") return partText;
   const l = layout(raw);
-  if (part === "title") return retitle(raw, partText);
+  const body = l.text.slice(l.bodyStart);
   if (part === "body") return l.text.slice(0, l.bodyStart) + partText;
-  const rest = l.text.slice(l.afterFrontmatter);
-  if (l.frontmatter === undefined) return frontmatterFor(partText) + rest;
-  const doc = YAML.parseDocument(l.frontmatter);
-  if (doc.errors.length > 0 || !YAML.isMap(doc.contents)) return frontmatterFor(partText) + rest;
-  doc.set("outline", partText);
-  return `---\n${doc.toString({ blockQuote: "literal" })}---\n${rest}`;
-}
-
-/** Sets the `# title` line (one line; a blank title removes it), adding one when the file has none; the rest stays as it is. */
-function retitle(raw: string, title: string): string {
-  const l = layout(raw);
-  const line = title.replace(/\s*\n\s*/g, " ").trim();
-  const heading = line === "" ? "" : `# ${line}\n`;
-  const before = l.text.slice(0, l.afterFrontmatter);
-  if (l.text.startsWith("# ", l.afterFrontmatter)) {
-    // The heading's line and the blank line after it.
-    const rest = l.text.slice(l.bodyStart);
-    return before + (heading === "" ? rest : `${heading}\n${rest}`);
-  }
-  return heading === "" ? l.text : `${before}${heading}\n${l.text.slice(l.afterFrontmatter)}`;
+  const value = part === "title" ? partText.replace(/\s*\n\s*/g, " ").trim() : partText;
+  const parsed = l.frontmatter === undefined ? undefined : YAML.parseDocument(l.frontmatter);
+  // Broken or non-map frontmatter is replaced; its other keys could not be read anyway.
+  const doc = parsed && parsed.errors.length === 0 && YAML.isMap(parsed.contents) ? parsed : new YAML.Document({});
+  if (value === "") doc.delete(part);
+  else doc.set(part, value);
+  if (YAML.isMap(doc.contents) && doc.contents.items.length === 0) return body;
+  return `---\n${doc.toString({ blockQuote: "literal" })}---\n${body}`;
 }
 
 const ID_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";
@@ -194,8 +163,8 @@ export const agentsMd = (title: string) => `# 《${title}》：给 agent 的说�
 
 - \`${BOOK_JSON}\`：书名，卷和章的顺序，按 id 引用文件。标了 \`"extra": true\` 的卷是番外，里面的章不占章号。章号和卷号就是它们在顺序里的位置，不写进文件。
 - \`${SYNOPSIS}\`：总纲，题材、卖点、主线和结局。
-- \`${VOLUMES_DIR}/<id>.md\`：一卷一个文件，第一行 \`# 卷名\`，下面是卷纲。
-- \`${CHAPTERS_DIR}/<id>.md\`：一章一个文件。frontmatter 的 \`outline\` 是章纲；接着是 \`# 章名\`（还没起名的章没有这一行）；下面是正文。文件名是 id，永远不变；要找某一章，先在 \`${BOOK_JSON}\` 里按顺序数出它的 id。
+- \`${VOLUMES_DIR}/<id>.md\`：一卷一个文件，frontmatter 的 \`title\` 是卷名，下面是卷纲。
+- \`${CHAPTERS_DIR}/<id>.md\`：一章一个文件。frontmatter 的 \`title\` 是章名（还没起名的章没有），\`outline\` 是章纲；下面是正文。文件名是 id，永远不变；要找某一章，先在 \`${BOOK_JSON}\` 里按顺序数出它的 id。
 - \`${LORE_DIR}/\`：设定，一条设定一个文件，文件名就是设定的名字；子文件夹是作者自己分的类。文件开头可以写 frontmatter \`aliases\`（外号）。
 - 一段正文就是一行，段与段之间空一行。
 - 在设定里提到某一章时，写成指向章文件的链接，例如 \`[第 12 章](../${CHAPTERS_DIR}/k3f9qz.md)\`：章号会变，id 不会。

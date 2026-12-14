@@ -14,8 +14,8 @@ export const BookJson = Schema.Struct({
 export type BookJson = typeof BookJson.Type;
 
 /**
- * Which part of a Markdown file an edit replaces. `title` is the `# ` line of a chapter or volume file, `body` what
- * follows it (a volume's body is its outline), `outline` a chapter's frontmatter outline, `whole` the file.
+ * Which part of a Markdown file an edit replaces. `title` and `outline` are frontmatter keys of a chapter (a volume
+ * has only `title`), `body` what follows the frontmatter (a volume's body is its outline), `whole` the file.
  */
 export const DocumentPart = Schema.Literals(["title", "body", "outline", "whole"]);
 export type DocumentPart = typeof DocumentPart.Type;
