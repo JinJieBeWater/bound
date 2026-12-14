@@ -128,18 +128,15 @@ export function applyHunk(text: string, hunk: Hunk): string {
   return lines.join("\n");
 }
 
-const HAN = /\p{Script=Han}/u;
 const MARKDOWN_MARKERS = /^(\s*(#{1,6}\s+|>\s?|[-*+]\s+|\d+\.\s+))|[*_`~]/gm;
-const segmenter = new Intl.Segmenter("zh", { granularity: "word" });
+// A Han character, or a run of letters and digits; `'`, `’` and `.` inside a run keep `don't` and `3.14` one word.
+const WORD = /\p{Script=Han}|(?:(?!\p{Script=Han})[\p{L}\p{N}\p{M}])+(?:['’.](?:(?!\p{Script=Han})[\p{L}\p{N}\p{M}])+)*/gu;
 
 /** Words as web-novel platforms count them: each Han character, plus each other word (a number, a Latin word). Markdown markers do not count. */
 export function countWords(text: string): number {
   let count = 0;
-  for (const { segment, isWordLike } of segmenter.segment(text.replace(MARKDOWN_MARKERS, ""))) {
-    if (!isWordLike) continue;
-    let han = 0;
-    for (const ch of segment) if (HAN.test(ch)) han++;
-    count += han > 0 ? han : 1;
-  }
+  const plain = text.replace(MARKDOWN_MARKERS, "");
+  WORD.lastIndex = 0;
+  while (WORD.exec(plain) !== null) count++;
   return count;
 }

@@ -88,6 +88,9 @@ describe("countWords", () => {
     ["他看了眼手表，2026年12月，system重启。", 13],
     ["# 夜雨入城\n\n**越来越近**，像鼓。\n> 引文\n- 列表", 14],
     ["", 0],
+    ["圆周率是3.14，don't panic。", 7],
+    ["GPT-4 和 café", 4],
+    ["第12章 *林夜* `代码`", 7],
   ])("counts %j as %i", (text, expected) => {
     expect(Prose.countWords(text)).toBe(expected);
   });
