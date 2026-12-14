@@ -26,7 +26,6 @@ type Volume = { id: string; extra?: boolean; chapters: string[] };
 const clampIndex = (index: number | undefined, length: number) =>
   index === undefined ? length : Math.max(0, Math.min(length, Math.trunc(index)));
 
-const DELETED_CHAPTER = "Deleted-Chapter";
 
 const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -100,7 +99,7 @@ const make = Effect.gen(function* () {
   const readDeleted = (present: ReadonlySet<string>) =>
     Effect.gen(function* () {
       const seen = new Set<string>();
-      const gone = (yield* git.trailers(dir, DELETED_CHAPTER)).filter((t) => {
+      const gone = (yield* git.trailers(dir, BookLayout.DELETED_CHAPTER)).filter((t) => {
         if (present.has(t.value) || seen.has(t.value)) return false;
         seen.add(t.value);
         return true;
@@ -264,7 +263,57 @@ const make = Effect.gen(function* () {
         return {
           files: [{ path: BookLayout.chapterPath(input.id), content: null }, bookFile(book, volumes)],
           message: "删除章",
-          trailers: [[DELETED_CHAPTER, input.id]],
+          trailers: [[BookLayout.DELETED_CHAPTER, input.id]],
+          result: undefined,
+        };
+      }),
+    );
+  });
+
+  /** The rest of the chapter's body from `at` becomes a new, untitled chapter right after it; the outline stays. */
+  const splitChapter = Effect.fn("Plan.splitChapter")(function* (input: { id: string; at: number }) {
+    return yield* edit(({ book, volumes }) =>
+      Effect.gen(function* () {
+        const volume = yield* findChapter(volumes, input.id);
+        const path = BookLayout.chapterPath(input.id);
+        const raw = Option.getOrElse(yield* readFile(path), () => "");
+        const body = BookLayout.readPart(raw, "body");
+        const at = clampIndex(input.at, body.length);
+        const id = yield* freshId(volumes, BookLayout.CHAPTERS_DIR);
+        volume.chapters.splice(volume.chapters.indexOf(input.id) + 1, 0, id);
+        return {
+          files: [
+            { path, content: BookLayout.replacePart(raw, "body", body.slice(0, at)) },
+            { path: BookLayout.chapterPath(id), content: body.slice(at).replace(/^\n+/, "") },
+            bookFile(book, volumes),
+          ],
+          message: "拆章",
+          trailers: [[BookLayout.SPLIT_FROM, input.id]],
+          result: id,
+        };
+      }),
+    );
+  });
+
+  /** The next chapter in the same volume joins this one: its body after this body, its outline after this outline. */
+  const mergeChapter = Effect.fn("Plan.mergeChapter")(function* (input: { id: string }) {
+    return yield* edit(({ book, volumes }) =>
+      Effect.gen(function* () {
+        const volume = yield* findChapter(volumes, input.id);
+        const next = volume.chapters[volume.chapters.indexOf(input.id) + 1];
+        if (next === undefined) return yield* new NotInPlan({ id: input.id });
+        const path = BookLayout.chapterPath(input.id);
+        const raw = Option.getOrElse(yield* readFile(path), () => "");
+        const other = BookLayout.parseChapter(Option.getOrElse(yield* readFile(BookLayout.chapterPath(next)), () => ""));
+        const join = (a: string, b: string, gap: string) => (a.trim() === "" ? b : b.trim() === "" ? a : `${a.trimEnd()}${gap}${b}`);
+        const outline = join(BookLayout.readPart(raw, "outline"), other.outline, "\n");
+        const joined = BookLayout.replacePart(raw, "body", join(BookLayout.readPart(raw, "body"), other.body, "\n\n"));
+        const merged = outline === BookLayout.readPart(raw, "outline") ? joined : BookLayout.replacePart(joined, "outline", outline);
+        volume.chapters.splice(volume.chapters.indexOf(next), 1);
+        return {
+          files: [{ path, content: merged }, { path: BookLayout.chapterPath(next), content: null }, bookFile(book, volumes)],
+          message: "合章",
+          trailers: [[BookLayout.MERGED_FROM, next]],
           result: undefined,
         };
       }),
@@ -273,6 +322,8 @@ const make = Effect.gen(function* () {
 
   return {
     get,
+    splitChapter,
+    mergeChapter,
     /** The plan now, and after every change to the book's files (word counts follow saves). */
     watch: () => events.watch(get(), (e) => e._tag === "Written" || e._tag === "DocumentChanged" || e._tag === "PlanChanged"),
     createVolume,

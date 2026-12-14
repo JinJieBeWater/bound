@@ -74,6 +74,10 @@ export class BunshoRpcs extends RpcGroup.make(
   rpc("CreateChapter", { volume: Schema.String, index: Schema.optional(Schema.Number) }, Schema.String),
   rpc("MoveChapter", { id: Schema.String, volume: Schema.String, index: Schema.Number }, Schema.Void),
   rpc("DeleteChapter", { id: Schema.String }, Schema.Void),
+  /** Splits the chapter's body at `at` (a character offset); the rest becomes a new chapter right after it. Returns its id. */
+  rpc("SplitChapter", { id: Schema.String, at: Schema.Number }, Schema.String),
+  /** Appends the next chapter of the same volume to this one and deletes the next one's file. */
+  rpc("MergeChapter", { id: Schema.String }, Schema.Void),
 
   /** A document part's text now, and again after every write to its file (the server's or an outside edit). */
   watch("WatchDocument", DocumentRef.fields, Schema.String),

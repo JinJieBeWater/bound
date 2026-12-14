@@ -234,6 +234,19 @@ const make = Effect.gen(function* () {
       });
   });
 
+  /** The commits in `rev` touching any of `paths`, newest first, each with the ones of `paths` it touched. */
+  const logPaths = Effect.fn("Git.logPaths")(function* (dir: string, paths: ReadonlyArray<string>, rev = "HEAD") {
+    const stdout = yield* out(dir, ["log", "--format=%x1e%H%x1f%an%x1f%ae%x1f%aI%x1f%s", "--name-only", rev, "--", ...paths]);
+    return stdout
+      .split("\x1e")
+      .filter((record) => record.trim() !== "")
+      .map((record) => {
+        const [header = "", ...files] = record.split("\n");
+        const [sha = "", author = "", email = "", date = "", subject = ""] = header.split("\x1f");
+        return { sha, author, email, date, subject, files: files.map((f) => f.trim()).filter((f) => paths.includes(f)) };
+      });
+  });
+
   /** Every value of trailer `key` in the history, newest first. Reads commit messages only, so it stays fast on long histories. */
   const trailers = Effect.fn("Git.trailers")(function* (dir: string, key: string) {
     const stdout = yield* out(dir, [
@@ -310,6 +323,7 @@ const make = Effect.gen(function* () {
     show,
     showMany,
     log,
+    logPaths,
     trailers,
     maintain,
     listBranches,

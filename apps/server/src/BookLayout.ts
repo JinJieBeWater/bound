@@ -8,6 +8,10 @@ export const CHAPTERS_DIR = "chapters";
 export const VOLUMES_DIR = "volumes";
 /** Lore (设定): one file per entry, named after it; sub-folders are the writer's own categories. */
 export const LORE_DIR = "lore";
+/** Commit trailers naming the chapters a structure commit deleted, split from, or merged in. */
+export const DELETED_CHAPTER = "Deleted-Chapter";
+export const SPLIT_FROM = "Split-From";
+export const MERGED_FROM = "Merged-From";
 /** App state that is not the book; git-ignored. */
 export const APP_DIR = ".novel";
 

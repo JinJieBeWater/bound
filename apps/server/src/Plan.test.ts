@@ -154,6 +154,45 @@ describe("Plan", () => {
     }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
 
+  it.effect("splits a chapter at the cursor: the rest becomes the next chapter, untitled, the outline stays", () =>
+    Effect.gen(function* () {
+      const { dir, plan, manuscript, volume, chapters, git } = yield* setup;
+      const path = BookLayout.chapterPath(chapters[0]!);
+      const body = "雨下得很急。\n\n他走进城门。\n\n守卫没有抬头。\n";
+      yield* manuscript.applyChange({ path, part: "outline", base: "", text: "进城。", source: Writer });
+      yield* manuscript.applyChange({ path, part: "body", base: "", text: body, source: Writer });
+      const id = yield* plan.splitChapter({ id: chapters[0]!, at: body.indexOf("守卫") });
+
+      expect(BookLayout.parseChapter(yield* readFile(dir, path))).toEqual({ outline: "进城。", title: "夜雨入城", body: "雨下得很急。\n\n他走进城门。\n\n" });
+      expect(yield* readFile(dir, BookLayout.chapterPath(id))).toBe("守卫没有抬头。\n");
+      expect((yield* bookJson(dir))[0]).toEqual({ id: volume, chapters: [chapters[0], id, chapters[1], chapters[2]] });
+      expect((yield* git.run(dir, ["log", "-1", "--format=%B"])).stdout).toContain(`Split-From: ${chapters[0]}`);
+      expect((yield* git.run(dir, ["status", "--porcelain"])).stdout).toBe("");
+    }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
+  );
+
+  it.effect("merges the next chapter in: bodies and outlines joined, its file gone, not listed as deleted", () =>
+    Effect.gen(function* () {
+      const { dir, plan, manuscript, volume, chapters, git, fs } = yield* setup;
+      const [a, b, c] = chapters.map(BookLayout.chapterPath);
+      yield* manuscript.applyChange({ path: a!, part: "outline", base: "", text: "进城。", source: Writer });
+      yield* manuscript.applyChange({ path: a!, part: "body", base: "", text: "雨下得很急。\n", source: Writer });
+      yield* manuscript.applyChange({ path: b!, part: "outline", base: "", text: "看告示。", source: Writer });
+      yield* manuscript.applyChange({ path: b!, part: "body", base: "", text: "告示上有画像。\n", source: Writer });
+      yield* plan.mergeChapter({ id: chapters[0]! });
+
+      expect(BookLayout.parseChapter(yield* readFile(dir, a!))).toEqual({ outline: "进城。\n看告示。", title: "夜雨入城", body: "雨下得很急。\n\n告示上有画像。\n" });
+      expect(yield* fs.exists(`${dir}/${b}`)).toBe(false);
+      expect((yield* bookJson(dir))[0]).toEqual({ id: volume, chapters: [chapters[0], chapters[2]] });
+      expect((yield* git.run(dir, ["log", "-1", "--format=%B"])).stdout).toContain(`Merged-From: ${chapters[1]}`);
+      expect((yield* plan.get()).deleted).toEqual([]);
+
+      yield* plan.mergeChapter({ id: chapters[0]! });
+      expect(yield* fs.exists(`${dir}/${c}`)).toBe(false);
+      expect(yield* errorTag(plan.mergeChapter({ id: chapters[0]! }))).toBe("NotInPlan");
+    }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
+  );
+
   it.effect("brings a deleted chapter back: listed with its title, restored from history, put back in a volume", () =>
     Effect.gen(function* () {
       const { plan, manuscript, volume, chapters, git, dir } = yield* setup;
