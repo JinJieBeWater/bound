@@ -6,7 +6,7 @@ A macOS desktop editor for writing web serial novels, built for one writer. The 
 
 ### The book is plain files
 
-A book is a Markdown folder plus a git repository that reads fine without bunsho: chapter text, outlines in chapter frontmatter, `book.json` for order. App state that is not the book lives in `.novel/` (git-ignored) or the app's settings, never inside chapter files.
+A book is a Markdown folder plus a git repository that reads fine without bunsho: chapter text, outlines in chapter frontmatter, `book.json` for order, and commit messages that name chapters by number and title (files are named by id). App state that is not the book lives in `.novel/` (git-ignored) or the app's settings, never inside chapter files.
 
 ### The writer accepts every word
 
@@ -28,7 +28,8 @@ We need to be on the same page with terminology. When communicating, use this la
 - **we, us, and maintainers** mean the people building this project. These are who you are talking to now.
 - **user** means the person using what this project ships.
 
-- **book** is one novel's folder: `book.json`, `总纲.md` (master outline), `volumes/*.md` (volume outlines), `chapters/*.md`, `notes/`, `AGENTS.md`.
+- **book** is one novel's folder: `book.json` (volume and chapter order by id), `synopsis.md` (总纲), `volumes/<id>.md` (a volume's `# title` and outline), `chapters/<id>.md`, `lore/` (设定: one file per entry, sub-folders are the writer's categories), `AGENTS.md`.
+- **chapter number** is a chapter's place among the chapters of non-extra volumes; it is computed, never stored. Files are named by id so numbers and titles can change freely.
 - **outline** without a qualifier means a chapter outline (章纲), the `outline` frontmatter field of a chapter file.
 - **draft** is an agent's proposal: a `draft/<agent>-<task>` branch with its worktree under `.novel/worktrees/`. Not a chapter the writer has not finished.
 - **apply change** is the single server method that writes manuscript text: editor saves, draft merges and, later, direct AI edits all use it.
