@@ -30,8 +30,6 @@ const sameSource = (a: Source, b: Source) =>
   a._tag === b._tag && (a._tag !== "Agent" || (b._tag === "Agent" && a.draft === b.draft));
 
 export const IDLE_COMMIT = "5 minutes";
-/** Commits between packing the book's loose objects (see `Git.maintain`). */
-export const COMMITS_PER_UPKEEP = 50;
 
 export interface Change {
   readonly path: string;
@@ -63,8 +61,7 @@ const make = Effect.gen(function* () {
   const lastWritten = new Map<string, string>();
   const lock = yield* Semaphore.make(1);
   const idle = yield* FiberHandle.make();
-  const bookScope = yield* Effect.scope;
-  let commitsSinceUpkeep = 0;
+  const upkeep = yield* FiberHandle.make();
   // Set once the book closes: a write that arrives later must not land without a commit.
   let closed = false;
 
@@ -135,12 +132,11 @@ const make = Effect.gen(function* () {
   const commitFiles = Effect.fn("Manuscript.commitFiles")(function* (input: CommitInput) {
     const trailers = [...(input.trailers ?? []), ...(yield* wordsTrailer(input.files))];
     const sha = yield* git.commit(dir, { ...input, trailers });
-    if (sha._tag === "Some" && ++commitsSinceUpkeep >= COMMITS_PER_UPKEEP) {
-      commitsSinceUpkeep = 0;
-      yield* git.maintain(dir).pipe(
-        Effect.catchCause((cause) => Effect.logWarning("整理 git 仓库失败", cause)),
-        Effect.forkIn(bookScope),
-      );
+    // In the background after every commit (commits come minutes apart); one at a time.
+    if (sha._tag === "Some") {
+      yield* FiberHandle.run(upkeep, git.maintain(dir).pipe(Effect.catchCause((cause) => Effect.logWarning("整理 git 仓库失败", cause))), {
+        onlyIfMissing: true,
+      });
     }
     if (sha._tag === "Some") {
       yield* events.publish({ _tag: "Committed", sha: sha.value, author: input.author.name, paths: input.files.map((f) => f.path) });
@@ -294,16 +290,12 @@ const make = Effect.gen(function* () {
   });
 
   // The writer's last words survive closing the book and quitting; a folder that vanished meanwhile only gets a log line.
-  // Then what the session wrote is packed: the count of commits since the last upkeep starts over on every open.
   yield* Effect.addFinalizer(() =>
     lock.withPermits(1)(
       commitPendingUnlocked().pipe(
         Effect.catchCause((cause) => Effect.logError("关闭书时提交失败", cause)),
         Effect.ensuring(Effect.sync(() => (closed = true))),
       ),
-    ).pipe(
-      Effect.andThen(Effect.suspend(() => (commitsSinceUpkeep > 0 ? git.maintain(dir) : Effect.void))),
-      Effect.catchCause((cause) => Effect.logWarning("整理 git 仓库失败", cause)),
     ),
   );
 

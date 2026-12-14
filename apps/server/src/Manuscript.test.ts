@@ -195,7 +195,7 @@ describe("commit timing", () => {
     }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
 
-  it.effect("commits pending text when the server shuts down, then packs what the session wrote", () =>
+  it.effect("commits pending text when the server shuts down", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const dir = `${yield* fs.makeTempDirectoryScoped({ prefix: "bunsho-book-" })}/书`;
@@ -209,7 +209,6 @@ describe("commit timing", () => {
       const git = yield* Git;
       expect(yield* commitCount(git, dir)).toBe(before + 1);
       expect(yield* git.show(dir, "HEAD", "lore/人物.md")).toEqual(Option.some("陆沉\n"));
-      expect((yield* git.run(dir, ["count-objects", "-v"])).stdout).toMatch(/^count: 0$/m);
     }).pipe(Effect.scoped, Effect.provide(Git.layer.pipe(Layer.provideMerge(BunServices.layer)))),
   );
 

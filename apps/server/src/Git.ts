@@ -251,17 +251,14 @@ const make = Effect.gen(function* () {
   });
 
   /**
-   * Packs loose objects and updates the commit-graph with path filters: each commit writes a new `chapters/` tree,
-   * and per-file history is slow without the filters. Holds the commit lock so it never races a commit on HEAD.
+   * Packs loose objects and updates the commit-graph with path filters: each commit writes a new `chapters/` tree as
+   * a loose file, which git itself would pack only after about 1700 commits, and per-file history is slow without the
+   * filters. Geometric repacking also merges small packs as they pile up. It never touches refs, so commits can go on.
    */
-  const maintain = Effect.fn("Git.maintain")(
-    function* (dir: string) {
-      yield* run(dir, ["repack", "-d", "-q"]);
-      yield* run(dir, ["commit-graph", "write", "--reachable", "--changed-paths", "--split"]);
-      yield* run(dir, ["-c", "gc.autoDetach=false", "gc", "--auto", "--quiet"]);
-    },
-    commitLock.withPermits(1),
-  );
+  const maintain = Effect.fn("Git.maintain")(function* (dir: string) {
+    yield* run(dir, ["repack", "-d", "-q", "--geometric=2"]);
+    yield* run(dir, ["commit-graph", "write", "--reachable", "--changed-paths", "--split"]);
+  });
 
   const listBranches = Effect.fn("Git.listBranches")(function* (dir: string, prefix: string) {
     const stdout = yield* out(dir, ["for-each-ref", "--format=%(refname:short)%00%(objectname)", `refs/heads/${prefix}`]);
