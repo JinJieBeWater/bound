@@ -83,7 +83,7 @@ describe("Drafts", () => {
       );
       expect(yield* readFile(dir, "notes/人物.md")).toBe("# 陆沉\n\n主角。\n");
 
-      const [merge, writerCommit] = yield* git.logFollow(dir, CHAPTER);
+      const [merge, writerCommit] = yield* git.log(dir, CHAPTER);
       expect([merge?.author, merge?.subject]).toEqual(["claude", `合入草稿 ${BRANCH}`]);
       expect(writerCommit?.author).toBe((yield* git.writer(dir)).name);
       expect(Option.getOrThrow(yield* git.show(dir, `${writerCommit!.sha}`, CHAPTER))).toContain("摸了摸怀里的信");
@@ -109,10 +109,10 @@ describe("Drafts", () => {
   it.effect("discards a draft: open changes are dropped, the branch and worktree go", () =>
     Effect.gen(function* () {
       const { dir, git, manuscript, drafts, fs, worktree } = yield* bookWithDraft;
-      const before = (yield* git.logFollow(dir, CHAPTER)).length;
+      const before = (yield* git.log(dir, CHAPTER)).length;
       yield* drafts.discard(BRANCH);
       expect(yield* manuscript.read({ path: CHAPTER, part: "body" })).toBe(body);
-      expect((yield* git.logFollow(dir, CHAPTER)).length).toBe(before);
+      expect((yield* git.log(dir, CHAPTER)).length).toBe(before);
       expect(yield* drafts.list()).toEqual([]);
       expect(yield* fs.exists(worktree)).toBe(false);
     }).pipe(Effect.provide(BookTestLayer), Effect.scoped),

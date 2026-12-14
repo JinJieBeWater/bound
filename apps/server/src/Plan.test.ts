@@ -60,8 +60,6 @@ describe("Plan", () => {
       expect(renamed).toMatchObject({ title: "雨夜进城", body: "雨下得很急，青石板路上积起一层薄薄的水。陆沉把斗笠压低。\n" });
       expect(JSON.parse(yield* readFile(dir, "book.json")).volumes[0].chapters[0]).toBe("雨夜进城");
       expect((yield* git.run(dir, ["status", "--porcelain"])).stdout).toBe("");
-      const history = yield* git.logFollow(dir, "chapters/雨夜进城.md");
-      expect(history.some((v) => v.path === "chapters/夜雨入城.md")).toBe(true);
     }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
 

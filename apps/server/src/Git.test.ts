@@ -37,7 +37,7 @@ describe("Git", () => {
 
       expect(yield* fs.readFileString(`${dir}/chapters/夜雨入城.md`)).toBe("磁盘上的字。\n");
       expect(yield* git.show(dir, "HEAD", "chapters/夜雨入城.md")).toEqual(Option.some("提交的字。\n"));
-      const [version] = yield* git.logFollow(dir, "chapters/夜雨入城.md");
+      const [version] = yield* git.log(dir, "chapters/夜雨入城.md");
       expect(version).toMatchObject({ author: "claude", email: "claude@bunsho.local", subject: "合入草稿", path: "chapters/夜雨入城.md" });
     }).pipe(Effect.scoped, Effect.provide(TestLayer)),
   );
@@ -54,24 +54,30 @@ describe("Git", () => {
     }).pipe(Effect.scoped, Effect.provide(TestLayer)),
   );
 
-  it.effect("follows a chapter across a rename", () =>
+  it.effect("reads trailers back from commit messages, newest first", () =>
     Effect.gen(function* () {
       const { git, dir } = yield* repo;
-      const text = "雨下得很急。青石板路上积起一层薄薄的水。陆沉把斗笠压低，混在挑担的人群里往城门走去。\n";
-      yield* git.commit(dir, { files: [{ path: "chapters/旧名.md", content: text }], author: claude, message: "write" });
-      yield* git.commit(dir, {
-        files: [
-          { path: "chapters/旧名.md", content: null },
-          { path: "chapters/新名.md", content: text },
-        ],
-        author: claude,
-        message: "rename",
-      });
-      const versions = yield* git.logFollow(dir, "chapters/新名.md");
-      expect(versions.map((v) => [v.subject, v.path])).toEqual([
-        ["rename", "chapters/新名.md"],
-        ["write", "chapters/旧名.md"],
-      ]);
+      yield* git.commit(dir, { files: [{ path: "a.md", content: "一。\n" }, { path: "b.md", content: "二。\n" }], author: claude, message: "write" });
+      yield* git.commit(dir, { files: [{ path: "a.md", content: null }], author: claude, message: "删除章：a", trailers: [["Deleted-Chapter", "a"]] });
+      const removal = yield* git.revParse(dir, "HEAD");
+      yield* git.commit(dir, { files: [{ path: "b.md", content: null }], author: claude, message: "删除章：b\n\n说明里提到 Deleted-Chapter: x 不算", trailers: [["Deleted-Chapter", "b"]] });
+
+      const found = yield* git.trailers(dir, "Deleted-Chapter");
+      expect(found.map((t) => t.value)).toEqual(["b", "a"]);
+      expect(found[1]?.sha).toBe(removal);
+      const [latest] = yield* git.log(dir, "b.md");
+      expect(latest?.subject).toBe("删除章：b");
+    }).pipe(Effect.scoped, Effect.provide(TestLayer)),
+  );
+
+  it.effect("packs loose objects and writes a commit-graph with path filters", () =>
+    Effect.gen(function* () {
+      const { fs, git, dir } = yield* repo;
+      for (const n of [1, 2, 3]) yield* git.commit(dir, { files: [{ path: "a.md", content: `${n}\n` }], author: claude, message: `v${n}` });
+      yield* git.maintain(dir);
+      expect((yield* git.run(dir, ["count-objects", "-v"])).stdout).toMatch(/^count: 0$/m);
+      expect(yield* fs.exists(`${dir}/.git/objects/info/commit-graphs/commit-graph-chain`)).toBe(true);
+      expect((yield* git.log(dir, "a.md")).map((v) => v.subject)).toEqual(["v3", "v2", "v1"]);
     }).pipe(Effect.scoped, Effect.provide(TestLayer)),
   );
 

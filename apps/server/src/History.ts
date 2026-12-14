@@ -19,7 +19,7 @@ const make = Effect.gen(function* () {
 
   const versions = Effect.fn("History.versions")(function* (path: string) {
     yield* manuscript.resolve(path, "whole");
-    return yield* git.logFollow(dir, path);
+    return yield* git.log(dir, path);
   });
 
   /** The part's text in version `sha` (under the path the file had then), or on disk for `current`. */

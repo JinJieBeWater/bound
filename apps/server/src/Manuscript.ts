@@ -9,7 +9,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as BookLayout from "./BookLayout.ts";
 import { Book } from "./Book.ts";
 import { Events } from "./Events.ts";
-import { type Author, type CommitFile, Git } from "./Git.ts";
+import { type Author, type CommitFile, type CommitInput, Git } from "./Git.ts";
 import * as Prose from "./Prose.ts";
 
 /** Who wrote a change: decides the commit's author. */
@@ -28,6 +28,8 @@ const sameSource = (a: Source, b: Source) =>
   a._tag === b._tag && (a._tag !== "Agent" || (b._tag === "Agent" && a.draft === b.draft));
 
 export const IDLE_COMMIT = "5 minutes";
+/** Commits between packing the book's loose objects (see `Git.maintain`). */
+export const COMMITS_PER_UPKEEP = 50;
 
 export interface Change {
   readonly path: string;
@@ -59,6 +61,8 @@ const make = Effect.gen(function* () {
   const lastWritten = new Map<string, string>();
   const lock = yield* Semaphore.make(1);
   const idle = yield* FiberHandle.make();
+  const bookScope = yield* Effect.scope;
+  let commitsSinceUpkeep = 0;
   // Set once the book closes: a write that arrives later must not land without a commit.
   let closed = false;
 
@@ -104,12 +108,15 @@ const make = Effect.gen(function* () {
     return source._tag === "Writer" ? `写作：${names}` : source._tag === "Agent" ? `合入草稿 ${source.draft}` : `外部改动：${names}`;
   };
 
-  const commitFiles = Effect.fn("Manuscript.commitFiles")(function* (input: {
-    files: ReadonlyArray<CommitFile>;
-    author: Author;
-    message: string;
-  }) {
+  const commitFiles = Effect.fn("Manuscript.commitFiles")(function* (input: CommitInput) {
     const sha = yield* git.commit(dir, input);
+    if (sha._tag === "Some" && ++commitsSinceUpkeep >= COMMITS_PER_UPKEEP) {
+      commitsSinceUpkeep = 0;
+      yield* git.maintain(dir).pipe(
+        Effect.catchCause((cause) => Effect.logWarning("整理 git 仓库失败", cause)),
+        Effect.forkIn(bookScope),
+      );
+    }
     if (sha._tag === "Some") {
       yield* events.publish({ _tag: "Committed", sha: sha.value, author: input.author.name, paths: input.files.map((f) => f.path) });
     }

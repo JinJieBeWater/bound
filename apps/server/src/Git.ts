@@ -29,6 +29,19 @@ export interface CommitFile {
   readonly content: string | null;
 }
 
+/** A commit's text: `message` for people, `trailers` (`Key: value` lines at the end) for the app to read back. */
+export interface CommitInput {
+  readonly files: ReadonlyArray<CommitFile>;
+  readonly author: Author;
+  readonly message: string;
+  readonly trailers?: ReadonlyArray<readonly [key: string, value: string]>;
+}
+
+export interface Trailer {
+  readonly sha: string;
+  readonly value: string;
+}
+
 export interface Version {
   readonly sha: string;
   readonly author: string;
@@ -36,7 +49,6 @@ export interface Version {
   /** ISO 8601. */
   readonly date: string;
   readonly subject: string;
-  /** The file's path in this commit (it changes across renames). */
   readonly path: string;
 }
 
@@ -134,7 +146,7 @@ const make = Effect.gen(function* () {
 
   /** Commits `files` on top of HEAD without touching the working tree; none when nothing changed. */
   const commit = Effect.fn("Git.commit")(
-    function* (dir: string, input: { files: ReadonlyArray<CommitFile>; author: Author; message: string }) {
+    function* (dir: string, input: CommitInput) {
       const committer = yield* writer(dir);
       const parent = yield* head(dir);
       const indexFile = (yield* out(dir, ["rev-parse", "--path-format=absolute", "--git-path", `bunsho-index-${process.pid}-${++indexCounter}`])).trim();
@@ -155,9 +167,11 @@ const make = Effect.gen(function* () {
         const tree = (yield* out(dir, ["write-tree"], { env })).trim();
         const parentTree = Option.isSome(parent) ? yield* revParse(dir, `${parent.value}^{tree}`) : EMPTY_TREE;
         if (tree === parentTree) return Option.none<string>();
+        const trailers = (input.trailers ?? []).map(([key, value]) => `${key}: ${value}`).join("\n");
+        const message = trailers === "" ? input.message : `${input.message}\n\n${trailers}`;
         const sha = (yield* out(
           dir,
-          ["commit-tree", tree, ...(Option.isSome(parent) ? ["-p", parent.value] : []), "-m", input.message],
+          ["commit-tree", tree, ...(Option.isSome(parent) ? ["-p", parent.value] : []), "-m", message],
           {
             env: {
               GIT_AUTHOR_NAME: input.author.name,
@@ -183,19 +197,46 @@ const make = Effect.gen(function* () {
     return r.code === 0 ? Option.some(r.stdout) : Option.none<string>();
   });
 
-  /** The versions of `path`, newest first, following renames. */
-  const logFollow = Effect.fn("Git.logFollow")(function* (dir: string, path: string) {
-    const stdout = yield* out(dir, ["log", "--follow", "--format=%x1e%H%x1f%an%x1f%ae%x1f%aI%x1f%s", "--name-only", "--", path]);
+  /** The versions of `path` in `rev` (HEAD by default), newest first. Paths never change, so no `--follow`. */
+  const log = Effect.fn("Git.log")(function* (dir: string, path: string, rev = "HEAD") {
+    const stdout = yield* out(dir, ["log", "--format=%x1e%H%x1f%an%x1f%ae%x1f%aI%x1f%s", rev, "--", path]);
     return stdout
       .split("\x1e")
       .filter((record) => record.trim() !== "")
       .map((record): Version => {
-        const [header = "", ...rest] = record.split("\n");
-        const [sha = "", author = "", email = "", date = "", subject = ""] = header.split("\x1f");
-        const file = rest.map((l) => l.trim()).find((l) => l !== "") ?? path;
-        return { sha, author, email, date, subject, path: file };
+        const [sha = "", author = "", email = "", date = "", subject = ""] = record.trim().split("\x1f");
+        return { sha, author, email, date, subject, path };
       });
   });
+
+  /** Every value of trailer `key` in the history, newest first. Reads commit messages only, so it stays fast on long histories. */
+  const trailers = Effect.fn("Git.trailers")(function* (dir: string, key: string) {
+    const stdout = yield* out(dir, [
+      "log",
+      `--grep=^${key}: `,
+      `--format=%x1e%H%x1f%(trailers:key=${key},valueonly,separator=%x1f)`,
+    ]);
+    return stdout
+      .split("\x1e")
+      .filter((record) => record.trim() !== "")
+      .flatMap((record): Trailer[] => {
+        const [sha = "", ...values] = record.trim().split("\x1f");
+        return values.filter((v) => v !== "").map((value) => ({ sha, value: value.trim() }));
+      });
+  });
+
+  /**
+   * Packs loose objects and updates the commit-graph with path filters: each commit writes a new `chapters/` tree,
+   * and per-file history is slow without the filters. Holds the commit lock so it never races a commit on HEAD.
+   */
+  const maintain = Effect.fn("Git.maintain")(
+    function* (dir: string) {
+      yield* run(dir, ["repack", "-d", "-q"]);
+      yield* run(dir, ["commit-graph", "write", "--reachable", "--changed-paths", "--split"]);
+      yield* run(dir, ["-c", "gc.autoDetach=false", "gc", "--auto", "--quiet"]);
+    },
+    commitLock.withPermits(1),
+  );
 
   const listBranches = Effect.fn("Git.listBranches")(function* (dir: string, prefix: string) {
     const stdout = yield* out(dir, ["for-each-ref", "--format=%(refname:short)%00%(objectname)", `refs/heads/${prefix}`]);
@@ -242,7 +283,9 @@ const make = Effect.gen(function* () {
     writer,
     commit,
     show,
-    logFollow,
+    log,
+    trailers,
+    maintain,
     listBranches,
     diffNameStatus,
     worktreeList,

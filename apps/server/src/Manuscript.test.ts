@@ -81,7 +81,7 @@ describe("applyChange", () => {
       expect(BookLayout.parseChapter(yield* readFile(dir, CHAPTER)).body).toBe(mine);
 
       yield* manuscript.commitWriting();
-      const [writer, external] = yield* git.logFollow(dir, CHAPTER);
+      const [writer, external] = yield* git.log(dir, CHAPTER);
       expect([writer?.author, external?.author]).toEqual([(yield* git.writer(dir)).name, "外部改动"]);
       expect(yield* git.show(dir, external!.sha, CHAPTER)).toEqual(Option.some(onDisk));
     }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
@@ -128,7 +128,7 @@ describe("commit timing", () => {
       yield* TestClock.adjust("1 minute");
       expect(yield* PubSub.take(commits)).toMatchObject({ _tag: "Committed", paths: [CHAPTER] });
       expect(yield* commitCount(git, dir)).toBe(before + 1);
-      const [latest] = yield* git.logFollow(dir, CHAPTER);
+      const [latest] = yield* git.log(dir, CHAPTER);
       expect(latest?.author).toBe((yield* git.writer(dir)).name);
       expect(BookLayout.parseChapter(Option.getOrThrow(yield* git.show(dir, "HEAD", CHAPTER))).body).toBe("一。二。\n");
     }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
@@ -159,7 +159,7 @@ describe("commit timing", () => {
         source: { _tag: "Agent", agent: "claude", draft: "draft/claude-proofread" },
       });
       yield* manuscript.commitPending();
-      const [agent, writer] = yield* git.logFollow(dir, CHAPTER);
+      const [agent, writer] = yield* git.log(dir, CHAPTER);
       expect([agent?.author, agent?.subject]).toEqual(["claude", "合入草稿 draft/claude-proofread"]);
       expect(writer?.author).toBe((yield* git.writer(dir)).name);
     }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
@@ -191,10 +191,10 @@ describe("commit timing", () => {
       yield* manuscript.applyChange({ path: CHAPTER, part: "body", base: "agent 改的。\n", text: "agent 改的，作者又改。\n", source: Writer });
       yield* manuscript.commitWriting();
       yield* TestClock.adjust("10 minutes");
-      expect((yield* git.logFollow(dir, CHAPTER)).map((v) => v.author)).not.toContain("claude");
+      expect((yield* git.log(dir, CHAPTER)).map((v) => v.author)).not.toContain("claude");
 
       yield* manuscript.commitPending([CHAPTER]);
-      const [merge] = yield* git.logFollow(dir, CHAPTER);
+      const [merge] = yield* git.log(dir, CHAPTER);
       expect([merge?.author, merge?.subject]).toEqual(["claude", "合入草稿 draft/claude-proofread"]);
       expect(BookLayout.parseChapter(Option.getOrThrow(yield* git.show(dir, "HEAD", CHAPTER))).body).toBe("agent 改的，作者又改。\n");
     }).pipe(Effect.provide(BookTestLayer), Effect.scoped),

@@ -23,7 +23,7 @@ describe("Library", () => {
       for (const file of ["总纲.md", "AGENTS.md", ".gitignore"]) expect(yield* fs.exists(`${dir}/${file}`)).toBe(true);
       for (const folder of ["volumes", "chapters", "notes"]) expect(yield* fs.exists(`${dir}/${folder}`)).toBe(true);
       expect(yield* fs.readFileString(`${dir}/.gitignore`)).toContain(".novel/");
-      const log = yield* (yield* Git).logFollow(dir, "book.json");
+      const log = yield* (yield* Git).log(dir, "book.json");
       expect(log).toHaveLength(1);
       expect((yield* (yield* Git).run(dir, ["status", "--porcelain"])).stdout).toBe("");
 

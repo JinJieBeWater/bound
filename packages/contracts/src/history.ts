@@ -6,7 +6,7 @@ export const Version = Schema.Struct({
   email: Schema.String,
   date: Schema.String,
   subject: Schema.String,
-  /** The file's path in this version; chapters keep their history across renames. */
+  /** The file's path; chapter and volume paths never change. */
   path: Schema.String,
 });
 export type Version = typeof Version.Type;

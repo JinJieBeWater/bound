@@ -55,7 +55,7 @@ describe("Watcher", () => {
       yield* writeFile(dir, CHAPTER, outside);
 
       yield* takeUntil(events, "DocumentChanged", (e) => e.path === CHAPTER);
-      const [external, writer] = yield* git.logFollow(dir, CHAPTER);
+      const [external, writer] = yield* git.log(dir, CHAPTER);
       expect(external?.author).toBe("外部改动");
       expect(writer?.author).toBe((yield* git.writer(dir)).name);
       expect(yield* manuscript.read({ path: CHAPTER, part: "body" })).toBe("作者的字。\n外部编辑器加的一句。\n");
@@ -69,7 +69,7 @@ describe("Watcher", () => {
       // Events are handled in order: once this later outside edit is seen, the earlier write was handled too.
       yield* writeFile(dir, "notes/外部.md", "外部。\n");
       yield* takeUntil(events, "DocumentChanged", (e) => e.path === "notes/外部.md");
-      expect((yield* git.logFollow(dir, CHAPTER)).map((v) => v.author)).not.toContain("外部改动");
+      expect((yield* git.log(dir, CHAPTER)).map((v) => v.author)).not.toContain("外部改动");
     }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
 
