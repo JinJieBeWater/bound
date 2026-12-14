@@ -39,6 +39,8 @@ export interface CommitInput {
 
 export interface Trailer {
   readonly sha: string;
+  /** The commit before it: where a file it deleted can still be read. */
+  readonly parent: string;
   readonly value: string;
 }
 
@@ -197,6 +199,29 @@ const make = Effect.gen(function* () {
     return r.code === 0 ? Option.some(r.stdout) : Option.none<string>();
   });
 
+  /** Several files at once (`<rev>:<path>` each), in one git process; none for each that is not there. */
+  const showMany = Effect.fn("Git.showMany")(function* (dir: string, specs: ReadonlyArray<string>) {
+    if (specs.length === 0) return [];
+    // Sizes in the batch output count bytes, so the text is cut as bytes.
+    const bytes = Buffer.from(yield* out(dir, ["cat-file", "--batch"], { stdin: `${specs.join("\n")}\n` }));
+    const result: Array<Option.Option<string>> = [];
+    let at = 0;
+    for (let i = 0; i < specs.length; i++) {
+      const lineEnd = bytes.indexOf(10, at);
+      const header = bytes.subarray(at, lineEnd).toString();
+      at = lineEnd + 1;
+      const match = / blob (\d+)$/.exec(header);
+      if (!match) {
+        result.push(Option.none());
+        continue;
+      }
+      const size = Number(match[1]);
+      result.push(Option.some(bytes.subarray(at, at + size).toString()));
+      at += size + 1;
+    }
+    return result;
+  });
+
   /** The versions of `path` in `rev` (HEAD by default), newest first. Paths never change, so no `--follow`. */
   const log = Effect.fn("Git.log")(function* (dir: string, path: string, rev = "HEAD") {
     const stdout = yield* out(dir, ["log", "--format=%x1e%H%x1f%an%x1f%ae%x1f%aI%x1f%s", rev, "--", path]);
@@ -214,14 +239,14 @@ const make = Effect.gen(function* () {
     const stdout = yield* out(dir, [
       "log",
       `--grep=^${key}: `,
-      `--format=%x1e%H%x1f%(trailers:key=${key},valueonly,separator=%x1f)`,
+      `--format=%x1e%H%x1f%P%x1f%(trailers:key=${key},valueonly,separator=%x1f)`,
     ]);
     return stdout
       .split("\x1e")
       .filter((record) => record.trim() !== "")
       .flatMap((record): Trailer[] => {
-        const [sha = "", ...values] = record.trim().split("\x1f");
-        return values.filter((v) => v !== "").map((value) => ({ sha, value: value.trim() }));
+        const [sha = "", parent = "", ...values] = record.trim().split("\x1f");
+        return values.filter((v) => v !== "").map((value) => ({ sha, parent, value: value.trim() }));
       });
   });
 
@@ -283,6 +308,7 @@ const make = Effect.gen(function* () {
     writer,
     commit,
     show,
+    showMany,
     log,
     trailers,
     maintain,

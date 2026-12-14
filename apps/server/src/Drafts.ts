@@ -41,7 +41,7 @@ const decodeState = Schema.decodeUnknownEffect(Schema.fromJsonString(ReviewState
 const classify = (entry: NameStatus): { kind: DraftFile["kind"]; reason?: string } => {
   const md = entry.path.endsWith(".md");
   if (entry.status === "M" && md) return { kind: "modify" };
-  if (entry.status === "A" && md && entry.path.startsWith(`${BookLayout.NOTES_DIR}/`)) return { kind: "add" };
+  if (entry.status === "A" && md && entry.path.startsWith(`${BookLayout.LORE_DIR}/`)) return { kind: "add" };
   const reason =
     entry.path === BookLayout.BOOK_JSON
       ? "改了 book.json（卷和章的结构）"
@@ -50,7 +50,7 @@ const classify = (entry: NameStatus): { kind: DraftFile["kind"]; reason?: string
         : entry.status === "D"
           ? "删除文件"
           : entry.status === "A"
-            ? "新建文件（只支持在 notes/ 下新建）"
+            ? `新建文件（只支持在 ${BookLayout.LORE_DIR}/ 下新建）`
             : "不是 Markdown 文件";
   return { kind: "unsupported", reason };
 };

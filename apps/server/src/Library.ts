@@ -92,11 +92,11 @@ const make = Effect.gen(function* () {
     if (existing.length > 0) return yield* new FolderNotEmpty({ dir });
     const files: Array<[string, string]> = [
       [BookLayout.BOOK_JSON, `${JSON.stringify({ title: input.title, volumes: [] }, null, 2)}\n`],
-      [BookLayout.MASTER_OUTLINE, ""],
+      [BookLayout.SYNOPSIS, ""],
       ["AGENTS.md", BookLayout.agentsMd(input.title)],
       [".gitignore", BookLayout.gitignore],
     ];
-    for (const folder of [BookLayout.VOLUMES_DIR, BookLayout.CHAPTERS_DIR, BookLayout.NOTES_DIR]) {
+    for (const folder of [BookLayout.VOLUMES_DIR, BookLayout.CHAPTERS_DIR, BookLayout.LORE_DIR]) {
       yield* fs.makeDirectory(path.join(dir, folder), { recursive: true });
     }
     for (const [file, content] of files) yield* fs.writeFileString(path.join(dir, file), content);

@@ -22,13 +22,15 @@ const make = Effect.gen(function* () {
     return yield* git.log(dir, path);
   });
 
-  /** The part's text in version `sha` (under the path the file had then), or on disk for `current`. */
+  /** The part's text in commit `sha` (empty where the file did not exist), or on disk for `current`. */
   const textAt = Effect.fn("History.textAt")(function* (input: { path: string; part: DocumentPart; sha: string }) {
     if (input.sha === CURRENT) return yield* manuscript.read(input);
-    const version = (yield* versions(input.path)).find((v) => v.sha === input.sha);
-    if (!version) return yield* new VersionNotFound({ path: input.path, sha: input.sha });
-    const content = yield* git.show(dir, version.sha, version.path);
-    return content._tag === "Some" ? BookLayout.readPart(content.value, input.part) : "";
+    yield* manuscript.resolve(input.path, input.part);
+    const content = yield* git.show(dir, input.sha, input.path);
+    if (content._tag === "Some") return BookLayout.readPart(content.value, input.part);
+    const known = yield* git.run(dir, ["cat-file", "-e", `${input.sha}^{commit}`], { okCodes: [1, 128] });
+    if (known.code !== 0) return yield* new VersionNotFound({ path: input.path, sha: input.sha });
+    return "";
   });
 
   const compare = Effect.fn("History.compare")(function* (input: { path: string; part: DocumentPart; from: string; to: string }) {

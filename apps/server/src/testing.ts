@@ -4,7 +4,10 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import { BunServices } from "@effect/platform-bun";
+import * as BookLayout from "./BookLayout.ts";
 import { type BookServices, Library } from "./Library.ts";
+import { Manuscript, Writer } from "./Manuscript.ts";
+import { Plan } from "./Plan.ts";
 import { ServicesLayer } from "./Rpc.ts";
 
 /** The server's own services, over a fresh temp data folder; tests make their books in temp folders. */
@@ -53,4 +56,21 @@ export const watching = <A, E, R>(stream: Stream.Stream<A, E, R>, n: number) =>
     );
     yield* Deferred.await(started);
     return fiber;
+  });
+
+/**
+ * A chapter under a fixed id (new chapters get random ones), titled and committed, at the end of the first
+ * volume (卷一, made when the book has none). Returns its path.
+ */
+export const addChapter = (id: string, title: string) =>
+  Effect.gen(function* () {
+    const plan = yield* Plan;
+    const manuscript = yield* Manuscript;
+    const path = BookLayout.chapterPath(id);
+    yield* manuscript.applyChange({ path, part: "title", base: "", text: title, source: Writer });
+    yield* manuscript.commitPending();
+    const first = (yield* plan.get()).volumes[0];
+    const volume = first?.id ?? (yield* plan.createVolume({ title: "卷一" }));
+    yield* plan.moveChapter({ id, volume, index: first?.chapters.length ?? 0 });
+    return path;
   });

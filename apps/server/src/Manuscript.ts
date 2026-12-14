@@ -9,7 +9,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as BookLayout from "./BookLayout.ts";
 import { Book } from "./Book.ts";
 import { Events } from "./Events.ts";
-import { type Author, type CommitFile, type CommitInput, Git } from "./Git.ts";
+import { type Author, type CommitInput, Git } from "./Git.ts";
 import * as Prose from "./Prose.ts";
 
 /** Who wrote a change: decides the commit's author. */
@@ -79,7 +79,9 @@ const make = Effect.gen(function* () {
     // macOS folders ignore case: `.GIT/x.md` is `.git/x.md`.
     const top = (path.split("/")[0] ?? "").toLowerCase();
     if (top === ".git" || top === BookLayout.APP_DIR) return yield* refuse("这个目录不属于书稿");
-    if (part !== "whole" && top !== BookLayout.CHAPTERS_DIR) return yield* refuse("只有章节分正文和章纲");
+    if (part !== "whole" && top !== BookLayout.CHAPTERS_DIR && !(top === BookLayout.VOLUMES_DIR && part !== "outline")) {
+      return yield* refuse("只有章分章名、章纲和正文，卷分卷名和卷纲");
+    }
     const full = pathService.join(dir, path);
     let existing = full;
     while (!(yield* fs.exists(existing))) existing = pathService.dirname(existing);
@@ -219,12 +221,10 @@ const make = Effect.gen(function* () {
    * Structure edits (book.json, new, renamed or deleted files), written and committed at once as the writer.
    * `build` reads the book and decides the files inside the lock, so concurrent edits and saves cannot interleave.
    */
-  const writeStructure = <A, E>(
-    build: Effect.Effect<{ files: ReadonlyArray<CommitFile>; message: string; result: A }, E>,
-  ) =>
+  const writeStructure = <A, E>(build: Effect.Effect<Omit<CommitInput, "author"> & { result: A }, E>) =>
     locked(
       Effect.gen(function* () {
-        const { files, message, result } = yield* build;
+        const { files, message, trailers, result } = yield* build;
         yield* commitPendingUnlocked(files.map((f) => f.path));
         for (const file of files) {
           const full = pathService.join(dir, file.path);
@@ -237,7 +237,7 @@ const make = Effect.gen(function* () {
             lastWritten.set(file.path, file.content);
           }
         }
-        yield* commitFiles({ files, author: yield* git.writer(dir), message });
+        yield* commitFiles({ files, author: yield* git.writer(dir), message, ...(trailers ? { trailers } : {}) });
         for (const file of files) yield* events.publish({ _tag: "Written", path: file.path });
         return result;
       }),

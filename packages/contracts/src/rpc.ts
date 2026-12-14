@@ -5,7 +5,7 @@ import { ChangeNotFound, Draft, DraftNotFound, DraftReview } from "./drafts.ts";
 import { DiskFailed, FolderNotEmpty, GitFailed, InvalidBookJson, NoBookOpen, NotABook, ServerFailure } from "./errors.ts";
 import { DiffSegment, Hunk, StaleChange, Version, VersionNotFound } from "./history.ts";
 import { ApplyChangeInput, ApplyResult, DocumentRef, InvalidPath } from "./manuscript.ts";
-import { InvalidName, NameTaken, NotInPlan, Plan, VolumeNotEmpty } from "./plan.ts";
+import { NotInPlan, Plan, VolumeNotEmpty } from "./plan.ts";
 import { SearchHit } from "./search.ts";
 
 export const ServerInfo = Schema.Struct({ version: Schema.String });
@@ -17,8 +17,6 @@ export const BunshoError = Schema.Union([
   NoBookOpen,
   FolderNotEmpty,
   InvalidPath,
-  NameTaken,
-  InvalidName,
   NotInPlan,
   VolumeNotEmpty,
   StaleChange,
@@ -62,14 +60,20 @@ export class BunshoRpcs extends RpcGroup.make(
 
   /** The plan now, and again after every change. */
   Rpc.make("WatchPlan", { success: Plan, error: BunshoError, stream: true }),
-  rpc("CreateVolume", { title: Schema.String }, Schema.String),
-  rpc("RenameVolume", { name: Schema.String, title: Schema.String }, Schema.String),
-  rpc("DeleteVolume", { name: Schema.String }, Schema.Void),
-  rpc("MoveVolume", { name: Schema.String, index: Schema.Number }, Schema.Void),
-  rpc("CreateChapter", { volume: Schema.String, title: Schema.String, index: Schema.optional(Schema.Number) }, Schema.String),
-  rpc("RenameChapter", { name: Schema.String, title: Schema.String }, Schema.String),
-  rpc("MoveChapter", { name: Schema.String, volume: Schema.String, index: Schema.Number }, Schema.Void),
-  rpc("DeleteChapter", { name: Schema.String }, Schema.Void),
+  /** Returns the new volume's id. Titles are renamed through ApplyChange on part `title`. */
+  rpc(
+    "CreateVolume",
+    { title: Schema.optional(Schema.String), extra: Schema.optional(Schema.Boolean), index: Schema.optional(Schema.Number) },
+    Schema.String,
+  ),
+  rpc("SetVolumeExtra", { id: Schema.String, extra: Schema.Boolean }, Schema.Void),
+  /** Only an empty volume. */
+  rpc("DeleteVolume", { id: Schema.String }, Schema.Void),
+  rpc("MoveVolume", { id: Schema.String, index: Schema.Number }, Schema.Void),
+  /** Returns the new chapter's id; it has no title yet. */
+  rpc("CreateChapter", { volume: Schema.String, index: Schema.optional(Schema.Number) }, Schema.String),
+  rpc("MoveChapter", { id: Schema.String, volume: Schema.String, index: Schema.Number }, Schema.Void),
+  rpc("DeleteChapter", { id: Schema.String }, Schema.Void),
 
   /** A document part's text now, and again after every write to its file (the server's or an outside edit). */
   watch("WatchDocument", DocumentRef.fields, Schema.String),

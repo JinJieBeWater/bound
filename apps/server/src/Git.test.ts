@@ -23,22 +23,22 @@ describe("Git", () => {
     Effect.gen(function* () {
       const { fs, git, dir } = yield* repo;
       yield* fs.makeDirectory(`${dir}/chapters`);
-      yield* fs.writeFileString(`${dir}/chapters/夜雨入城.md`, "磁盘上的字。\n");
+      yield* fs.writeFileString(`${dir}/chapters/yeyu01.md`, "磁盘上的字。\n");
 
       const sha = yield* git.commit(dir, {
         files: [
-          { path: "chapters/夜雨入城.md", content: "提交的字。\n" },
-          { path: "notes/人物.md", content: "陆沉\n" },
+          { path: "chapters/yeyu01.md", content: "提交的字。\n" },
+          { path: "lore/人物.md", content: "陆沉\n" },
         ],
         author: claude,
         message: "合入草稿",
       });
       expect(Option.isSome(sha)).toBe(true);
 
-      expect(yield* fs.readFileString(`${dir}/chapters/夜雨入城.md`)).toBe("磁盘上的字。\n");
-      expect(yield* git.show(dir, "HEAD", "chapters/夜雨入城.md")).toEqual(Option.some("提交的字。\n"));
-      const [version] = yield* git.log(dir, "chapters/夜雨入城.md");
-      expect(version).toMatchObject({ author: "claude", email: "claude@bunsho.local", subject: "合入草稿", path: "chapters/夜雨入城.md" });
+      expect(yield* fs.readFileString(`${dir}/chapters/yeyu01.md`)).toBe("磁盘上的字。\n");
+      expect(yield* git.show(dir, "HEAD", "chapters/yeyu01.md")).toEqual(Option.some("提交的字。\n"));
+      const [version] = yield* git.log(dir, "chapters/yeyu01.md");
+      expect(version).toMatchObject({ author: "claude", email: "claude@bunsho.local", subject: "合入草稿", path: "chapters/yeyu01.md" });
     }).pipe(Effect.scoped, Effect.provide(TestLayer)),
   );
 
@@ -89,7 +89,7 @@ describe("Git", () => {
       yield* git.run(dir, ["branch", "draft/claude-proofread"]);
       yield* git.run(dir, ["worktree", "add", ".novel/worktrees/claude-proofread", "draft/claude-proofread"]);
       const worktree = `${dir}/.novel/worktrees/claude-proofread`;
-      yield* git.commit(worktree, { files: [{ path: "a.md", content: "一！\n" }, { path: "notes/b.md", content: "b\n" }], author: claude, message: "draft" });
+      yield* git.commit(worktree, { files: [{ path: "a.md", content: "一！\n" }, { path: "lore/b.md", content: "b\n" }], author: claude, message: "draft" });
       yield* git.commit(dir, { files: [{ path: "c.md", content: "三。\n" }], author: claude, message: "main moved on" });
 
       const [branch] = yield* git.listBranches(dir, "draft/");
@@ -97,7 +97,7 @@ describe("Git", () => {
       expect(yield* git.mergeBase(dir, "HEAD", "draft/claude-proofread")).toBe(base);
       expect(yield* git.diffNameStatus(dir, base, "draft/claude-proofread")).toEqual([
         { status: "M", path: "a.md" },
-        { status: "A", path: "notes/b.md" },
+        { status: "A", path: "lore/b.md" },
       ]);
       expect((yield* git.worktreeList(dir)).find((w) => w.branch === "draft/claude-proofread")?.path).toContain("claude-proofread");
 

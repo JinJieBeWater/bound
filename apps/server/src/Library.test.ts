@@ -20,8 +20,8 @@ describe("Library", () => {
       yield* library.create({ dir, title: "夜行" });
 
       expect(JSON.parse(yield* fs.readFileString(`${dir}/book.json`))).toEqual({ title: "夜行", volumes: [] });
-      for (const file of ["总纲.md", "AGENTS.md", ".gitignore"]) expect(yield* fs.exists(`${dir}/${file}`)).toBe(true);
-      for (const folder of ["volumes", "chapters", "notes"]) expect(yield* fs.exists(`${dir}/${folder}`)).toBe(true);
+      for (const file of ["synopsis.md", "AGENTS.md", ".gitignore"]) expect(yield* fs.exists(`${dir}/${file}`)).toBe(true);
+      for (const folder of ["volumes", "chapters", "lore"]) expect(yield* fs.exists(`${dir}/${folder}`)).toBe(true);
       expect(yield* fs.readFileString(`${dir}/.gitignore`)).toContain(".novel/");
       const log = yield* (yield* Git).log(dir, "book.json");
       expect(log).toHaveLength(1);

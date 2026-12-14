@@ -47,7 +47,7 @@ const make = Effect.gen(function* () {
     return files.sort();
   });
 
-  /** Searches every chapter (body and outline), outline and note of the book, in memory. */
+  /** Searches every chapter (title, outline and body), volume, the synopsis and lore, in memory. */
   const search = Effect.fn("Search.search")(function* (query: string) {
     const hits: SearchHit[] = [];
     if (query.trim() === "") return hits;
@@ -55,6 +55,7 @@ const make = Effect.gen(function* () {
       const raw = yield* fs.readFileString(path.join(dir, file));
       if (file.startsWith(`${BookLayout.CHAPTERS_DIR}/`)) {
         const chapter = BookLayout.parseChapter(raw);
+        findIn(chapter.title, query, { path: file, part: "title" }, hits);
         findIn(chapter.outline, query, { path: file, part: "outline" }, hits);
         findIn(chapter.body, query, { path: file, part: "body" }, hits);
       } else {

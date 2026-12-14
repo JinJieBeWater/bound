@@ -6,21 +6,18 @@ import * as Option from "effect/Option";
 import { Drafts } from "./Drafts.ts";
 import { Git } from "./Git.ts";
 import { Manuscript, Writer } from "./Manuscript.ts";
-import { Plan } from "./Plan.ts";
-import { readFile, BookTestLayer, writeFile } from "./testing.ts";
+import { readFile, BookTestLayer, writeFile, addChapter } from "./testing.ts";
 
-const CHAPTER = "chapters/夜雨入城.md";
+const CHAPTER = "chapters/yeyu01.md";
 const BRANCH = "draft/claude-proofread";
 const body = "雨下的很急。他走进城门。\n\n守卫没有抬头。\n\n陆沉松了口气。\n\n城门口贴着告示。\n";
 
 /** A book with one committed chapter, and an agent's draft made the way the book's AGENTS.md says. */
 const bookWithDraft = Effect.gen(function* () {
   const { dir } = yield* Book;
-  const plan = yield* Plan;
   const manuscript = yield* Manuscript;
   const git = yield* Git;
-  yield* plan.createVolume({ title: "卷一" });
-  yield* plan.createChapter({ volume: "卷一", title: "夜雨入城" });
+  yield* addChapter("yeyu01", "夜雨入城");
   yield* manuscript.applyChange({ path: CHAPTER, part: "body", base: "", text: body, source: Writer });
   yield* manuscript.commitPending();
 
@@ -29,7 +26,7 @@ const bookWithDraft = Effect.gen(function* () {
   const original = yield* readFile(worktree, CHAPTER);
   const edited = original.replace("雨下的很急。", "雨下得很急。").replace("城门口贴着告示。", "城门口贴着一张告示。");
   yield* writeFile(worktree, CHAPTER, edited);
-  yield* writeFile(worktree, "notes/人物.md", "# 陆沉\n\n主角。\n");
+  yield* writeFile(worktree, "lore/人物.md", "# 陆沉\n\n主角。\n");
   yield* writeFile(worktree, "chapters/番外.md", "# 番外\n\n正文。\n");
   // Agents commit with the machine's git identity; the draft's author comes from the branch name.
   yield* git.run(worktree, ["add", "-A"]);
@@ -57,7 +54,7 @@ describe("Drafts", () => {
         ["城门口贴着告示。", "城门口贴着一张告示。"],
       ]);
       expect(byPath[CHAPTER]?.changes[0]?.diff).toContainEqual({ kind: "added", text: "得" });
-      expect(byPath["notes/人物.md"]).toMatchObject({ kind: "add", changes: [{ state: "open" }] });
+      expect(byPath["lore/人物.md"]).toMatchObject({ kind: "add", changes: [{ state: "open" }] });
       expect(byPath["chapters/番外.md"]?.kind).toBe("unsupported");
       expect(review.finished).toBe(false);
     }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
@@ -72,7 +69,7 @@ describe("Drafts", () => {
 
       const review = yield* drafts.open(BRANCH);
       const [first, second] = review.files.find((f) => f.path === CHAPTER)!.changes;
-      const note = review.files.find((f) => f.path === "notes/人物.md")!.changes[0]!;
+      const note = review.files.find((f) => f.path === "lore/人物.md")!.changes[0]!;
       yield* drafts.accept(BRANCH, first!.id);
       yield* drafts.reject(BRANCH, second!.id);
       const done = yield* drafts.accept(BRANCH, note.id);
@@ -81,7 +78,7 @@ describe("Drafts", () => {
       expect(yield* manuscript.read({ path: CHAPTER, part: "body" })).toBe(
         "雨下得很急。他走进城门。\n\n守卫没有抬头。\n\n陆沉松了口气，摸了摸怀里的信。\n\n城门口贴着告示。\n",
       );
-      expect(yield* readFile(dir, "notes/人物.md")).toBe("# 陆沉\n\n主角。\n");
+      expect(yield* readFile(dir, "lore/人物.md")).toBe("# 陆沉\n\n主角。\n");
 
       const [merge, writerCommit] = yield* git.log(dir, CHAPTER);
       expect([merge?.author, merge?.subject]).toEqual(["claude", `合入草稿 ${BRANCH}`]);

@@ -1,11 +1,13 @@
+import { randomInt } from "node:crypto";
 import * as YAML from "yaml";
 import type { DocumentPart } from "@bunsho/contracts";
 
 export const BOOK_JSON = "book.json";
-export const MASTER_OUTLINE = "总纲.md";
+export const SYNOPSIS = "synopsis.md";
 export const CHAPTERS_DIR = "chapters";
 export const VOLUMES_DIR = "volumes";
-export const NOTES_DIR = "notes";
+/** Lore (设定): one file per entry, named after it; sub-folders are the writer's own categories. */
+export const LORE_DIR = "lore";
 /** App state that is not the book; git-ignored. */
 export const APP_DIR = ".novel";
 
@@ -72,19 +74,16 @@ export function parseChapter(raw: string): Chapter {
   return { outline: outlineOf(l.frontmatter), title: l.title, body: l.text.slice(l.bodyStart) };
 }
 
-export function formatChapter(chapter: Chapter): string {
-  return `${frontmatterFor(chapter.outline)}# ${chapter.title}\n\n${chapter.body}`;
-}
-
 export function readPart(raw: string, part: DocumentPart): string {
   if (part === "whole") return normalize(raw);
   const chapter = parseChapter(raw);
-  return part === "body" ? chapter.body : chapter.outline;
+  return part === "body" ? chapter.body : part === "title" ? chapter.title : chapter.outline;
 }
 
 /** Replaces one part of a file; the rest stays byte for byte (frontmatter keys an agent added included). */
 export function replacePart(raw: string, part: DocumentPart, partText: string): string {
   if (part === "whole") return partText;
+  if (part === "title") return retitle(raw, partText);
   const l = layout(raw);
   if (part === "body") return l.text.slice(0, l.bodyStart) + partText;
   const rest = l.text.slice(l.afterFrontmatter);
@@ -95,30 +94,34 @@ export function replacePart(raw: string, part: DocumentPart, partText: string): 
   return `---\n${doc.toString({ blockQuote: "literal" })}---\n${rest}`;
 }
 
-/** Sets the chapter's `# title` line, adding one when the file has none; the rest stays as it is. */
-export function retitle(raw: string, title: string): string {
+/** Sets the `# title` line (one line; a blank title removes it), adding one when the file has none; the rest stays as it is. */
+function retitle(raw: string, title: string): string {
   const l = layout(raw);
-  const heading = `# ${title}\n`;
-  if (l.title !== "" || l.text.startsWith("# ", l.afterFrontmatter)) {
-    const lineEnd = l.text.indexOf("\n", l.afterFrontmatter);
-    return l.text.slice(0, l.afterFrontmatter) + heading + (lineEnd === -1 ? "\n" : l.text.slice(lineEnd + 1));
+  const line = title.replace(/\s*\n\s*/g, " ").trim();
+  const heading = line === "" ? "" : `# ${line}\n`;
+  const before = l.text.slice(0, l.afterFrontmatter);
+  if (l.text.startsWith("# ", l.afterFrontmatter)) {
+    // The heading's line and the blank line after it.
+    const rest = l.text.slice(l.bodyStart);
+    return before + (heading === "" ? rest : `${heading}\n${rest}`);
   }
-  return l.text.slice(0, l.afterFrontmatter) + heading + "\n" + l.text.slice(l.afterFrontmatter);
+  return heading === "" ? l.text : `${before}${heading}\n${l.text.slice(l.afterFrontmatter)}`;
 }
 
-/** The file name (without `.md`) for a chapter or volume title; undefined for a blank title. */
-export function fileNameFor(title: string): string | undefined {
-  const name = title
-    .trim()
-    .replace(/[\u0000-\u001f\u007f]/g, "")
-    .replaceAll("/", "／")
-    .replaceAll(":", "：")
-    .replace(/^\./, "．");
-  return name === "" ? undefined : name;
+const ID_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";
+const ID_LENGTH = 6;
+
+/** A new chapter or volume id: 6 lowercase letters and digits, none that `taken` reports. */
+export function newId(taken: (id: string) => boolean): string {
+  for (;;) {
+    let id = "";
+    for (let i = 0; i < ID_LENGTH; i++) id += ID_ALPHABET[randomInt(ID_ALPHABET.length)];
+    if (!taken(id)) return id;
+  }
 }
 
-export const chapterPath = (name: string) => `${CHAPTERS_DIR}/${name}.md`;
-export const volumePath = (name: string) => `${VOLUMES_DIR}/${name}.md`;
+export const chapterPath = (id: string) => `${CHAPTERS_DIR}/${id}.md`;
+export const volumePath = (id: string) => `${VOLUMES_DIR}/${id}.md`;
 
 export const gitignore = `${APP_DIR}/\n`;
 
@@ -128,12 +131,13 @@ export const agentsMd = (title: string) => `# 《${title}》：给 agent 的说�
 
 ## 书的结构
 
-- \`book.json\`：书名，卷和章的顺序（按名字引用文件）。
-- \`${MASTER_OUTLINE}\`：总纲，题材、卖点、主线和结局。
-- \`${VOLUMES_DIR}/<卷名>.md\`：一卷一个文件，内容是卷纲。
-- \`${CHAPTERS_DIR}/<章名>.md\`：一章一个文件。frontmatter 的 \`outline\` 是章纲，正文第一行是 \`# 章名\`，下面是正文。章节编号由 \`book.json\` 的顺序决定，不写进文件。
-- \`${NOTES_DIR}/\`：人物、势力、设定、灵感，自由格式的 Markdown。
+- \`${BOOK_JSON}\`：书名，卷和章的顺序，按 id 引用文件。标了 \`"extra": true\` 的卷是番外，里面的章不占章号。章号和卷号就是它们在顺序里的位置，不写进文件。
+- \`${SYNOPSIS}\`：总纲，题材、卖点、主线和结局。
+- \`${VOLUMES_DIR}/<id>.md\`：一卷一个文件，第一行 \`# 卷名\`，下面是卷纲。
+- \`${CHAPTERS_DIR}/<id>.md\`：一章一个文件。frontmatter 的 \`outline\` 是章纲；接着是 \`# 章名\`（还没起名的章没有这一行）；下面是正文。文件名是 id，永远不变；要找某一章，先在 \`${BOOK_JSON}\` 里按顺序数出它的 id。
+- \`${LORE_DIR}/\`：设定，一条设定一个文件，文件名就是设定的名字；子文件夹是作者自己分的类。文件开头可以写 frontmatter \`aliases\`（外号）。
 - 一段正文就是一行，段与段之间空一行。
+- 在设定里提到某一章时，写成指向章文件的链接，例如 \`[第 12 章](../${CHAPTERS_DIR}/k3f9qz.md)\`：章号会变，id 不会。
 
 ## 改稿：只在自己的 worktree 里
 
@@ -142,10 +146,10 @@ export const agentsMd = (title: string) => `# 《${title}》：给 agent 的说�
 3. 进入 \`.novel/worktrees/<agent>-<任务>/\`，用你自己的工具读写文件，在那里 \`git commit\`。书的主目录保持原样：作者正在那里写。
 4. 做完后提交好，告诉作者草稿分支的名字。作者会在 bunsho 的草稿面板里逐条合入或拒绝，处理完后分支和 worktree 会被删除。
 
-能被逐条合入的修改：改已有的 Markdown 文件（正文、章纲、卷纲、总纲、设定），以及在 \`${NOTES_DIR}/\` 下新建文件。新建、删除、改名章节和改 \`book.json\` 会显示为「暂不支持」，需要时在说明里向作者提出。
+能被逐条合入的修改：改已有的 Markdown 文件（正文、章名、章纲、卷名、卷纲、总纲、设定），以及在 \`${LORE_DIR}/\` 下新建文件（可以新建分类文件夹）。新建章、删除章、改 \`${BOOK_JSON}\` 会显示为「暂不支持」，需要时在说明里向作者提出。
 
 ## 看历史
 
-- 某一章的历史：\`git log --follow -- ${CHAPTERS_DIR}/<章名>.md\`。
+- 某一章的历史：\`git log -- ${CHAPTERS_DIR}/<id>.md\`。提交说明的第一行写着当时的章号和章名；拆章、合章、删章的提交末尾有 \`Split-From\`、\`Merged-From\`、\`Deleted-Chapter\` 这几行，指向相关的章 id。
 - 按字对比：\`git diff --word-diff=color --word-diff-regex=. <旧版本> <新版本> -- <文件>\`。
 `;

@@ -5,15 +5,13 @@ import * as Fiber from "effect/Fiber";
 import * as PubSub from "effect/PubSub";
 import { Drafts } from "./Drafts.ts";
 import { History } from "./History.ts";
-import * as BookLayout from "./BookLayout.ts";
 import { type BookEvent, Events } from "./Events.ts";
 import { Git } from "./Git.ts";
 import { Manuscript, Writer } from "./Manuscript.ts";
-import { Plan } from "./Plan.ts";
 import { classifyPath } from "./Watcher.ts";
-import { BookTestLayer, watching, writeFile } from "./testing.ts";
+import { BookTestLayer, watching, writeFile, addChapter } from "./testing.ts";
 
-const CHAPTER = "chapters/夜雨入城.md";
+const CHAPTER = "chapters/yeyu01.md";
 
 const takeUntil = <T extends BookEvent["_tag"]>(sub: PubSub.Subscription<BookEvent>, tag: T, match: (e: Extract<BookEvent, { _tag: T }>) => boolean = () => true) =>
   Effect.gen(function* () {
@@ -25,9 +23,7 @@ const takeUntil = <T extends BookEvent["_tag"]>(sub: PubSub.Subscription<BookEve
 
 const setup = Effect.gen(function* () {
   const { dir } = yield* Book;
-  const plan = yield* Plan;
-  yield* plan.createVolume({ title: "卷一" });
-  yield* plan.createChapter({ volume: "卷一", title: "夜雨入城" });
+  yield* addChapter("yeyu01", "夜雨入城");
   return { dir, git: yield* Git, manuscript: yield* Manuscript, events: yield* (yield* Events).subscribe };
 });
 
@@ -39,7 +35,7 @@ describe("classifyPath", () => {
     [".novel/worktrees/claude-x/chapters/a.md", "ignore"],
     ["book.json", "plan"],
     ["chapters/a.md", "manuscript"],
-    ["notes/人物.md", "manuscript"],
+    ["lore/人物.md", "manuscript"],
     ["chapters/.a.md.swp", "ignore"],
   ])("%s is %s", (path, kind) => {
     expect(classifyPath(path)).toBe(kind);
@@ -51,7 +47,7 @@ describe("Watcher", () => {
     Effect.gen(function* () {
       const { dir, git, manuscript, events } = yield* setup;
       yield* manuscript.applyChange({ path: CHAPTER, part: "body", base: "", text: "作者的字。\n", source: Writer });
-      const outside = BookLayout.formatChapter({ outline: "", title: "夜雨入城", body: "作者的字。\n外部编辑器加的一句。\n" });
+      const outside = "# 夜雨入城\n\n作者的字。\n外部编辑器加的一句。\n";
       yield* writeFile(dir, CHAPTER, outside);
 
       yield* takeUntil(events, "DocumentChanged", (e) => e.path === CHAPTER);
@@ -67,8 +63,8 @@ describe("Watcher", () => {
       const { dir, git, manuscript, events } = yield* setup;
       yield* manuscript.applyChange({ path: CHAPTER, part: "body", base: "", text: "作者的字。\n", source: Writer });
       // Events are handled in order: once this later outside edit is seen, the earlier write was handled too.
-      yield* writeFile(dir, "notes/外部.md", "外部。\n");
-      yield* takeUntil(events, "DocumentChanged", (e) => e.path === "notes/外部.md");
+      yield* writeFile(dir, "lore/外部.md", "外部。\n");
+      yield* takeUntil(events, "DocumentChanged", (e) => e.path === "lore/外部.md");
       expect((yield* git.log(dir, CHAPTER)).map((v) => v.author)).not.toContain("外部改动");
     }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
@@ -90,7 +86,7 @@ describe("watch streams", () => {
       const drafts = yield* watching((yield* Drafts).watch(), 2);
       const versions = yield* watching((yield* History).watchVersions(CHAPTER), 2);
 
-      yield* writeFile(dir, CHAPTER, BookLayout.formatChapter({ outline: "", title: "夜雨入城", body: "外面写的。\n" }));
+      yield* writeFile(dir, CHAPTER, "# 夜雨入城\n\n外面写的。\n");
       expect(yield* Fiber.join(texts)).toEqual(["", "外面写的。\n"]);
       expect(((yield* Fiber.join(versions))[1] ?? [])[0]?.author).toBe("外部改动");
 

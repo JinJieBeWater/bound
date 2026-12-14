@@ -47,12 +47,13 @@ describe("rpc", () => {
       yield* client.CreateBook({ dir, title: "夜行" });
       // The client reads changing state as streams: the current value, then one after each change.
       const plans = yield* watching(client.WatchPlan(), 3);
-      yield* client.CreateVolume({ title: "卷一" });
-      const name = yield* client.CreateChapter({ volume: "卷一", title: "夜雨入城" });
+      const volume = yield* client.CreateVolume({ title: "卷一" });
+      const id = yield* client.CreateChapter({ volume });
       const seen = yield* Fiber.join(plans);
-      expect(seen.map((p) => p.volumes.flatMap((v) => v.chapters.map((c) => c.name)))).toEqual([[], [], ["夜雨入城"]]);
+      expect(seen.map((p) => p.volumes.flatMap((v) => v.chapters.map((c) => c.id)))).toEqual([[], [], [id]]);
 
-      const path = `chapters/${name}.md`;
+      const path = `chapters/${id}.md`;
+      yield* client.ApplyChange({ path, part: "title", base: "", text: "夜雨入城" });
       const texts = yield* watching(client.WatchDocument({ path, part: "body" }), 2);
       const saved = yield* client.ApplyChange({ path, part: "body", base: "", text: "雨下得很急。\n" });
       expect(saved).toEqual({ _tag: "Saved", text: "雨下得很急。\n" });
@@ -60,7 +61,7 @@ describe("rpc", () => {
       yield* client.CommitPending();
 
       const versions = yield* first(client.WatchVersions({ path }));
-      expect(versions.map((v) => v.subject)).toEqual(["写作：夜雨入城", "新建章：夜雨入城"]);
+      expect(versions.map((v) => v.subject)).toEqual([`写作：${id}`, "新建章"]);
       expect((yield* first(client.WatchPlan())).words).toBe(5);
       expect(yield* first(client.WatchDrafts())).toEqual([]);
       expect((yield* client.Search({ query: "很急" }))[0]).toMatchObject({ path, part: "body" });
@@ -77,16 +78,16 @@ describe("rpc", () => {
       const { client, root } = yield* connect;
       const dir = `${root}/夜行`;
       yield* client.CreateBook({ dir, title: "夜行" });
-      yield* client.ApplyChange({ path: "notes/人物.md", part: "whole", base: "", text: "陆沉。\n" });
+      yield* client.ApplyChange({ path: "lore/人物.md", part: "whole", base: "", text: "陆沉。\n" });
 
       // Another git holding HEAD's lock makes our commit fail.
       yield* fs.writeFileString(`${dir}/.git/HEAD.lock`, "");
       expect(yield* Effect.flip(client.CommitPending())).toMatchObject({ _tag: "GitFailed" });
       yield* fs.remove(`${dir}/.git/HEAD.lock`);
 
-      yield* fs.makeDirectory(`${dir}/notes/地图.md`);
-      const disk = yield* Effect.flip(client.ApplyChange({ path: "notes/地图.md", part: "whole", base: "", text: "城。\n" }));
-      expect(disk).toMatchObject({ _tag: "DiskFailed", path: `${dir}/notes/地图.md` });
+      yield* fs.makeDirectory(`${dir}/lore/地图.md`);
+      const disk = yield* Effect.flip(client.ApplyChange({ path: "lore/地图.md", part: "whole", base: "", text: "城。\n" }));
+      expect(disk).toMatchObject({ _tag: "DiskFailed", path: `${dir}/lore/地图.md` });
 
       yield* fs.writeFileString(`${dir}/book.json`, "{ broken");
       expect(yield* Effect.flip(client.CreateVolume({ title: "卷一" }))).toMatchObject({ _tag: "InvalidBookJson" });
@@ -99,15 +100,15 @@ describe("rpc", () => {
       const { client, root } = yield* connect;
       yield* client.CreateBook({ dir: `${root}/甲`, title: "甲" });
       const plans = yield* watching(client.WatchPlan(), 100);
-      yield* client.ApplyChange({ path: "notes/人物.md", part: "whole", base: "", text: "陆沉。\n" });
+      yield* client.ApplyChange({ path: "lore/人物.md", part: "whole", base: "", text: "陆沉。\n" });
 
       const other = `${root}/乙`;
       yield* client.CreateBook({ dir: other, title: "乙" });
       expect(new Set((yield* Fiber.join(plans)).map((p) => p.title))).toEqual(new Set(["甲"]));
 
       // The same words written from outside into the other book are its own external change, not 甲's save.
-      const versions = yield* watching(client.WatchVersions({ path: "notes/人物.md" }), 2);
-      yield* fs.writeFileString(`${other}/notes/人物.md`, "陆沉。\n");
+      const versions = yield* watching(client.WatchVersions({ path: "lore/人物.md" }), 2);
+      yield* fs.writeFileString(`${other}/lore/人物.md`, "陆沉。\n");
       expect((yield* Fiber.join(versions)).map((list) => list.map((v) => v.author))).toEqual([[], ["外部改动"]]);
     }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
   );

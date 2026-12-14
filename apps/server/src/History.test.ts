@@ -3,20 +3,17 @@ import { Book } from "./Book.ts";
 import * as Effect from "effect/Effect";
 import { History } from "./History.ts";
 import { Manuscript, Writer } from "./Manuscript.ts";
-import { Plan } from "./Plan.ts";
-import { BookTestLayer } from "./testing.ts";
+import { BookTestLayer, addChapter } from "./testing.ts";
 
-const PATH = "chapters/夜雨入城.md";
+const PATH = "chapters/yeyu01.md";
 const v1 = "雨下得很急。\n\n他走进城门。\n";
 const v2 = "雨下得很急。\n\n他冲进城门。\n\n守卫没有抬头。\n";
 const v3 = "雨停了。\n\n他冲进城门。\n\n守卫没有抬头。\n";
 
 const threeVersions = Effect.gen(function* () {
   yield* Book;
-  const plan = yield* Plan;
   const manuscript = yield* Manuscript;
-  yield* plan.createVolume({ title: "卷一" });
-  yield* plan.createChapter({ volume: "卷一", title: "夜雨入城" });
+  yield* addChapter("yeyu01", "夜雨入城");
   let base = "";
   for (const text of [v1, v2, v3]) {
     yield* manuscript.applyChange({ path: PATH, part: "body", base, text, source: Writer });
@@ -32,8 +29,8 @@ describe("History", () => {
       const { history } = yield* threeVersions;
       const versions = yield* history.versions(PATH);
       expect(versions).toHaveLength(4);
-      expect(versions[0]?.subject).toBe("写作：夜雨入城");
-      expect(versions[3]?.subject).toBe("新建章：夜雨入城");
+      expect(versions[0]?.subject).toBe("写作：yeyu01");
+      expect(versions[3]?.subject).toBe("写作：yeyu01");
       expect(yield* history.textAt({ path: PATH, part: "body", sha: versions[2]!.sha })).toBe(v1);
     }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
