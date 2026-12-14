@@ -75,6 +75,20 @@ function outlineOf(frontmatter: string | undefined): string {
 
 const frontmatterFor = (outline: string) => `---\n${YAML.stringify({ outline }, { blockQuote: "literal" })}---\n`;
 
+/** A lore file's other names: frontmatter `aliases`, a list or one string. Broken frontmatter reads as none. */
+export function aliasesOf(raw: string): Array<string> {
+  const { frontmatter } = layout(raw);
+  if (frontmatter === undefined) return [];
+  try {
+    const value: unknown = YAML.parse(frontmatter);
+    const aliases = value && typeof value === "object" && "aliases" in value ? (value as { aliases: unknown }).aliases : undefined;
+    const list = Array.isArray(aliases) ? aliases : aliases == null ? [] : [aliases];
+    return list.map((a) => String(a).trim()).filter((a) => a !== "");
+  } catch {
+    return [];
+  }
+}
+
 export function parseChapter(raw: string): Chapter {
   const l = layout(raw);
   return { outline: outlineOf(l.frontmatter), title: l.title, body: l.text.slice(l.bodyStart) };

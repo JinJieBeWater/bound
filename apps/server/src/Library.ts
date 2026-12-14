@@ -14,6 +14,7 @@ import { Drafts } from "./Drafts.ts";
 import { Events } from "./Events.ts";
 import { Git } from "./Git.ts";
 import { History } from "./History.ts";
+import { Lore } from "./Lore.ts";
 import { Manuscript } from "./Manuscript.ts";
 import { Plan } from "./Plan.ts";
 import { Search } from "./Search.ts";
@@ -25,7 +26,7 @@ import * as Watcher from "./Watcher.ts";
  * the watcher stops, pending words are committed, then every watch stream on the book ends.
  */
 export const BookLayer = (dir: string) =>
-  Layer.mergeAll(Plan.layer, History.layer, Drafts.layer, Search.layer, Watcher.layer).pipe(
+  Layer.mergeAll(Plan.layer, History.layer, Drafts.layer, Search.layer, Lore.layer, Watcher.layer).pipe(
     Layer.provideMerge(Manuscript.layer),
     Layer.provideMerge(Events.layer),
     Layer.provideMerge(Layer.succeed(Book, { dir })),

@@ -7,6 +7,7 @@ import { DiffSegment, Hunk, StaleChange, Version, VersionNotFound } from "./hist
 import { ApplyChangeInput, ApplyResult, DocumentRef, InvalidPath } from "./manuscript.ts";
 import { NotInPlan, PlanUpdate, VolumeNotEmpty } from "./plan.ts";
 import { SearchHit } from "./search.ts";
+import { LoreEntry } from "./lore.ts";
 
 export const ServerInfo = Schema.Struct({ version: Schema.String });
 export type ServerInfo = typeof ServerInfo.Type;
@@ -100,5 +101,10 @@ export class BunshoRpcs extends RpcGroup.make(
   rpc("DiscardDraft", { branch: Schema.String }, DraftReview),
 
   rpc("Search", { query: Schema.String }, Schema.Array(SearchHit)),
+
+  /** The lore files now, and again after a write under `lore/`. */
+  Rpc.make("WatchLore", { success: Schema.Array(LoreEntry), error: BunshoError, stream: true }),
+  /** The lore entries whose name or an alias appears in `text` (the writer's selection), longer names first. */
+  rpc("FindLore", { text: Schema.String }, Schema.Array(LoreEntry)),
 
 ) {}

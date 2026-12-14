@@ -11,6 +11,7 @@ import { Drafts } from "./Drafts.ts";
 import { Git, GitError } from "./Git.ts";
 import { History } from "./History.ts";
 import { Library } from "./Library.ts";
+import { Lore } from "./Lore.ts";
 import { Manuscript, Writer } from "./Manuscript.ts";
 import { Plan } from "./Plan.ts";
 import { Search } from "./Search.ts";
@@ -86,6 +87,9 @@ export const RpcHandlers = BunshoRpcs.toLayer(
       DiscardDraft: ({ branch }) => book(Drafts.use((drafts) => drafts.discard(branch))),
 
       Search: ({ query }) => book(Search.use((search) => search.search(query))),
+
+      WatchLore: () => watch(Lore.useSync((lore) => lore.watch())),
+      FindLore: ({ text }) => book(Lore.use((lore) => lore.find(text))),
     };
   }),
 );
