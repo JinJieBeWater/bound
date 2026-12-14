@@ -34,13 +34,24 @@ interface Layout {
   readonly bodyStart: number;
 }
 
+/** YAML that parses to something other than key-value pairs (a sentence, a list); broken YAML still counts as frontmatter. */
+function notKeyValues(yaml: string): boolean {
+  try {
+    const value: unknown = YAML.parse(yaml);
+    return value != null && (typeof value !== "object" || Array.isArray(value));
+  } catch {
+    return false;
+  }
+}
+
 function layout(raw: string): Layout {
   const text = normalize(raw);
   let frontmatter: string | undefined;
   let afterFrontmatter = 0;
-  if (text.startsWith("---\n")) {
+  // As Slidev reads it: `---` followed by a blank line is a scene break, not frontmatter, and so is a block that is not key-value pairs.
+  if (text.startsWith("---\n") && text[4] !== "\n") {
     const close = text.indexOf("\n---", 3);
-    if (close !== -1 && (text[close + 4] === "\n" || close + 4 === text.length)) {
+    if (close !== -1 && (text[close + 4] === "\n" || close + 4 === text.length) && !notKeyValues(text.slice(4, close + 1))) {
       frontmatter = text.slice(4, close + 1);
       afterFrontmatter = Math.min(close + 5, text.length);
     }
@@ -102,11 +113,8 @@ export function readPart(raw: string, part: DocumentPart): string {
 export function replacePart(raw: string, part: DocumentPart, partText: string): string {
   if (part === "whole") return partText;
   const l = layout(raw);
-  if (part === "title" || part === "body") {
-    const next = part === "title" ? retitle(raw, partText) : l.text.slice(0, l.bodyStart) + partText;
-    // Without frontmatter, text starting with `---` (a scene break) would read as frontmatter: add an empty one first.
-    return l.frontmatter === undefined && /^---(\n|$)/.test(next) ? `---\n---\n${next}` : next;
-  }
+  if (part === "title") return retitle(raw, partText);
+  if (part === "body") return l.text.slice(0, l.bodyStart) + partText;
   const rest = l.text.slice(l.afterFrontmatter);
   if (l.frontmatter === undefined) return frontmatterFor(partText) + rest;
   const doc = YAML.parseDocument(l.frontmatter);

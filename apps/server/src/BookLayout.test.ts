@@ -92,10 +92,23 @@ describe("scene breaks", () => {
   it("keeps a body that starts with --- as body, through later outline and title saves", () => {
     const body = "---\n\n第二幕，他进了城。\n\n---\n\n第三幕。\n";
     const file = BookLayout.replacePart("", "body", body);
+    expect(file).toBe(body);
     expect(BookLayout.parseChapter(file)).toEqual({ outline: "", title: "", body });
     const outlined = BookLayout.replacePart(file, "outline", "新章纲");
     expect(BookLayout.parseChapter(outlined)).toEqual({ outline: "新章纲", title: "", body });
     expect(BookLayout.parseChapter(BookLayout.replacePart(file, "title", "第二幕"))).toEqual({ outline: "", title: "第二幕", body });
+  });
+});
+
+describe("frontmatter or scene break", () => {
+  it.each([
+    ["---\noutline: 进城。\n---\n正文。\n", "进城。", "正文。\n"],
+    ["---\n---\n正文。\n", "", "正文。\n"],
+    ["---\n\n第二幕。\n\n---\n\n第三幕。\n", "", "---\n\n第二幕。\n\n---\n\n第三幕。\n"],
+    ["---\n第二幕，他进了城。\n---\n第三幕。\n", "", "---\n第二幕，他进了城。\n---\n第三幕。\n"],
+    ["---\noutline: [坏了\n---\n正文。\n", "", "正文。\n"],
+  ])("reads %j", (raw, outline, body) => {
+    expect(BookLayout.parseChapter(raw)).toMatchObject({ outline, body });
   });
 });
 
