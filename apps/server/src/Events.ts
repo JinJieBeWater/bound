@@ -31,6 +31,8 @@ const make = Effect.gen(function* () {
     }),
     /** Events from now on, for one listener. */
     subscribe: PubSub.subscribe(pubsub),
+    /** Completes when the book closes: streams on the book end with it. */
+    closed: Deferred.await(closed),
     /**
      * `compute` now, and again after each event `relevant` picks; equal consecutive values are dropped.
      * The subscription starts before the first value, so no change slips between them. Ends when the book closes.

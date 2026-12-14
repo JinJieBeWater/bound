@@ -7,7 +7,9 @@ import { Git } from "./Git.ts";
 import { Manuscript, Writer } from "./Manuscript.ts";
 import { History } from "./History.ts";
 import { Plan } from "./Plan.ts";
-import { readFile, BookTestLayer } from "./testing.ts";
+import * as Fiber from "effect/Fiber";
+import { Events } from "./Events.ts";
+import { readFile, BookTestLayer, takeUntil, watching } from "./testing.ts";
 
 const errorTag = <A, E extends { _tag: string }, R>(effect: Effect.Effect<A, E, R>) => Effect.map(Effect.flip(effect), (e) => e._tag);
 
@@ -134,7 +136,9 @@ describe("Plan", () => {
   it.effect("lists chapter files that book.json does not, and never hands out their ids", () =>
     Effect.gen(function* () {
       const { dir, plan, volume, fs } = yield* setup;
+      const events = yield* (yield* Events).subscribe;
       yield* fs.writeFileString(`${dir}/chapters/byhand.md`, "# 手写的章\n\n正文。\n");
+      yield* takeUntil(events, "DocumentChanged", (e) => e.path === "chapters/byhand.md");
       expect((yield* plan.get()).unlisted).toEqual(["byhand"]);
       yield* plan.moveChapter({ id: "byhand", volume, index: 0 });
       expect((yield* plan.get()).volumes[0]?.chapters[0]).toMatchObject({ id: "byhand", number: 1, title: "手写的章" });
@@ -216,6 +220,42 @@ describe("Plan", () => {
       ]);
       expect((yield* git.run(dir, ["log", "-1", "--format=%B", "--grep=^删除章"])).stdout).toContain("Words: -6");
       expect((yield* git.run(dir, ["log", "-1", "--format=%B", "--grep=^合章"])).stdout).not.toContain("Words:");
+    }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
+  );
+
+  it.effect("streams the whole plan, then one chapter when its text changes, then the whole plan after a move", () =>
+    Effect.gen(function* () {
+      const { plan, manuscript, volume, chapters } = yield* setup;
+      const updates = yield* watching(plan.watch(), 4);
+      const path = BookLayout.chapterPath(chapters[1]!);
+      yield* manuscript.applyChange({ path, part: "body", base: "", text: "告示上有画像。\n", source: Writer });
+      yield* manuscript.applyChange({ path, part: "title", base: "城门告示", text: "告示", source: Writer });
+      yield* plan.moveChapter({ id: chapters[1]!, volume, index: 0 });
+      const [first, body, title, moved] = yield* Fiber.join(updates);
+      expect(first).toMatchObject({ _tag: "Full", plan: { words: 0 } });
+      expect(body).toEqual({
+        _tag: "Chapter",
+        chapter: { id: chapters[1], path, number: 2, title: "城门告示", outline: "", words: 6, missing: false },
+        words: 6,
+      });
+      expect(title).toMatchObject({ _tag: "Chapter", chapter: { title: "告示" } });
+      expect(moved?._tag === "Full" && moved.plan.volumes[0]?.chapters.map((c) => [c.id, c.number])).toEqual([
+        [chapters[1], 1],
+        [chapters[0], 2],
+        [chapters[2], 3],
+      ]);
+    }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
+  );
+
+  it.effect("picks up a chapter edited outside the app, re-reading only that file", () =>
+    Effect.gen(function* () {
+      const { dir, plan, chapters, fs } = yield* setup;
+      const events = yield* (yield* Events).subscribe;
+      const path = BookLayout.chapterPath(chapters[2]!);
+      expect((yield* plan.get()).words).toBe(0);
+      yield* fs.writeFileString(`${dir}/${path}`, "# 客栈\n\n客栈很小。\n");
+      yield* takeUntil(events, "DocumentChanged", (e) => e.path === path);
+      expect((yield* plan.get()).volumes[0]?.chapters[2]).toMatchObject({ title: "客栈", words: 4 });
     }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
 

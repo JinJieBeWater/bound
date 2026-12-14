@@ -50,7 +50,7 @@ describe("rpc", () => {
       const volume = yield* client.CreateVolume({ title: "卷一" });
       const id = yield* client.CreateChapter({ volume });
       const seen = yield* Fiber.join(plans);
-      expect(seen.map((p) => p.volumes.flatMap((v) => v.chapters.map((c) => c.id)))).toEqual([[], [], [id]]);
+      expect(seen.map((u) => (u._tag === "Full" ? u.plan.volumes.flatMap((v) => v.chapters.map((c) => c.id)) : u._tag))).toEqual([[], [], [id]]);
 
       const path = `chapters/${id}.md`;
       yield* client.ApplyChange({ path, part: "title", base: "", text: "夜雨入城" });
@@ -62,7 +62,7 @@ describe("rpc", () => {
 
       const versions = yield* first(client.WatchVersions({ path }));
       expect(versions.map((v) => v.subject)).toEqual(["写作：第 1 章 夜雨入城", "新建章：第 1 章"]);
-      expect((yield* first(client.WatchPlan())).words).toBe(5);
+      expect(yield* first(client.WatchPlan())).toMatchObject({ _tag: "Full", plan: { words: 5 } });
       expect(yield* first(client.WatchDrafts())).toEqual([]);
       expect((yield* client.Search({ query: "很急" }))[0]).toMatchObject({ path, part: "body" });
       expect(yield* client.RecentBooks()).toEqual([dir]);
@@ -104,7 +104,7 @@ describe("rpc", () => {
 
       const other = `${root}/乙`;
       yield* client.CreateBook({ dir: other, title: "乙" });
-      expect(new Set((yield* Fiber.join(plans)).map((p) => p.title))).toEqual(new Set(["甲"]));
+      expect(new Set((yield* Fiber.join(plans)).map((u) => (u._tag === "Full" ? u.plan.title : u.chapter.path)))).toEqual(new Set(["甲"]));
 
       // The same words written from outside into the other book are its own external change, not 甲's save.
       const versions = yield* watching(client.WatchVersions({ path: "lore/人物.md" }), 2);

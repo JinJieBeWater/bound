@@ -1,10 +1,12 @@
 import * as Deferred from "effect/Deferred";
+import * as PubSub from "effect/PubSub";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import { BunServices } from "@effect/platform-bun";
 import * as BookLayout from "./BookLayout.ts";
+import type { BookEvent } from "./Events.ts";
 import { type BookServices, Library } from "./Library.ts";
 import { Manuscript, Writer } from "./Manuscript.ts";
 import { Plan } from "./Plan.ts";
@@ -73,4 +75,13 @@ export const addChapter = (id: string, title: string) =>
     yield* plan.moveChapter({ id, volume, index: first?.chapters.length ?? 0 });
     yield* manuscript.commitPending();
     return path;
+  });
+
+/** Reads `sub` until an event with `tag` that `match` accepts arrives, and returns it. */
+export const takeUntil = <T extends BookEvent["_tag"]>(sub: PubSub.Subscription<BookEvent>, tag: T, match: (e: Extract<BookEvent, { _tag: T }>) => boolean = () => true) =>
+  Effect.gen(function* () {
+    while (true) {
+      const event = yield* PubSub.take(sub);
+      if (event._tag === tag && match(event as Extract<BookEvent, { _tag: T }>)) return event as Extract<BookEvent, { _tag: T }>;
+    }
   });

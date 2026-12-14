@@ -5,6 +5,7 @@ import {
   NotInPlan,
   type Plan as PlanView,
   type PlanChapter,
+  type PlanUpdate,
   type PlanVolume,
   VolumeNotEmpty,
 } from "@bunsho/contracts";
@@ -14,6 +15,9 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as PubSub from "effect/PubSub";
+import * as Semaphore from "effect/Semaphore";
+import * as Stream from "effect/Stream";
 import { Book, decodeBookJson } from "./Book.ts";
 import * as BookLayout from "./BookLayout.ts";
 import { Events } from "./Events.ts";
@@ -22,6 +26,21 @@ import { Manuscript } from "./Manuscript.ts";
 import * as Prose from "./Prose.ts";
 
 type Volume = { id: string; extra?: boolean; chapters: string[] };
+
+interface ChapterInfo {
+  readonly title: string;
+  readonly outline: string;
+  readonly words: number;
+}
+
+interface Structure {
+  readonly title: string;
+  readonly volumes: ReadonlyArray<Volume>;
+  /** Each volume file's text. */
+  readonly volumeText: ReadonlyMap<string, string>;
+  readonly synopsis: string;
+  readonly deleted: ReadonlyArray<DeletedChapter>;
+}
 
 const clampIndex = (index: number | undefined, length: number) =>
   index === undefined ? length : Math.max(0, Math.min(length, Math.trunc(index)));
@@ -99,84 +118,161 @@ const make = Effect.gen(function* () {
   const findChapter = (volumes: ReadonlyArray<Volume>, id: string) =>
     Effect.fromNullishOr(volumes.find((v) => v.chapters.includes(id))).pipe(Effect.mapError(() => new NotInPlan({ id })));
 
-  /** Chapters deleted through the app and not back in book.json or on disk, newest deletion first. */
-  const readDeleted = (present: ReadonlySet<string>) =>
-    Effect.gen(function* () {
-      const seen = new Set<string>();
-      const gone = (yield* git.trailers(dir, BookLayout.DELETED_CHAPTER)).filter((t) => {
-        if (present.has(t.value) || seen.has(t.value)) return false;
-        seen.add(t.value);
-        return true;
-      });
-      const files = yield* git.showMany(
-        dir,
-        gone.map((t) => `${t.parent}:${BookLayout.chapterPath(t.value)}`),
-      );
-      return gone.map(
-        (t, i): DeletedChapter => ({
-          id: t.value,
-          path: BookLayout.chapterPath(t.value),
-          title: Option.match(files[i] ?? Option.none(), { onNone: () => "", onSome: (raw) => BookLayout.parseChapter(raw).title }),
-          sha: t.parent,
-        }),
-      );
+  /** Chapters deleted through the app, newest deletion first, each once; `sha` is the version before its deletion. */
+  const readDeleted = Effect.gen(function* () {
+    const seen = new Set<string>();
+    const gone = (yield* git.trailers(dir, BookLayout.DELETED_CHAPTER)).filter((t) => !seen.has(t.value) && seen.add(t.value));
+    const files = yield* git.showMany(
+      dir,
+      gone.map((t) => `${t.parent}:${BookLayout.chapterPath(t.value)}`),
+    );
+    return gone.map(
+      (t, i): DeletedChapter => ({
+        id: t.value,
+        path: BookLayout.chapterPath(t.value),
+        title: Option.match(files[i] ?? Option.none(), { onNone: () => "", onSome: (raw) => BookLayout.readPart(raw, "title") }),
+        sha: t.parent,
+      }),
+    );
+  });
+
+  // What the plan shows, kept in memory: every chapter file read once when the book opens, then only the files
+  // that change. `inbox` holds the book's events since the last sync; reads drain it first, so they are never stale.
+  const inbox = yield* events.subscribe;
+  const planLock = yield* Semaphore.make(1);
+  const chapters = new Map<string, ChapterInfo>();
+  let structure: Structure | undefined;
+
+  const readChapter = (id: string) =>
+    Effect.map(readFile(BookLayout.chapterPath(id)), (raw) => {
+      if (Option.isNone(raw)) chapters.delete(id);
+      else {
+        const chapter = BookLayout.parseChapter(raw.value);
+        chapters.set(id, { title: chapter.title, outline: chapter.outline, words: Prose.countWords(chapter.body) });
+      }
     });
 
-  const readPlan = Effect.gen(function* () {
+  /** book.json, the volume files, the synopsis and the deleted chapters: read on open and after structure changes. */
+  const readStructure = Effect.gen(function* () {
     const { book, volumes } = yield* readBook;
+    const volumeFiles = yield* Effect.forEach(volumes, (v) => readFile(BookLayout.volumePath(v.id)), { concurrency: 16 });
+    // A listed chapter the cache lacks was written while book.json was being changed; read it now.
+    const unread = volumes.flatMap((v) => v.chapters).filter((id) => !chapters.has(id));
+    yield* Effect.forEach(unread, readChapter, { concurrency: 16, discard: true });
+    structure = {
+      title: book.title,
+      volumes,
+      volumeText: new Map(volumes.map((v, i) => [v.id, Option.getOrElse(volumeFiles[i] ?? Option.none(), () => "")])),
+      synopsis: Option.getOrElse(yield* readFile(BookLayout.SYNOPSIS), () => ""),
+      deleted: yield* readDeleted,
+    };
+    return structure;
+  });
+
+  const load = Effect.gen(function* () {
+    yield* Effect.forEach(yield* chapterFiles, readChapter, { concurrency: 16, discard: true });
+    yield* readStructure;
+  });
+
+  /** Applies the events since the last sync; returns whether the structure changed and which chapters did. */
+  const sync = planLock.withPermits(1)(
+    Effect.gen(function* () {
+      let restructured = structure === undefined;
+      const changed = new Set<string>();
+      for (const event of yield* PubSub.takeUpTo(inbox, Number.POSITIVE_INFINITY)) {
+        if (event._tag === "PlanChanged") restructured = true;
+        if (event._tag !== "Written" && event._tag !== "DocumentChanged") continue;
+        if (event.path.startsWith(`${BookLayout.CHAPTERS_DIR}/`) && event.path.endsWith(".md")) {
+          const id = event.path.slice(BookLayout.CHAPTERS_DIR.length + 1, -".md".length);
+          yield* readChapter(id);
+          changed.add(id);
+        } else if (event.path === BookLayout.BOOK_JSON || event.path === BookLayout.SYNOPSIS || event.path.startsWith(`${BookLayout.VOLUMES_DIR}/`)) {
+          restructured = true;
+        }
+      }
+      const current = restructured ? yield* readStructure : structure!;
+      return { current, restructured, changed };
+    }),
+  );
+
+  /** The plan from what is in memory. */
+  const assemble = (current: Structure): PlanView => {
     let words = 0;
     let volumeNumber = 0;
     let chapterNumber = 0;
     const listed = new Set<string>();
-    const planVolumes: Array<PlanVolume> = [];
-    for (const volume of volumes) {
+    const volumes = current.volumes.map((volume): PlanVolume => {
       const extra = volume.extra === true;
-      const chapters: Array<PlanChapter> = [];
-      for (const id of volume.chapters) {
+      const rows = volume.chapters.map((id): PlanChapter => {
         listed.add(id);
-        const file = BookLayout.chapterPath(id);
-        const raw = yield* readFile(file);
-        const chapter = Option.match(raw, { onNone: () => ({ outline: "", title: "", body: "" }), onSome: BookLayout.parseChapter });
-        const count = Prose.countWords(chapter.body);
-        words += count;
-        chapters.push({
+        const info = chapters.get(id);
+        words += info?.words ?? 0;
+        return {
           id,
-          path: file,
+          path: BookLayout.chapterPath(id),
           number: extra ? null : ++chapterNumber,
-          title: chapter.title,
-          outline: chapter.outline,
-          words: count,
-          missing: Option.isNone(raw),
-        });
-      }
-      const file = BookLayout.volumePath(volume.id);
-      const raw = Option.getOrElse(yield* readFile(file), () => "");
-      planVolumes.push({
-        id: volume.id,
-        path: file,
-        number: extra ? null : ++volumeNumber,
-        title: BookLayout.readPart(raw, "title"),
-        outline: BookLayout.readPart(raw, "body"),
-        extra,
-        chapters,
+          title: info?.title ?? "",
+          outline: info?.outline ?? "",
+          words: info?.words ?? 0,
+          missing: info === undefined,
+        };
       });
-    }
-    const onDisk = yield* chapterFiles;
-    const synopsis = yield* readFile(BookLayout.SYNOPSIS);
+      const text = current.volumeText.get(volume.id) ?? "";
+      return {
+        id: volume.id,
+        path: BookLayout.volumePath(volume.id),
+        number: extra ? null : ++volumeNumber,
+        title: BookLayout.readPart(text, "title"),
+        outline: BookLayout.readPart(text, "body"),
+        extra,
+        chapters: rows,
+      };
+    });
+    const onDisk = [...chapters.keys()];
+    const present = new Set([...listed, ...onDisk]);
     return {
-      title: book.title,
-      synopsis: { path: BookLayout.SYNOPSIS, text: Option.getOrElse(synopsis, () => "") },
-      volumes: planVolumes,
+      title: current.title,
+      synopsis: { path: BookLayout.SYNOPSIS, text: current.synopsis },
+      volumes,
       unlisted: onDisk.filter((id) => !listed.has(id)).sort(),
-      deleted: yield* readDeleted(new Set([...listed, ...onDisk])),
+      deleted: current.deleted.filter((d) => !present.has(d.id)),
       words,
-    } satisfies PlanView;
-  });
+    };
+  };
 
   /** The plan, read between writes (a structure edit writes several files). */
   const get = Effect.fn("Plan.get")(function* () {
-    return yield* manuscript.snapshot(readPlan);
+    return yield* manuscript.snapshot(Effect.map(sync, ({ current }) => assemble(current)));
   });
+
+  /**
+   * The whole plan, then after each change either one chapter (its text changed: title, outline, words) or the
+   * whole plan again (book.json, a volume, the synopsis or the set of chapter files changed).
+   */
+  const watch = () =>
+    Stream.unwrap(
+      Effect.gen(function* () {
+        const subscription = yield* events.subscribe;
+        const first: PlanUpdate = { _tag: "Full", plan: yield* get() };
+        const next = manuscript.snapshot(
+          Effect.map(sync, ({ current, restructured, changed }): Array<PlanUpdate> => {
+            const plan = assemble(current);
+            const rows = plan.volumes.flatMap((v) => v.chapters);
+            const known = [...changed].map((id) => rows.find((row) => row.id === id));
+            if (restructured || known.some((row) => row === undefined || row.missing)) return [{ _tag: "Full", plan }];
+            return known.flatMap((chapter) => (chapter ? [{ _tag: "Chapter", chapter, words: plan.words } as const] : []));
+          }),
+        );
+        return Stream.concat(
+          Stream.succeed(first),
+          Stream.fromSubscription(subscription).pipe(
+            Stream.filter((e) => e._tag === "Written" || e._tag === "DocumentChanged" || e._tag === "PlanChanged"),
+            Stream.mapEffect(() => next),
+            Stream.flatMap((updates) => Stream.fromIterable(updates)),
+          ),
+        );
+      }),
+    ).pipe(Stream.interruptWhen(events.closed));
 
   const createVolume = Effect.fn("Plan.createVolume")(function* (input: { title?: string; extra?: boolean; index?: number }) {
     return yield* edit(({ book, volumes }) =>
@@ -333,12 +429,14 @@ const make = Effect.gen(function* () {
     );
   });
 
+  // A book.json an outside tool broke opens anyway; reading the plan reports it.
+  yield* load.pipe(Effect.catchTag("InvalidBookJson", () => Effect.void));
+
   return {
     get,
     splitChapter,
     mergeChapter,
-    /** The plan now, and after every change to the book's files (word counts follow saves). */
-    watch: () => events.watch(get(), (e) => e._tag === "Written" || e._tag === "DocumentChanged" || e._tag === "PlanChanged"),
+    watch,
     createVolume,
     setVolumeExtra,
     deleteVolume,

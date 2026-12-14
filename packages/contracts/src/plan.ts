@@ -47,5 +47,12 @@ export const Plan = Schema.Struct({
 });
 export type Plan = typeof Plan.Type;
 
+/** What WatchPlan sends: the whole plan, or one chapter whose text changed (with the book's new total). */
+export const PlanUpdate = Schema.Union([
+  Schema.TaggedStruct("Full", { plan: Plan }),
+  Schema.TaggedStruct("Chapter", { chapter: PlanChapter, words: Schema.Number }),
+]);
+export type PlanUpdate = typeof PlanUpdate.Type;
+
 export class NotInPlan extends Schema.TaggedError<NotInPlan>()("NotInPlan", { id: Schema.String }) {}
 export class VolumeNotEmpty extends Schema.TaggedError<VolumeNotEmpty>()("VolumeNotEmpty", { id: Schema.String }) {}

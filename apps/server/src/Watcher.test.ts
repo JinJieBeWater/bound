@@ -2,24 +2,15 @@ import { describe, expect, it } from "@effect/vitest";
 import { Book } from "./Book.ts";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
-import * as PubSub from "effect/PubSub";
 import { Drafts } from "./Drafts.ts";
 import { History } from "./History.ts";
-import { type BookEvent, Events } from "./Events.ts";
+import { Events } from "./Events.ts";
 import { Git } from "./Git.ts";
 import { Manuscript, Writer } from "./Manuscript.ts";
 import { classifyPath } from "./Watcher.ts";
-import { BookTestLayer, watching, writeFile, addChapter } from "./testing.ts";
+import { BookTestLayer, watching, writeFile, addChapter, takeUntil } from "./testing.ts";
 
 const CHAPTER = "chapters/yeyu01.md";
-
-const takeUntil = <T extends BookEvent["_tag"]>(sub: PubSub.Subscription<BookEvent>, tag: T, match: (e: Extract<BookEvent, { _tag: T }>) => boolean = () => true) =>
-  Effect.gen(function* () {
-    while (true) {
-      const event = yield* PubSub.take(sub);
-      if (event._tag === tag && match(event as Extract<BookEvent, { _tag: T }>)) return event as Extract<BookEvent, { _tag: T }>;
-    }
-  });
 
 const setup = Effect.gen(function* () {
   const { dir } = yield* Book;

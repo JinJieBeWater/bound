@@ -5,7 +5,7 @@ import { ChangeNotFound, Draft, DraftNotFound, DraftReview } from "./drafts.ts";
 import { DiskFailed, FolderNotEmpty, GitFailed, InvalidBookJson, NoBookOpen, NotABook, ServerFailure } from "./errors.ts";
 import { DiffSegment, Hunk, StaleChange, Version, VersionNotFound } from "./history.ts";
 import { ApplyChangeInput, ApplyResult, DocumentRef, InvalidPath } from "./manuscript.ts";
-import { NotInPlan, Plan, VolumeNotEmpty } from "./plan.ts";
+import { NotInPlan, PlanUpdate, VolumeNotEmpty } from "./plan.ts";
 import { SearchHit } from "./search.ts";
 
 export const ServerInfo = Schema.Struct({ version: Schema.String });
@@ -58,8 +58,8 @@ export class BunshoRpcs extends RpcGroup.make(
   rpc("OpenBook", { dir: Schema.String }, OpenedBook),
   query("CloseBook", Schema.Void),
 
-  /** The plan now, and again after every change. */
-  Rpc.make("WatchPlan", { success: Plan, error: BunshoError, stream: true }),
+  /** The whole plan now; then one chapter after its text changes, or the whole plan after a structure change. */
+  Rpc.make("WatchPlan", { success: PlanUpdate, error: BunshoError, stream: true }),
   /** Returns the new volume's id. Titles are renamed through ApplyChange on part `title`. */
   rpc(
     "CreateVolume",
