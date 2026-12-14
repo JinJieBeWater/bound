@@ -222,28 +222,15 @@ const make = Effect.gen(function* () {
     return result;
   });
 
-  /** The versions of `path` in `rev` (HEAD by default), newest first. Paths never change, so no `--follow`. */
-  const log = Effect.fn("Git.log")(function* (dir: string, path: string, rev = "HEAD") {
-    const stdout = yield* out(dir, ["log", "--format=%x1e%H%x1f%an%x1f%ae%x1f%aI%x1f%s", rev, "--", path]);
+  /** The versions of `path`, newest first. Paths never change, so no `--follow`. */
+  const log = Effect.fn("Git.log")(function* (dir: string, path: string) {
+    const stdout = yield* out(dir, ["log", "--format=%x1e%H%x1f%an%x1f%ae%x1f%aI%x1f%s", "--", path]);
     return stdout
       .split("\x1e")
       .filter((record) => record.trim() !== "")
       .map((record): Version => {
         const [sha = "", author = "", email = "", date = "", subject = ""] = record.trim().split("\x1f");
         return { sha, author, email, date, subject, path };
-      });
-  });
-
-  /** The commits in `rev` touching any of `paths`, newest first, each with the ones of `paths` it touched. */
-  const logPaths = Effect.fn("Git.logPaths")(function* (dir: string, paths: ReadonlyArray<string>, rev = "HEAD") {
-    const stdout = yield* out(dir, ["log", "--format=%x1e%H%x1f%an%x1f%ae%x1f%aI%x1f%s", "--name-only", rev, "--", ...paths]);
-    return stdout
-      .split("\x1e")
-      .filter((record) => record.trim() !== "")
-      .map((record) => {
-        const [header = "", ...files] = record.split("\n");
-        const [sha = "", author = "", email = "", date = "", subject = ""] = header.split("\x1f");
-        return { sha, author, email, date, subject, files: files.map((f) => f.trim()).filter((f) => paths.includes(f)) };
       });
   });
 
@@ -323,7 +310,6 @@ const make = Effect.gen(function* () {
     show,
     showMany,
     log,
-    logPaths,
     trailers,
     maintain,
     listBranches,

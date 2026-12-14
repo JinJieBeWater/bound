@@ -8,10 +8,8 @@ export const CHAPTERS_DIR = "chapters";
 export const VOLUMES_DIR = "volumes";
 /** Lore (设定): one file per entry, named after it; sub-folders are the writer's own categories. */
 export const LORE_DIR = "lore";
-/** Commit trailers naming the chapters a structure commit deleted, split from, or merged in. */
+/** Commit trailer naming the chapter a structure commit deleted. */
 export const DELETED_CHAPTER = "Deleted-Chapter";
-export const SPLIT_FROM = "Split-From";
-export const MERGED_FROM = "Merged-From";
 /** Trailer with the net change in chapter body words a commit made (`+1834`), for writing statistics. */
 export const WORDS = "Words";
 /** App state that is not the book; git-ignored. */
@@ -205,6 +203,6 @@ export const agentsMd = (title: string) => `# 《${title}》：给 agent 的说�
 
 ## 看历史
 
-- 某一章的历史：\`git log -- ${CHAPTERS_DIR}/<id>.md\`。提交说明的第一行写着当时的章号和章名；拆章、合章、删章的提交末尾有 \`Split-From\`、\`Merged-From\`、\`Deleted-Chapter\` 这几行，指向相关的章 id。
+- 某一章的历史：\`git log -- ${CHAPTERS_DIR}/<id>.md\`。提交说明的第一行写着当时的章号和章名；删章的提交末尾有一行 \`Deleted-Chapter: <id>\`。
 - 按字对比：\`git diff --word-diff=color --word-diff-regex=. <旧版本> <新版本> -- <文件>\`。
 `;

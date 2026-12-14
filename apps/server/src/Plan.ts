@@ -3,7 +3,6 @@ import {
   type DeletedChapter,
   InvalidBookJson,
   NotInPlan,
-  NothingToMerge,
   type Plan as PlanView,
   type PlanChapter,
   type PlanUpdate,
@@ -399,67 +398,11 @@ const make = Effect.gen(function* () {
     );
   });
 
-  /** The rest of the chapter's body from `at` becomes a new, untitled chapter right after it; the outline stays. */
-  const splitChapter = Effect.fn("Plan.splitChapter")(function* (input: { id: string; at: number }) {
-    return yield* edit(({ book, volumes }) =>
-      Effect.gen(function* () {
-        const volume = yield* findChapter(volumes, input.id);
-        const path = BookLayout.chapterPath(input.id);
-        const raw = Option.getOrElse(yield* readFile(path), () => "");
-        const body = BookLayout.readPart(raw, "body");
-        const at = clampIndex(input.at, body.length);
-        const was = BookLayout.label({ volumes }, path, raw);
-        const id = yield* freshId(volumes, BookLayout.CHAPTERS_DIR);
-        volume.chapters.splice(volume.chapters.indexOf(input.id) + 1, 0, id);
-        return {
-          files: [
-            { path, content: BookLayout.replacePart(raw, "body", body.slice(0, at)) },
-            { path: BookLayout.chapterPath(id), content: BookLayout.replacePart("", "body", body.slice(at).replace(/^\n+/, "")) },
-            bookFile(book, volumes),
-          ],
-          message: `拆章：${was}`,
-          trailers: [[BookLayout.SPLIT_FROM, input.id]],
-          result: id,
-        };
-      }),
-    );
-  });
-
-  /** The next chapter (across volumes of the same kind, regular or extra) joins this one: body after body, outline after outline. */
-  const mergeChapter = Effect.fn("Plan.mergeChapter")(function* (input: { id: string }) {
-    return yield* edit(({ book, volumes }) =>
-      Effect.gen(function* () {
-        const volume = yield* findChapter(volumes, input.id);
-        const order = volumes.filter((v) => (v.extra === true) === (volume.extra === true)).flatMap((v) => v.chapters);
-        const next = order[order.indexOf(input.id) + 1];
-        if (next === undefined) return yield* new NothingToMerge({ id: input.id });
-        const path = BookLayout.chapterPath(input.id);
-        const raw = Option.getOrElse(yield* readFile(path), () => "");
-        const message = `合章：${yield* labelOf(volumes, BookLayout.chapterPath(next))} 并入 ${BookLayout.label({ volumes }, path, raw)}`;
-        const other = BookLayout.parseChapter(Option.getOrElse(yield* readFile(BookLayout.chapterPath(next)), () => ""));
-        const join = (a: string, b: string, gap: string) => (a.trim() === "" ? b : b.trim() === "" ? a : `${a.trimEnd()}${gap}${b}`);
-        const outline = join(BookLayout.readPart(raw, "outline"), other.outline, "\n");
-        const joined = BookLayout.replacePart(raw, "body", join(BookLayout.readPart(raw, "body"), other.body, "\n\n"));
-        const merged = outline === BookLayout.readPart(raw, "outline") ? joined : BookLayout.replacePart(joined, "outline", outline);
-        const from = volumes.find((v) => v.chapters.includes(next))!;
-        from.chapters.splice(from.chapters.indexOf(next), 1);
-        return {
-          files: [{ path, content: merged }, { path: BookLayout.chapterPath(next), content: null }, bookFile(book, volumes)],
-          message,
-          trailers: [[BookLayout.MERGED_FROM, next]],
-          result: undefined,
-        };
-      }),
-    );
-  });
-
   // A book.json an outside tool broke opens anyway; reading the plan reports it.
   yield* load.pipe(Effect.catchTag("InvalidBookJson", () => Effect.void));
 
   return {
     get,
-    splitChapter,
-    mergeChapter,
     watch,
     createVolume,
     setVolumeExtra,

@@ -5,7 +5,7 @@ import * as Layer from "effect/Layer";
 import { Book } from "./Book.ts";
 import * as BookLayout from "./BookLayout.ts";
 import { Events } from "./Events.ts";
-import { Git, type Version } from "./Git.ts";
+import { Git } from "./Git.ts";
 import { Manuscript, Writer } from "./Manuscript.ts";
 import * as Prose from "./Prose.ts";
 
@@ -17,46 +17,9 @@ const make = Effect.gen(function* () {
   const manuscript = yield* Manuscript;
   const events = yield* Events;
 
-  /**
-   * A file's versions, newest first. A chapter's also reach back through splits and merges: the chapter it was
-   * split from, before the split, and each chapter merged into it, before the merge (each version keeps its path).
-   */
   const versions = Effect.fn("History.versions")(function* (path: string) {
     yield* manuscript.resolve(path, "whole");
-    if (!path.startsWith(`${BookLayout.CHAPTERS_DIR}/`)) return yield* git.log(dir, path);
-    const splitFrom = new Map((yield* git.trailers(dir, BookLayout.SPLIT_FROM)).map((t) => [t.sha, t.value]));
-    const mergedFrom = new Map<string, Array<string>>();
-    for (const t of yield* git.trailers(dir, BookLayout.MERGED_FROM)) mergedFrom.set(t.sha, [...(mergedFrom.get(t.sha) ?? []), t.value]);
-
-    // Each source chapter counts only before the commit that brought its text here; the chapter itself counts throughout.
-    const before = new Map<string, string | undefined>([[path, undefined]]);
-    const queue = [path];
-    for (let source = queue.shift(); source !== undefined; source = queue.shift()) {
-      const cut = before.get(source);
-      const own = yield* git.log(dir, source, cut === undefined ? "HEAD" : `${cut}^`);
-      const reach = (id: string, sha: string) => {
-        const other = BookLayout.chapterPath(id);
-        if (before.has(other)) return;
-        before.set(other, sha);
-        queue.push(other);
-      };
-      const created = own[own.length - 1];
-      const parent = created && splitFrom.get(created.sha);
-      if (created && parent) reach(parent, created.sha);
-      for (const version of own) for (const id of mergedFrom.get(version.sha) ?? []) reach(id, version.sha);
-    }
-    if (before.size === 1) return yield* git.log(dir, path);
-
-    const opensAt = new Map<string, Array<string>>();
-    for (const [source, sha] of before) if (sha !== undefined) opensAt.set(sha, [...(opensAt.get(sha) ?? []), source]);
-    const open = new Set([path]);
-    const result: Array<Version> = [];
-    for (const { files, ...commit } of yield* git.logPaths(dir, [...before.keys()])) {
-      const at = files.includes(path) ? path : files.find((f) => open.has(f));
-      if (at !== undefined) result.push({ ...commit, path: at });
-      for (const source of opensAt.get(commit.sha) ?? []) open.add(source);
-    }
-    return result;
+    return yield* git.log(dir, path);
   });
 
   /** The part's text in commit `sha` (empty where the file did not exist), or on disk for `current`. */

@@ -67,8 +67,6 @@ export const RpcHandlers = BunshoRpcs.toLayer(
       CreateChapter: (input) => book(Plan.use((plan) => plan.createChapter(input))),
       MoveChapter: (input) => book(Plan.use((plan) => plan.moveChapter(input))),
       DeleteChapter: (input) => book(Plan.use((plan) => plan.deleteChapter(input))),
-      SplitChapter: (input) => book(Plan.use((plan) => plan.splitChapter(input))),
-      MergeChapter: (input) => book(Plan.use((plan) => plan.mergeChapter(input))),
 
       WatchDocument: (input) => watch(Manuscript.useSync((manuscript) => manuscript.watch(input))),
       ApplyChange: (input) => book(Manuscript.use((manuscript) => manuscript.applyChange({ ...input, source: Writer }))),

@@ -5,7 +5,7 @@ import { ChangeNotFound, Draft, DraftNotFound, DraftReview } from "./drafts.ts";
 import { DiskFailed, FolderNotEmpty, GitFailed, InvalidBookJson, NoBookOpen, NotABook, ServerFailure } from "./errors.ts";
 import { DiffSegment, Hunk, StaleChange, Version, VersionNotFound } from "./history.ts";
 import { ApplyChangeInput, ApplyResult, DocumentRef, InvalidPath } from "./manuscript.ts";
-import { NothingToMerge, NotInPlan, PlanUpdate, VolumeNotEmpty } from "./plan.ts";
+import { NotInPlan, PlanUpdate, VolumeNotEmpty } from "./plan.ts";
 import { SearchHit } from "./search.ts";
 import { LoreEntry } from "./lore.ts";
 
@@ -19,7 +19,6 @@ export const BunshoError = Schema.Union([
   FolderNotEmpty,
   InvalidPath,
   NotInPlan,
-  NothingToMerge,
   VolumeNotEmpty,
   StaleChange,
   VersionNotFound,
@@ -76,10 +75,6 @@ export class BunshoRpcs extends RpcGroup.make(
   rpc("CreateChapter", { volume: Schema.String, index: Schema.optional(Schema.Number) }, Schema.String),
   rpc("MoveChapter", { id: Schema.String, volume: Schema.String, index: Schema.Number }, Schema.Void),
   rpc("DeleteChapter", { id: Schema.String }, Schema.Void),
-  /** Splits the chapter's body at `at` (a character offset); the rest becomes a new chapter right after it. Returns its id. */
-  rpc("SplitChapter", { id: Schema.String, at: Schema.Number }, Schema.String),
-  /** Appends the next chapter (the next volume's first, at a volume's end) to this one and deletes the next one's file. */
-  rpc("MergeChapter", { id: Schema.String }, Schema.Void),
 
   /** A document part's text now, and again after every write to its file (the server's or an outside edit). */
   watch("WatchDocument", DocumentRef.fields, Schema.String),
