@@ -193,7 +193,7 @@ describe("Plan", () => {
 
       yield* plan.mergeChapter({ id: chapters[0]! });
       expect(yield* fs.exists(`${dir}/${c}`)).toBe(false);
-      expect(yield* errorTag(plan.mergeChapter({ id: chapters[0]! }))).toBe("NotInPlan");
+      expect(yield* errorTag(plan.mergeChapter({ id: chapters[0]! }))).toBe("NothingToMerge");
     }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
 
@@ -256,6 +256,58 @@ describe("Plan", () => {
       yield* fs.writeFileString(`${dir}/${path}`, "# 客栈\n\n客栈很小。\n");
       yield* takeUntil(events, "DocumentChanged", (e) => e.path === path);
       expect((yield* plan.get()).volumes[0]?.chapters[2]).toMatchObject({ title: "客栈", words: 4 });
+    }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
+  );
+
+  it.effect("splits at a scene break without losing the scene to an outline save", () =>
+    Effect.gen(function* () {
+      const { dir, plan, manuscript, chapters } = yield* setup;
+      const path = BookLayout.chapterPath(chapters[0]!);
+      const body = "第一幕。\n\n---\n\n第二幕，他进了城。\n\n---\n\n第三幕。\n";
+      yield* manuscript.applyChange({ path, part: "body", base: "", text: body, source: Writer });
+      const rest = BookLayout.chapterPath(yield* plan.splitChapter({ id: chapters[0]!, at: body.indexOf("---") }));
+      expect(yield* manuscript.read({ path: rest, part: "body" })).toBe(body.slice(body.indexOf("---")));
+      yield* manuscript.applyChange({ path: rest, part: "outline", base: "", text: "新章纲", source: Writer });
+      expect(BookLayout.parseChapter(yield* readFile(dir, rest))).toEqual({ outline: "新章纲", title: "", body: body.slice(body.indexOf("---")) });
+    }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
+  );
+
+  it.effect("reads a chapter book.json lists twice once, so merging it cannot delete its own file", () =>
+    Effect.gen(function* () {
+      const { dir, plan, volume, chapters, fs } = yield* setup;
+      const [a, b, c] = chapters;
+      const events = yield* (yield* Events).subscribe;
+      yield* fs.writeFileString(`${dir}/book.json`, JSON.stringify({ title: "夜行", volumes: [{ id: volume, chapters: [a, a, b, c] }] }));
+      yield* takeUntil(events, "PlanChanged");
+      expect((yield* plan.get()).volumes[0]?.chapters.map((ch) => ch.id)).toEqual([a, b, c]);
+      yield* plan.mergeChapter({ id: a! });
+      expect(yield* fs.exists(`${dir}/${BookLayout.chapterPath(a!)}`)).toBe(true);
+      expect(yield* fs.exists(`${dir}/${BookLayout.chapterPath(b!)}`)).toBe(false);
+      expect((yield* bookJson(dir))[0].chapters).toEqual([a, c]);
+    }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
+  );
+
+  it.effect("merges the last chapter of a volume with the first of the next one, and says why when nothing follows", () =>
+    Effect.gen(function* () {
+      const { dir, plan, volume, chapters } = yield* setup;
+      const second = yield* plan.createVolume({ title: "第二卷" });
+      yield* plan.moveChapter({ id: chapters[2]!, volume: second, index: 0 });
+      yield* plan.mergeChapter({ id: chapters[1]! });
+      expect(yield* bookJson(dir)).toEqual([
+        { id: volume, chapters: [chapters[0], chapters[1]] },
+        { id: second, chapters: [] },
+      ]);
+      expect(yield* errorTag(plan.mergeChapter({ id: chapters[1]! }))).toBe("NothingToMerge");
+    }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
+  );
+
+  it.effect("sends a chapter's update to every plan watcher, not just the first", () =>
+    Effect.gen(function* () {
+      const { plan, manuscript, chapters } = yield* setup;
+      const one = yield* watching(plan.watch(), 2);
+      const two = yield* watching(plan.watch(), 2);
+      yield* manuscript.applyChange({ path: BookLayout.chapterPath(chapters[0]!), part: "body", base: "", text: "雨。\n", source: Writer });
+      for (const fiber of [one, two]) expect((yield* Fiber.join(fiber))[1]).toMatchObject({ _tag: "Chapter", chapter: { words: 1 } });
     }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
 

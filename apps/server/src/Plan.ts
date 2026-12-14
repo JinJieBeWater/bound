@@ -3,6 +3,7 @@ import {
   type DeletedChapter,
   InvalidBookJson,
   NotInPlan,
+  NothingToMerge,
   type Plan as PlanView,
   type PlanChapter,
   type PlanUpdate,
@@ -20,7 +21,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import { Book, decodeBookJson } from "./Book.ts";
 import * as BookLayout from "./BookLayout.ts";
-import { Events } from "./Events.ts";
+import { type BookEvent, Events } from "./Events.ts";
 import { type CommitFile, Git } from "./Git.ts";
 import { Manuscript } from "./Manuscript.ts";
 import * as Prose from "./Prose.ts";
@@ -67,7 +68,11 @@ const make = Effect.gen(function* () {
   const readBook = Effect.gen(function* () {
     const raw = yield* fs.readFileString(path.join(dir, BookLayout.BOOK_JSON));
     const book = yield* decodeBookJson(raw).pipe(Effect.mapError((e) => new InvalidBookJson({ reason: e.message })));
-    const volumes: Array<Volume> = book.volumes.map((v) => ({ ...v, chapters: [...v.chapters] }));
+    // An id listed again (book.json edited by hand) counts once, where it first appears; the next write drops the rest.
+    const seen = new Set<string>();
+    const volumes: Array<Volume> = book.volumes
+      .filter((v) => !seen.has(v.id) && seen.add(v.id))
+      .map((v) => ({ ...v, chapters: v.chapters.filter((id) => !seen.has(id) && seen.add(id)) }));
     return { book, volumes };
   });
 
@@ -142,6 +147,10 @@ const make = Effect.gen(function* () {
   const planLock = yield* Semaphore.make(1);
   const chapters = new Map<string, ChapterInfo>();
   let structure: Structure | undefined;
+  // Each change the cache takes in gets the next version; watchers send what changed after the last one they sent.
+  let version = 0;
+  let structureVersion = 0;
+  const chapterVersion = new Map<string, number>();
 
   const readChapter = (id: string) =>
     Effect.map(readFile(BookLayout.chapterPath(id)), (raw) => {
@@ -174,24 +183,31 @@ const make = Effect.gen(function* () {
     yield* readStructure;
   });
 
-  /** Applies the events since the last sync; returns whether the structure changed and which chapters did. */
+  const isStructure = (event: BookEvent) =>
+    event._tag === "PlanChanged" ||
+    ((event._tag === "Written" || event._tag === "DocumentChanged") &&
+      (event.path === BookLayout.BOOK_JSON || event.path === BookLayout.SYNOPSIS || event.path.startsWith(`${BookLayout.VOLUMES_DIR}/`)));
+
+  const chapterOf = (event: BookEvent) =>
+    (event._tag === "Written" || event._tag === "DocumentChanged") && event.path.startsWith(`${BookLayout.CHAPTERS_DIR}/`) && event.path.endsWith(".md")
+      ? event.path.slice(BookLayout.CHAPTERS_DIR.length + 1, -".md".length)
+      : undefined;
+
+  /** Applies the events since the last sync to the cache. */
   const sync = planLock.withPermits(1)(
     Effect.gen(function* () {
       let restructured = structure === undefined;
-      const changed = new Set<string>();
       for (const event of yield* PubSub.takeUpTo(inbox, Number.POSITIVE_INFINITY)) {
-        if (event._tag === "PlanChanged") restructured = true;
-        if (event._tag !== "Written" && event._tag !== "DocumentChanged") continue;
-        if (event.path.startsWith(`${BookLayout.CHAPTERS_DIR}/`) && event.path.endsWith(".md")) {
-          const id = event.path.slice(BookLayout.CHAPTERS_DIR.length + 1, -".md".length);
+        const id = chapterOf(event);
+        if (id !== undefined) {
           yield* readChapter(id);
-          changed.add(id);
-        } else if (event.path === BookLayout.BOOK_JSON || event.path === BookLayout.SYNOPSIS || event.path.startsWith(`${BookLayout.VOLUMES_DIR}/`)) {
+          chapterVersion.set(id, ++version);
+        } else if (isStructure(event)) {
           restructured = true;
+          structureVersion = ++version;
         }
       }
-      const current = restructured ? yield* readStructure : structure!;
-      return { current, restructured, changed };
+      return { current: restructured ? yield* readStructure : structure! };
     }),
   );
 
@@ -247,27 +263,33 @@ const make = Effect.gen(function* () {
 
   /**
    * The whole plan, then after each change either one chapter (its text changed: title, outline, words) or the
-   * whole plan again (book.json, a volume, the synopsis or the set of chapter files changed).
+   * whole plan again (book.json, a volume, the synopsis or the set of chapter files changed). Every watcher keeps
+   * the version it last sent and sends what changed after it, so a write reaches each watcher, once.
    */
   const watch = () =>
     Stream.unwrap(
       Effect.gen(function* () {
         const subscription = yield* events.subscribe;
-        const first: PlanUpdate = { _tag: "Full", plan: yield* get() };
-        const next = manuscript.snapshot(
-          Effect.map(sync, ({ current, restructured, changed }): Array<PlanUpdate> => {
-            const plan = assemble(current);
-            const rows = plan.volumes.flatMap((v) => v.chapters);
-            const known = [...changed].map((id) => rows.find((row) => row.id === id));
-            if (restructured || known.some((row) => row === undefined || row.missing)) return [{ _tag: "Full", plan }];
-            return known.flatMap((chapter) => (chapter ? [{ _tag: "Chapter", chapter, words: plan.words } as const] : []));
-          }),
-        );
+        let seen = 0;
+        const since = (all: boolean) =>
+          manuscript.snapshot(
+            Effect.map(sync, ({ current }): Array<PlanUpdate> => {
+              const plan = assemble(current);
+              const last = seen;
+              seen = version;
+              if (all || structureVersion > last) return [{ _tag: "Full", plan }];
+              const rows = plan.volumes.flatMap((v) => v.chapters);
+              const changed = [...chapterVersion].filter(([, at]) => at > last).map(([id]) => rows.find((row) => row.id === id));
+              if (changed.some((row) => row?.missing)) return [{ _tag: "Full", plan }];
+              return changed.flatMap((chapter) => (chapter ? [{ _tag: "Chapter", chapter, words: plan.words } as const] : []));
+            }),
+          );
+        const first = yield* since(true);
         return Stream.concat(
-          Stream.succeed(first),
+          Stream.fromIterable(first),
           Stream.fromSubscription(subscription).pipe(
-            Stream.filter((e) => e._tag === "Written" || e._tag === "DocumentChanged" || e._tag === "PlanChanged"),
-            Stream.mapEffect(() => next),
+            Stream.filter((e) => chapterOf(e) !== undefined || isStructure(e)),
+            Stream.mapEffect(() => since(false)),
             Stream.flatMap((updates) => Stream.fromIterable(updates)),
           ),
         );
@@ -392,7 +414,7 @@ const make = Effect.gen(function* () {
         return {
           files: [
             { path, content: BookLayout.replacePart(raw, "body", body.slice(0, at)) },
-            { path: BookLayout.chapterPath(id), content: body.slice(at).replace(/^\n+/, "") },
+            { path: BookLayout.chapterPath(id), content: BookLayout.replacePart("", "body", body.slice(at).replace(/^\n+/, "")) },
             bookFile(book, volumes),
           ],
           message: `拆章：${was}`,
@@ -403,13 +425,14 @@ const make = Effect.gen(function* () {
     );
   });
 
-  /** The next chapter in the same volume joins this one: its body after this body, its outline after this outline. */
+  /** The next chapter (across volumes of the same kind, regular or extra) joins this one: body after body, outline after outline. */
   const mergeChapter = Effect.fn("Plan.mergeChapter")(function* (input: { id: string }) {
     return yield* edit(({ book, volumes }) =>
       Effect.gen(function* () {
         const volume = yield* findChapter(volumes, input.id);
-        const next = volume.chapters[volume.chapters.indexOf(input.id) + 1];
-        if (next === undefined) return yield* new NotInPlan({ id: input.id });
+        const order = volumes.filter((v) => (v.extra === true) === (volume.extra === true)).flatMap((v) => v.chapters);
+        const next = order[order.indexOf(input.id) + 1];
+        if (next === undefined) return yield* new NothingToMerge({ id: input.id });
         const path = BookLayout.chapterPath(input.id);
         const raw = Option.getOrElse(yield* readFile(path), () => "");
         const message = `合章：${yield* labelOf(volumes, BookLayout.chapterPath(next))} 并入 ${BookLayout.label({ volumes }, path, raw)}`;
@@ -418,7 +441,8 @@ const make = Effect.gen(function* () {
         const outline = join(BookLayout.readPart(raw, "outline"), other.outline, "\n");
         const joined = BookLayout.replacePart(raw, "body", join(BookLayout.readPart(raw, "body"), other.body, "\n\n"));
         const merged = outline === BookLayout.readPart(raw, "outline") ? joined : BookLayout.replacePart(joined, "outline", outline);
-        volume.chapters.splice(volume.chapters.indexOf(next), 1);
+        const from = volumes.find((v) => v.chapters.includes(next))!;
+        from.chapters.splice(from.chapters.indexOf(next), 1);
         return {
           files: [{ path, content: merged }, { path: BookLayout.chapterPath(next), content: null }, bookFile(book, volumes)],
           message,

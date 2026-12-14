@@ -88,6 +88,17 @@ describe("title part", () => {
   });
 });
 
+describe("scene breaks", () => {
+  it("keeps a body that starts with --- as body, through later outline and title saves", () => {
+    const body = "---\n\n第二幕，他进了城。\n\n---\n\n第三幕。\n";
+    const file = BookLayout.replacePart("", "body", body);
+    expect(BookLayout.parseChapter(file)).toEqual({ outline: "", title: "", body });
+    const outlined = BookLayout.replacePart(file, "outline", "新章纲");
+    expect(BookLayout.parseChapter(outlined)).toEqual({ outline: "新章纲", title: "", body });
+    expect(BookLayout.parseChapter(BookLayout.replacePart(file, "title", "第二幕"))).toEqual({ outline: "", title: "第二幕", body });
+  });
+});
+
 describe("ids", () => {
   it("makes six lowercase letters and digits, skipping taken ones", () => {
     const seen = new Set<string>();

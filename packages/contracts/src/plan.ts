@@ -55,4 +55,6 @@ export const PlanUpdate = Schema.Union([
 export type PlanUpdate = typeof PlanUpdate.Type;
 
 export class NotInPlan extends Schema.TaggedError<NotInPlan>()("NotInPlan", { id: Schema.String }) {}
+/** The chapter is the last one: no chapter follows it to merge in. */
+export class NothingToMerge extends Schema.TaggedError<NothingToMerge>()("NothingToMerge", { id: Schema.String }) {}
 export class VolumeNotEmpty extends Schema.TaggedError<VolumeNotEmpty>()("VolumeNotEmpty", { id: Schema.String }) {}

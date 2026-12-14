@@ -103,9 +103,12 @@ export function readPart(raw: string, part: DocumentPart): string {
 /** Replaces one part of a file; the rest stays byte for byte (frontmatter keys an agent added included). */
 export function replacePart(raw: string, part: DocumentPart, partText: string): string {
   if (part === "whole") return partText;
-  if (part === "title") return retitle(raw, partText);
   const l = layout(raw);
-  if (part === "body") return l.text.slice(0, l.bodyStart) + partText;
+  if (part === "title" || part === "body") {
+    const next = part === "title" ? retitle(raw, partText) : l.text.slice(0, l.bodyStart) + partText;
+    // Without frontmatter, text starting with `---` (a scene break) would read as frontmatter: add an empty one first.
+    return l.frontmatter === undefined && /^---(\n|$)/.test(next) ? `---\n---\n${next}` : next;
+  }
   const rest = l.text.slice(l.afterFrontmatter);
   if (l.frontmatter === undefined) return frontmatterFor(partText) + rest;
   const doc = YAML.parseDocument(l.frontmatter);
