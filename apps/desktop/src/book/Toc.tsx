@@ -2,7 +2,8 @@ import type { Plan, PlanChapter, PlanVolume } from "@bunsho/contracts";
 import { computed, effect, signal, Text, View, type ViewRef } from "nsh";
 import { Button as Press, Input } from "nsh/base";
 import { watch } from "../client.ts";
-import { Icon } from "../ui/icon.tsx";
+import { ChevronDown, ChevronRight, Icon, Plus } from "@/lib/ui/icons";
+import { colors } from "@/lib/ui/theme";
 import { chapterLabel, chapterRange, volumeLabel } from "./format.ts";
 
 export interface TocProps {
@@ -22,7 +23,7 @@ export interface TocProps {
 function AddRow(props: { label: string; testID: string; onPress: () => void }) {
   return (
     <Press testID={props.testID} onPress={props.onPress} class="h-8 flex-row items-center gap-1.5 rounded-md px-2.5 hover:bg-sidebar-accent/60">
-      <Icon name="plus" size={14} />
+      <Icon icon={Plus} size={14} tint={colors.mutedForeground} />
       <Text class="text-[13px] text-muted-foreground">{props.label}</Text>
     </Press>
   );
@@ -105,7 +106,7 @@ export function Toc(props: TocProps) {
                     onContextMenu={() => props.onVolumeMenu(volume())}
                     class="h-8 flex-row items-center gap-1 rounded-md px-1.5 hover:bg-sidebar-accent/60"
                   >
-                    <Icon name={isOpen(volume().id) ? "chevron-down" : "chevron-right"} size={14} />
+                    <Icon icon={isOpen(volume().id) ? ChevronDown : ChevronRight} size={14} tint={colors.mutedForeground} />
                     <Text class={`flex-1 text-[13px] ${volume().chapters.length === 0 ? "text-muted-foreground" : "font-medium text-sidebar-foreground"}`}>
                       {volumeLabel(volume())}
                     </Text>
@@ -114,7 +115,7 @@ export function Toc(props: TocProps) {
                 }
               >
                 <View class="h-8 flex-row items-center gap-1 px-1.5">
-                  <Icon name="chevron-down" size={14} />
+                  <Icon icon={ChevronDown} size={14} tint={colors.mutedForeground} />
                   <Text class="text-[13px] font-medium text-sidebar-foreground">{volumeLabel({ ...volume(), title: "" })} · </Text>
                   <Input
                     testID="volume-name"

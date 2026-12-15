@@ -84,8 +84,9 @@ test("the table of contents: new chapters and volumes, deleting with 撤销 or a
   await shows("第三章");
 
   // A chapter before others asks first, saying how the numbers move.
+  // The confirmation takes the next press itself: no harmless press first, which would land outside it and close it.
   await app.rightClick("text:第一章 >> nth=0");
-  await choose("删除");
+  await app.chooseMenuItem("删除");
   await shows("后面的章号会往前挪一位：第二、三章会变成第一、二章。删掉的章可以在回收站里恢复。");
   await app.window("book").screenshot(`${dataDir}/delete-confirm.png`);
   await app.press("id:confirm-delete");

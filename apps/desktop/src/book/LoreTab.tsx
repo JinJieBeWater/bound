@@ -1,7 +1,8 @@
 import type { LoreEntry } from "@bunsho/contracts";
 import { signal, Text, View, type JSX } from "nsh";
 import { Button as Press } from "nsh/base";
-import { Icon } from "../ui/icon.tsx";
+import { ChevronDown, ChevronRight, Icon, Plus } from "@/lib/ui/icons";
+import { colors } from "@/lib/ui/theme";
 
 interface Category {
   readonly name: string;
@@ -64,7 +65,7 @@ export function LoreTab(props: LoreTabProps) {
   const category = (node: Category): JSX.Element => (
     <View>
       <Press onPress={() => toggle(node.path)} class="h-8 flex-row items-center gap-1 rounded-md px-1.5 hover:bg-sidebar-accent/60">
-        <Icon name={closed().has(node.path) ? "chevron-right" : "chevron-down"} size={14} />
+        <Icon icon={closed().has(node.path) ? ChevronRight : ChevronDown} size={14} tint={colors.mutedForeground} />
         <Text class="text-[13px] font-medium text-sidebar-foreground">{node.name}</Text>
       </Press>
       <If when={!closed().has(node.path)}>
@@ -83,7 +84,7 @@ export function LoreTab(props: LoreTabProps) {
     <View class="px-2">
       {contents(categoryTree(props.entries))}
       <Press testID="new-lore" onPress={props.onNew} class="h-8 flex-row items-center gap-1.5 rounded-md px-2.5 hover:bg-sidebar-accent/60">
-        <Icon name="plus" size={14} />
+        <Icon icon={Plus} size={14} tint={colors.mutedForeground} />
         <Text class="text-[13px] text-muted-foreground">新设定</Text>
       </Press>
     </View>

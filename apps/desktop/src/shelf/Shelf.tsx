@@ -3,11 +3,11 @@ import { effect, resource, Scroll, signal, Text, untracked, View } from "nsh";
 import { Button as Press } from "nsh/base";
 import { Menu } from "nsh/desktop";
 import { call } from "../client.ts";
-import { Button } from "../ui/button.tsx";
-import { Dialog } from "../ui/dialog.tsx";
-import { Icon } from "../ui/icon.tsx";
-import { Input } from "../ui/input.tsx";
-import { createToaster } from "../ui/toast.tsx";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { createToaster } from "@/components/ui/toast";
+import { FolderOpen } from "@/lib/ui/icons";
 
 export interface ShelfProps {
   /** Open the book at `path` in the book window. */
@@ -104,41 +104,38 @@ function NewBook(props: { open: boolean; onClose: () => void; onOpen: (path: str
       .catch(() => error.set("打不开选择文件的窗口。"));
 
   return (
-    <Dialog
-      open={props.open}
-      title="新建书"
-      onClose={props.onClose}
-      footerStart={
-        <Button variant="ghost" size="sm" onPress={openExisting} testID="open-existing">
-          <Icon name="folder-open" size={16} />
-          打开已有的书…
-        </Button>
-      }
-      footer={
-        <>
+    <Dialog open={props.open} onOpenChange={(open) => !open && props.onClose()}>
+      <DialogContent width={440}>
+        <DialogHeader>
+          <DialogTitle>新建书</DialogTitle>
+        </DialogHeader>
+        <View class="gap-3">
+          <Input value={title()} placeholder="书名" onValueChange={titleChanged} onSubmit={create} autoFocus testID="new-title" />
+          <View class="flex-row items-center gap-2">
+            <Text testID="new-path" class="line-clamp-1 flex-1 text-[13px] text-muted-foreground">
+              存为 {shortPath(chosen() ?? suggested())}
+            </Text>
+            <Button variant="ghost" size="sm" onPress={changePlace} testID="change-path">
+              更改…
+            </Button>
+          </View>
+          <If when={error()}>
+            <Text class="text-sm text-destructive">{error()}</Text>
+          </If>
+        </View>
+        <DialogFooter>
+          <Button variant="ghost" size="sm" icon={FolderOpen} onPress={openExisting} testID="open-existing">
+            打开已有的书…
+          </Button>
+          <View class="flex-1" />
           <Button variant="outline" size="sm" onPress={props.onClose}>
             取消
           </Button>
           <Button size="sm" onPress={create} testID="create-book">
             创建
           </Button>
-        </>
-      }
-    >
-      <View class="gap-3">
-        <Input value={title()} placeholder="书名" onChange={titleChanged} onSubmit={create} autoFocus testID="new-title" />
-        <View class="flex-row items-center gap-2">
-          <Text testID="new-path" class="line-clamp-1 flex-1 text-[13px] text-muted-foreground">
-            存为 {shortPath(chosen() ?? suggested())}
-          </Text>
-          <Button variant="ghost" size="xs" onPress={changePlace} testID="change-path">
-            更改…
-          </Button>
-        </View>
-        <If when={error()}>
-          <Text class="text-sm text-destructive">{error()}</Text>
-        </If>
-      </View>
+        </DialogFooter>
+      </DialogContent>
     </Dialog>
   );
 }
@@ -149,16 +146,17 @@ const openFailure = (tag: string | undefined) =>
 /** The shelf: every book opened before, newest first, and 新建书 last. */
 export function Shelf(props: ShelfProps) {
   const books = resource(() => call((c) => c.RecentBooks()), { initialValue: [] });
-  const { show, Toaster } = createToaster();
+  const { toast, toaster: Toaster } = createToaster();
+  const show = (text: string) => void toast(text, { id: "toast", testID: "toast" });
   const open = (path: string) =>
     void props.onOpen(path).catch((e: { _tag?: string }) => {
-      show({ text: openFailure(e._tag) });
+      show(openFailure(e._tag));
       books.refetch();
     });
   const trash = (path: string) =>
     void call((c) => c.TrashBook({ path }))
       .then(() => props.onTrashed(path))
-      .catch(() => show({ text: "移不到废纸篓。" }))
+      .catch(() => show("移不到废纸篓。"))
       .finally(books.refetch);
   return (
     <View class="flex-1 bg-background">

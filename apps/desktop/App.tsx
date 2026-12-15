@@ -1,6 +1,8 @@
 import type { OpenedBook } from "@bunsho/contracts";
 import { effect, mount, signal, Text, View } from "nsh";
 import { Application, Menu, Window } from "nsh/desktop";
+import { FilePlus, History, Library, Trash2 } from "@/components/icons";
+import { PanelLeft } from "@/lib/ui/icons";
 import { call, connect } from "./src/client.ts";
 import { finishSaves } from "./src/book/textSync.ts";
 import { startServer, type RunningServer } from "./src/server.ts";
@@ -121,11 +123,11 @@ function App() {
               trash={trash}
               setTrash={trash.set}
               commands={[
-                { id: "shelf", label: "书架", shortcut: "shift+mod+o", icon: "library", run: showShelf },
-                { id: "new-book", label: "新建书", shortcut: "mod+n", icon: "file-plus", run: newBook },
-                { id: "sidebar", label: sidebar() ? "隐藏侧栏" : "显示侧栏", shortcut: "mod+b", icon: "panel-left", run: () => sidebar.update((on) => !on) },
-                { id: "history", label: "历史版本", shortcut: "alt+mod+y", icon: "history", run: () => history.set(true) },
-                { id: "trash", label: "回收站", icon: "trash-2", run: () => trash.set(true) },
+                { id: "shelf", label: "书架", shortcut: "shift+mod+o", icon: Library, run: showShelf },
+                { id: "new-book", label: "新建书", shortcut: "mod+n", icon: FilePlus, run: newBook },
+                { id: "sidebar", label: sidebar() ? "隐藏侧栏" : "显示侧栏", shortcut: "mod+b", icon: PanelLeft, run: () => sidebar.update((on) => !on) },
+                { id: "history", label: "历史版本", shortcut: "alt+mod+y", icon: History, run: () => history.set(true) },
+                { id: "trash", label: "回收站", icon: Trash2, run: () => trash.set(true) },
               ]}
             />
               )}

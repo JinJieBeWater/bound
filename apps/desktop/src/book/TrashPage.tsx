@@ -1,7 +1,7 @@
 import type { Plan, Trash } from "@bunsho/contracts";
 import { resource, Scroll, Text, View, type JSX } from "nsh";
 import { call } from "../client.ts";
-import { Button } from "../ui/button.tsx";
+import { Button } from "@/components/ui/button";
 import { deletedLabel, volumeLabel } from "./format.ts";
 
 function Row(props: { id: string; title: string; detail: string; onRestore: () => void }) {

@@ -2,15 +2,14 @@ import type { DiffSegment, PlanChapter, Version } from "@bunsho/contracts";
 import { effect, keymap, resource, Scroll, signal, Text, View } from "nsh";
 import { Button as Press } from "nsh/base";
 import { call, watch } from "../client.ts";
-import { Button } from "../ui/button.tsx";
-import { Icon } from "../ui/icon.tsx";
-import type { ToastMessage } from "../ui/toast.tsx";
+import { Button } from "@/components/ui/button";
+import { ChevronLeft } from "@/lib/ui/icons";
 import { chapterLabel, chineseNumber, dayLabel, deltaLabel, timeLabel } from "./format.ts";
 
 export interface HistoryViewProps {
   chapter: PlanChapter;
   onExit: () => void;
-  toast: (message: ToastMessage) => void;
+  toast: (text: string, action?: { label: string; run: () => void }) => void;
 }
 
 /** A version's place in the list: its day and time, who changed it (not the writer) and the words it added. */
@@ -93,10 +92,7 @@ export function HistoryView(props: HistoryViewProps) {
     const when = `${dayLabel(new Date(version.at), new Date())} ${timeLabel(new Date(version.at))}`;
     void call((c) => c.RestoreVersion({ doc, version: version.id })).then(() => {
       props.onExit();
-      props.toast({
-        text: `已恢复到${when}的版本`,
-        action: { label: "撤销", run: () => void call((c) => c.RestoreVersion({ doc, version: current.id })) },
-      });
+      props.toast(`已恢复到${when}的版本`, { label: "撤销", run: () => void call((c) => c.RestoreVersion({ doc, version: current.id })) });
     });
   };
 
@@ -116,11 +112,8 @@ export function HistoryView(props: HistoryViewProps) {
     <View testID="history" class="flex-1 flex-row">
       <View class="flex-1">
         <View desktop={{ windowDrag: true }} class="h-11 flex-row items-center gap-2 px-4">
-          <Button variant="ghost" size="sm" onPress={props.onExit} testID="history-exit">
-            <View class="flex-row items-center gap-1">
-              <Icon name="chevron-left" size={16} />
-              <Text class="text-sm text-muted-foreground">回到正文</Text>
-            </View>
+          <Button variant="ghost" size="sm" icon={ChevronLeft} onPress={props.onExit} testID="history-exit">
+            回到正文
           </Button>
           <View class="flex-1" />
           <If when={selected()}>

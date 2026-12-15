@@ -1,16 +1,20 @@
 import type { LoreEntry, Plan, SearchHit } from "@bunsho/contracts";
 import { computed, effect, keymap, Overlay, signal, Text, View } from "nsh";
-import { Button as Press, Command, Input, type CommandItem } from "nsh/base";
+import { Button as Press, type CommandItem } from "nsh/base";
+import { Command } from "@/components/ui/command";
+import { FileText, List, TextQuote } from "@/components/icons";
+import { Input } from "@/components/ui/input";
+import { Kbd } from "@/components/ui/kbd";
+import { Icon, Search, type IconSource } from "@/lib/ui/icons";
+import { colors } from "@/lib/ui/theme";
 import { call } from "../client.ts";
-import { Icon, type IconName } from "../ui/icon.tsx";
-import { Kbd } from "../ui/kbd.tsx";
 import { hitsByChapter, markHits, placeOf } from "./search.ts";
 
 export interface PaletteCommand {
   id: string;
   label: string;
   shortcut?: string;
-  icon: IconName;
+  icon: IconSource;
   run: () => void;
 }
 
@@ -60,7 +64,7 @@ export function SearchPalette(props: SearchPaletteProps) {
 
   // Rows by id: what each draws and what choosing it does.
   const rows = computed(() => {
-    const out = new Map<string, { item: CommandItem; icon: IconName; marked?: boolean; detail?: string; meta?: string; run: () => void }>();
+    const out = new Map<string, { item: CommandItem; icon: IconSource; marked?: boolean; detail?: string; meta?: string; run: () => void }>();
     const q = query().trim();
     for (const command of props.commands) {
       if (q !== "" && !command.label.includes(q)) continue;
@@ -72,13 +76,13 @@ export function SearchPalette(props: SearchPaletteProps) {
       if (hit.part !== "text" && place.kind === "chapter") {
         if (seen.has(hit.doc)) continue;
         seen.add(hit.doc);
-        out.set(`ch:${hit.doc}`, { item: { id: `ch:${hit.doc}`, label: place.label, group: "章节" }, icon: "file-text", detail: hit.snippet, run: () => props.onJump(hit) });
+        out.set(`ch:${hit.doc}`, { item: { id: `ch:${hit.doc}`, label: place.label, group: "章节" }, icon: FileText, detail: hit.snippet, run: () => props.onJump(hit) });
       } else if (place.kind === "chapter") {
         const id = `tx:${hit.doc}:${hit.line}:${hit.column}`;
-        out.set(id, { item: { id, label: hit.snippet, group: `正文 · ${textCount} 处` }, icon: "text-quote", marked: true, meta: place.label, run: () => props.onJump(hit) });
+        out.set(id, { item: { id, label: hit.snippet, group: `正文 · ${textCount} 处` }, icon: TextQuote, marked: true, meta: place.label, run: () => props.onJump(hit) });
       } else {
         const id = `ot:${hit.doc}:${hit.part}:${hit.line}:${hit.column}`;
-        out.set(id, { item: { id, label: hit.snippet, group: place.kind === "lore" ? "设定" : "卷与总纲" }, icon: "text-quote", marked: true, meta: place.label, run: () => props.onJump(hit) });
+        out.set(id, { item: { id, label: hit.snippet, group: place.kind === "lore" ? "设定" : "卷与总纲" }, icon: TextQuote, marked: true, meta: place.label, run: () => props.onJump(hit) });
       }
     }
     // The palette shows a group's items together: order them 章节, 正文, 卷与总纲, 设定, then the commands.
@@ -88,14 +92,14 @@ export function SearchPalette(props: SearchPaletteProps) {
     out.clear();
     for (const [id, row] of sorted) out.set(id, row);
     if (textCount > 1) {
-      out.set("list-all", { item: { id: "list-all", label: `在侧栏列出全部 ${textCount} 处`, group: "", shortcut: "shift+enter" }, icon: "list", run: listAll });
+      out.set("list-all", { item: { id: "list-all", label: `在侧栏列出全部 ${textCount} 处`, group: "", shortcut: "shift+enter" }, icon: List, run: listAll });
     }
     return out;
   });
 
   return (
     <Overlay onCancel={props.onClose} onPressOutside={props.onClose} class="absolute inset-0 items-center bg-black/32 pt-24">
-      <View testID="palette" class="w-[560px] overflow-hidden rounded-2xl border border-border bg-popover shadow-lg">
+      <View testID="palette" class="w-[560px] overflow-hidden rounded-xl shadow-lg">
         <Command
           autoFocus
           filterable={false}
@@ -103,24 +107,19 @@ export function SearchPalette(props: SearchPaletteProps) {
           onQueryChange={(e) => query.set(e.query)}
           placeholder="搜索章节、正文、设定，或输入命令"
           items={[...rows().values()].map((r) => r.item)}
-          onSelect={(e) => {
-            const row = rows().get(e.id);
+          onSelect={(id) => {
+            const row = rows().get(id);
             if (row === undefined) return;
-            if (e.id !== "list-all") props.onClose();
+            if (id !== "list-all") props.onClose();
             row.run();
           }}
           onCancel={props.onClose}
-          searchPrefix={<Icon name="search" size={16} />}
-          searchBarClass="h-12 flex-row items-center gap-2 border-b border-border px-4"
-          searchClass="flex-1 border-0 bg-transparent text-[15px] text-foreground"
-          listClass="max-h-[420px] p-1.5"
-          groupClass="px-2 pb-1 pt-2 text-xs font-medium text-muted-foreground"
-          itemClass="min-h-9 flex-row items-center gap-2 rounded-lg px-2 py-1.5 focus:bg-accent"
+          listClass="max-h-[420px]"
           renderItem={(entry) => {
             const row = rows().get(entry.id);
             return (
               <View testID={`palette-${entry.id}`} class="flex-1 flex-row items-center gap-2">
-                <Icon name={row?.icon ?? "search"} size={16} />
+                <Icon icon={row?.icon ?? Search} size={16} tint={colors.mutedForeground} />
                 <View class="flex-1">
                   {row?.marked ? (
                     <Marked text={entry.label} query={query()} class="line-clamp-1 text-sm text-foreground" />
@@ -135,7 +134,7 @@ export function SearchPalette(props: SearchPaletteProps) {
                   <Text class="text-xs text-muted-foreground">{row?.meta}</Text>
                 </If>
                 <If when={entry.shortcut}>
-                  <Text class="text-xs text-muted-foreground">{shortcutLabel(entry.shortcut!)}</Text>
+                  <Kbd>{shortcutLabel(entry.shortcut!)}</Kbd>
                 </If>
               </View>
             );
@@ -202,13 +201,8 @@ export function SearchResults(props: {
         </View>
       </View>
       <View class="mx-1 mb-1.5 h-8 flex-row items-center gap-2 rounded-lg border border-input bg-popover px-2.5 shadow-xs">
-        <Icon name="search" size={16} />
-        <Input
-          testID="search-query"
-          value={query()}
-          onChange={(e) => search(e.value)}
-          class="flex-1 border-0 bg-transparent p-0 text-sm text-foreground"
-        />
+        <Icon icon={Search} size={16} tint={colors.mutedForeground} />
+        <Input testID="search-query" variant="ghost" value={query()} onValueChange={search} class="flex-1" />
         <Text class="text-xs tabular-nums text-muted-foreground">{total()} 处</Text>
       </View>
       {groups().map((group) => (

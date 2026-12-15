@@ -3,11 +3,11 @@ import { Button as Press } from "nsh/base";
 import { computed, effect, Scroll, signal, Text, untracked, View } from "nsh";
 import { Menu } from "nsh/desktop";
 import { call, watch } from "../client.ts";
-import { Button } from "../ui/button.tsx";
-import { Dialog } from "../ui/dialog.tsx";
-import { createToaster } from "../ui/toast.tsx";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { createToaster } from "@/components/ui/toast";
 import { chapterLabel, numbersShift, volumeLabel } from "./format.ts";
-import { Tabs } from "../ui/tabs.tsx";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ChapterEditor } from "./ChapterEditor.tsx";
 import { readPlace, writePlace, type Place } from "./place.ts";
 import { HistoryView } from "./HistoryView.tsx";
@@ -127,7 +127,10 @@ export function BookWindow(props: BookWindowProps) {
     caretTimer = setTimeout(() => void writePlace(props.book.id, { chapter, caret }), 500);
   };
 
-  const { show: toast, Toaster } = createToaster();
+  const { toast: show, toaster: Toaster } = createToaster();
+  // One toast at a time (a new one replaces it), with at most one action (撤销, 打开): its button is toast-action.
+  const toast = (text: string, action?: { label: string; run: () => void }) =>
+    void show(text, { id: "toast", testID: "toast", action: action && { label: action.label, onPress: action.run } });
 
   /** Goes to a search hit: the chapter (at the hit, in its text), the home page or the lore entry. */
   const jump = (hit: SearchHit) => {
@@ -159,7 +162,7 @@ export function BookWindow(props: BookWindowProps) {
         onSelect: () =>
           void call((c) => c.DeleteLore({ id: entry.id })).then(() => {
             if (view().kind === "lore") view.set({ kind: "chapter" });
-            toast({ text: `已删除「${entry.name || "未命名"}」`, action: { label: "撤销", run: () => restore(entry.id, false) } });
+            toast(`已删除「${entry.name || "未命名"}」`, { label: "撤销", run: () => restore(entry.id, false) });
           }),
       },
     ]);
@@ -184,7 +187,7 @@ export function BookWindow(props: BookWindowProps) {
     void call((c) => c.DeleteChapter({ id: chapter.id })).then(() => {
       const neighbour = all[at + 1] ?? all[at - 1];
       if (wasCurrent && neighbour) open(neighbour.id);
-      toast({ text: `已删除「${chapterLabel(chapter)}」`, action: { label: "撤销", run: () => restore(chapter.id, wasCurrent) } });
+      toast(`已删除「${chapterLabel(chapter)}」`, { label: "撤销", run: () => restore(chapter.id, wasCurrent) });
     });
   };
   const confirming = signal<{ chapter: PlanChapter; after: ReadonlyArray<number> } | undefined>(undefined);
@@ -216,7 +219,7 @@ export function BookWindow(props: BookWindowProps) {
         disabled: volume.chapters.length > 0,
         onSelect: () =>
           void call((c) => c.DeleteVolume({ id: volume.id })).then(() =>
-            toast({ text: `已删除「${volumeLabel(volume)}」`, action: { label: "撤销", run: () => restore(volume.id, false) } }),
+            toast(`已删除「${volumeLabel(volume)}」`, { label: "撤销", run: () => restore(volume.id, false) }),
           ),
       },
     ]);
@@ -239,15 +242,16 @@ export function BookWindow(props: BookWindowProps) {
           </Press>
           {/* The search results take the sidebar's place: neither tab is current while they show. */}
           <If when={tab() !== "search"}>
-            <Tabs
-              class="mx-3 mb-3"
-              value={tab() === "lore" ? "lore" : "toc"}
-              onChange={tab.set}
-              items={[
-                { value: "toc", label: "目录" },
-                { value: "lore", label: "设定" },
-              ]}
-            />
+            <Tabs class="mx-3 mb-3" value={tab() === "lore" ? "lore" : "toc"} onValueChange={(value) => tab.set(value === "lore" ? "lore" : "toc")}>
+              <TabsList fill>
+                <TabsTrigger value="toc" testID="tab-toc">
+                  目录
+                </TabsTrigger>
+                <TabsTrigger value="lore" testID="tab-lore">
+                  设定
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
           </If>
           <Scroll class="flex-1" contentClass="pb-4">
             <If when={tab() === "toc" ? plan() : undefined}>
@@ -285,8 +289,8 @@ export function BookWindow(props: BookWindowProps) {
               plan={p}
               lore={lore}
               onRestored={(id, kind) => {
-                if (kind === "chapter") toast({ text: "已恢复", action: { label: "打开", run: () => open(id) } });
-                else toast({ text: "已恢复" });
+                if (kind === "chapter") toast("已恢复", { label: "打开", run: () => open(id) });
+                else toast("已恢复");
               }}
             />
           )}
@@ -326,13 +330,13 @@ export function BookWindow(props: BookWindowProps) {
       </View>
       <If when={confirming()}>
         {(ask) => (
-          <Dialog
-            open
-            title={`删除「${chapterLabel(ask().chapter)}」？`}
-            description={`后面的章号会往前挪一位：${numbersShift(ask().after)}。删掉的章可以在回收站里恢复。`}
-            onClose={() => confirming.set(undefined)}
-            footer={
-              <>
+          <Dialog open onOpenChange={(open) => !open && confirming.set(undefined)}>
+            <DialogContent width={440}>
+              <DialogHeader>
+                <DialogTitle>{`删除「${chapterLabel(ask().chapter)}」？`}</DialogTitle>
+                <DialogDescription>{`后面的章号会往前挪一位：${numbersShift(ask().after)}。删掉的章可以在回收站里恢复。`}</DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
                 <Button variant="outline" size="sm" onPress={() => confirming.set(undefined)}>
                   取消
                 </Button>
@@ -347,9 +351,9 @@ export function BookWindow(props: BookWindowProps) {
                 >
                   删除
                 </Button>
-              </>
-            }
-          />
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         )}
       </If>
       <If when={props.palette() !== undefined ? plan() : undefined}>
