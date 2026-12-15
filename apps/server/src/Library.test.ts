@@ -174,4 +174,19 @@ describe("Library", () => {
       expect(yield* library.recent()).toEqual([]);
     }).pipe(Effect.provide(TestLayer), Effect.scoped),
   );
+
+  it.effect("suggests ~/Documents/<title>.bunsho for a new book, numbered past files that exist", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const library = yield* Library;
+      const home = yield* tempDir;
+      yield* fs.makeDirectory(`${home}/Documents`);
+      yield* fs.writeFileString(`${home}/Documents/夜行.bunsho`, "");
+      const suggest = (title: string) =>
+        library.suggestPath({ title }).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord({ HOME: home }))));
+      expect(yield* suggest("夜行")).toBe(`${home}/Documents/夜行 2.bunsho`);
+      expect(yield* suggest("上/下")).toBe(`${home}/Documents/上／下.bunsho`);
+      expect(yield* suggest(" ")).toBe(`${home}/Documents/未命名.bunsho`);
+    }).pipe(Effect.provide(TestLayer), Effect.scoped),
+  );
 });

@@ -132,6 +132,26 @@ const make = Effect.gen(function* () {
     yield* shelf.forget(file);
   });
 
+  /** `~/Documents/<title>.bunsho`, or `<title> 2.bunsho` and on while that file exists. */
+  const suggestPath = Effect.fn("Library.suggestPath")(function* (input: { title: string }) {
+    const fail = (e: { message: string }) => new FileFailed({ path: "~/Documents", detail: e.message });
+    const documents = path.join(yield* Config.String("HOME").pipe(Effect.mapError(fail)), "Documents");
+    const name = input.title.replaceAll("/", "／").trim() || "未命名";
+    let file = path.join(documents, `${name}.bunsho`);
+    for (let n = 2; yield* Effect.orElseSucceed(fs.exists(file), () => false); n++) file = path.join(documents, `${name} ${n}.bunsho`);
+    return file;
+  });
+
+  /** The system's open dialog for a `.bunsho` file (through AppleScript: the app's own picker gives no paths). */
+  const choose = Effect.fn("Library.choose")(function* () {
+    const script = 'POSIX path of (choose file with prompt "打开一本书" of type {"bunsho"})';
+    const fail = (e: { message: string }) => new FileFailed({ path: "", detail: e.message });
+    const handle = yield* spawner.spawn(ChildProcess.make("osascript", ["-e", script])).pipe(Effect.mapError(fail));
+    const out = yield* handle.stdout.pipe(Stream.decodeText(), Stream.mkString, Effect.mapError(fail));
+    // Cancel exits non-zero: no book chosen.
+    return (yield* handle.exitCode.pipe(Effect.mapError(fail))) === 0 ? out.trim() : null;
+  });
+
   /** Shows a book's file in Finder. */
   const reveal = Effect.fn("Library.reveal")(function* (input: string) {
     const file = path.resolve(input);
@@ -146,6 +166,8 @@ const make = Effect.gen(function* () {
     rename,
     trash,
     reveal,
+    suggestPath,
+    choose: () => Effect.scoped(choose()),
     recent: () => shelf.recent(),
     forget: (path: string) => shelf.forget(path),
     /** Runs `effect` on the open book's services. */
