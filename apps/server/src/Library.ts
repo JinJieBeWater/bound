@@ -11,13 +11,15 @@ import * as Stream from "effect/Stream";
 import * as BookDb from "./BookDb.ts";
 import { Book } from "./BookDb.ts";
 import { Events } from "./Events.ts";
+import { Manuscript } from "./Manuscript.ts";
 import { Shelf } from "./Shelf.ts";
 
 /**
  * Everything that works on one open book, built when it opens. Closing it releases them in reverse:
  * every watch stream on the book ends, then the database closes and lets go of the file.
  */
-export const BookLayer = (file: string) => Events.layer.pipe(Layer.provideMerge(BookDb.layer(file)));
+export const BookLayer = (file: string) =>
+  Manuscript.layer.pipe(Layer.provideMerge(Events.layer), Layer.provideMerge(BookDb.layer(file)));
 
 export type BookServices = Layer.Success<ReturnType<typeof BookLayer>>;
 

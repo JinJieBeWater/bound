@@ -4,6 +4,8 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
 import { HttpServer } from "effect/http";
 import { RpcClient, RpcSerialization } from "effect/rpc";
 import * as Socket from "effect/socket/Socket";
@@ -47,6 +49,12 @@ describe("rpc", () => {
 
       const notABook = yield* Effect.flip(client.OpenBook({ path: `${root}/没有.bunsho` }));
       expect(notABook).toMatchObject({ _tag: "NotABook", path: `${root}/没有.bunsho` });
+
+      const synopsis = { doc: "synopsis", part: "text" } as const;
+      expect(yield* client.ApplyChange({ ...synopsis, base: "", text: "总纲。" })).toEqual({ _tag: "Saved", text: "总纲。" });
+      expect(yield* Effect.map(Stream.runHead(client.WatchDocument(synopsis)), Option.getOrThrow)).toBe("总纲。");
+      expect(yield* Effect.flip(client.ApplyChange({ doc: "没有", part: "text", base: "", text: "x" }))).toMatchObject({ _tag: "NoSuchDocument" });
+
       yield* client.ForgetBook({ path });
       expect(yield* client.RecentBooks()).toEqual([]);
     }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),

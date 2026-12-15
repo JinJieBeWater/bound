@@ -9,6 +9,7 @@ import { HttpRouter } from "effect/http";
 import { RpcSerialization, RpcServer } from "effect/rpc";
 import { BunServices } from "@effect/platform-bun";
 import { Library } from "./Library.ts";
+import { Manuscript, Writer } from "./Manuscript.ts";
 import { Shelf } from "./Shelf.ts";
 
 export const VERSION = "0.1.0";
@@ -28,7 +29,7 @@ const defectToFailure = (defect: unknown) =>
 const serve = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(Effect.mapError(translate), Effect.catchDefect(defectToFailure));
 
-export const serveStream = <A, E, R>(stream: Stream.Stream<A, E, R>) =>
+const serveStream = <A, E, R>(stream: Stream.Stream<A, E, R>) =>
   stream.pipe(
     Stream.mapError(translate),
     Stream.catchDefect((defect) => Stream.fromEffect(defectToFailure(defect))),
@@ -37,6 +38,9 @@ export const serveStream = <A, E, R>(stream: Stream.Stream<A, E, R>) =>
 export const RpcHandlers = BunshoRpcs.toLayer(
   Effect.gen(function* () {
     const library = yield* Library;
+    const book = <A, E, R>(effect: Effect.Effect<A, E, R>) => serve(library.use(effect));
+    const watch = <A, E, R1, E2, R2>(stream: Effect.Effect<Stream.Stream<A, E, R1>, E2, R2>) =>
+      serveStream(library.stream(Stream.unwrap(stream)));
 
     return {
       ServerInfo: () => Effect.succeed({ version: VERSION }),
@@ -46,6 +50,9 @@ export const RpcHandlers = BunshoRpcs.toLayer(
       CreateBook: (input) => serve(library.create(input)),
       OpenBook: ({ path }) => serve(library.open(path)),
       CloseBook: () => serve(library.close()),
+
+      WatchDocument: (ref) => watch(Manuscript.useSync((manuscript) => manuscript.watch(ref))),
+      ApplyChange: (input) => book(Manuscript.use((manuscript) => manuscript.applyChange({ ...input, author: Writer }))),
     };
   }),
 );

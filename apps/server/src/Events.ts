@@ -1,3 +1,4 @@
+import type { TextPart } from "@bunsho/contracts";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -5,8 +6,12 @@ import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
 import * as Stream from "effect/Stream";
 
+import type { DocKind } from "./Manuscript.ts";
+
 /** What changed in the open book. */
-export type BookEvent = never;
+export type BookEvent =
+  /** A text was written (a save, an accepted draft change, a restore). */
+  { readonly _tag: "Written"; readonly doc: string; readonly part: TextPart; readonly kind: DocKind };
 
 const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
