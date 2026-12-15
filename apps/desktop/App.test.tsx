@@ -202,12 +202,24 @@ test("搜索全书 from a selection: the palette finds every place, lists them i
   await shows("正文 · 3 处");
   await app.window("book").screenshot(`${dataDir}/palette.png`);
 
+  await app.keyboard.press("down");
+  await app.window("book").screenshot(`${dataDir}/palette-down.png`);
+
   await app.press("id:palette-list-all");
   await app.waitFor("id:search-results", { timeout: 10000 });
   await shows("3 处");
-  await app.window("book").screenshot(`${dataDir}/search-results.png`);
+  // The results take the sidebar: neither 目录 nor 设定 shows.
+  if (app.count("id:tab-toc") > 0) throw new Error("the tabs show beside the search results");
   await app.press("text:宫里的画师只给活人画画像。");
   await app.waitUntil(() => (app.value("id:chapter-text") ?? "").startsWith("老周"), { timeout: 10000 });
+  await app.window("book").screenshot(`${dataDir}/search-results.png`);
+
+  // The query stays editable and the hits follow it.
+  await app.clear("id:search-query");
+  await app.type("id:search-query", "老周");
+  await shows("1 处");
+  await app.keyboard.press("escape");
+  await app.waitFor("id:tab-toc", { timeout: 10000 });
 });
 
 test("history: the chapter's versions in place of its text, left with 回到正文", async () => {

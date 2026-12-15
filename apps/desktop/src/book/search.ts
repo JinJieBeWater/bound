@@ -31,3 +31,19 @@ export function hitsByChapter(plan: Plan, hits: ReadonlyArray<SearchHit>) {
 /** The offset of line `line`, column `column` in `text` (UTF-16, as search counts). */
 export const offsetOf = (text: string, line: number, column: number) =>
   text.split("\n").slice(0, line).reduce((n, l) => n + l.length + 1, 0) + column;
+
+/** A snippet split into the words that match `query` (ignoring case, as search does) and the text between. */
+export function markHits(snippet: string, query: string): Array<{ text: string; hit: boolean }> {
+  const needle = query.trim().toLowerCase();
+  if (needle === "") return [{ text: snippet, hit: false }];
+  const haystack = snippet.toLowerCase();
+  const out: Array<{ text: string; hit: boolean }> = [];
+  let from = 0;
+  for (let at = haystack.indexOf(needle); at !== -1; at = haystack.indexOf(needle, at + needle.length)) {
+    if (at > from) out.push({ text: snippet.slice(from, at), hit: false });
+    out.push({ text: snippet.slice(at, at + needle.length), hit: true });
+    from = at + needle.length;
+  }
+  if (from < snippet.length) out.push({ text: snippet.slice(from), hit: false });
+  return out;
+}

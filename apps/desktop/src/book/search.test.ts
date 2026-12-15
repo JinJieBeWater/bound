@@ -1,5 +1,5 @@
 import { expect, test } from "nsh/test";
-import { hitsByChapter, offsetOf, placeOf } from "./search.ts";
+import { hitsByChapter, markHits, offsetOf, placeOf } from "./search.ts";
 
 const plan = {
   title: "照夜",
@@ -25,4 +25,19 @@ test("groups text hits by chapter, leaving out titles and outlines", () => {
 test("turns a line and column into an offset", () => {
   expect(offsetOf("雨下得很急。\n陆衡来了。", 1, 0)).toBe(7);
   expect(offsetOf("雨下得很急。\n陆衡来了。", 1, 2)).toBe(9);
+});
+
+test("splits a snippet into the words that match the query and the rest", () => {
+  expect(markHits("老周把画像翻过来，画像上是谁", "画像")).toEqual([
+    { text: "老周把", hit: false },
+    { text: "画像", hit: true },
+    { text: "翻过来，", hit: false },
+    { text: "画像", hit: true },
+    { text: "上是谁", hit: false },
+  ]);
+  expect(markHits("Lu Heng 说", "lu")).toEqual([
+    { text: "Lu", hit: true },
+    { text: " Heng 说", hit: false },
+  ]);
+  expect(markHits("…无关", "")).toEqual([{ text: "…无关", hit: false }]);
 });

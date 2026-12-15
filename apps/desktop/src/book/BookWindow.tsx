@@ -14,7 +14,7 @@ import { HistoryView } from "./HistoryView.tsx";
 import { HomePage } from "./HomePage.tsx";
 import { LorePage } from "./LorePage.tsx";
 import { LoreTab } from "./LoreTab.tsx";
-import { hitsByChapter, offsetOf, placeOf } from "./search.ts";
+import { offsetOf, placeOf } from "./search.ts";
 import { type PaletteCommand, SearchPalette, SearchResults } from "./SearchPalette.tsx";
 import { Toc } from "./Toc.tsx";
 import { TrashPage } from "./TrashPage.tsx";
@@ -56,7 +56,12 @@ export function BookWindow(props: BookWindowProps) {
   });
 
   const tab = signal<"toc" | "lore" | "search">("toc");
-  const results = signal<{ query: string; groups: ReturnType<typeof hitsByChapter> } | undefined>(undefined);
+  const results = signal<{ query: string; hits: ReadonlyArray<SearchHit> } | undefined>(undefined);
+  // A list of at most one, keyed by the search: a new 列出全部 builds the results again from its query.
+  const resultList = computed(() => {
+    const r = results();
+    return r === undefined ? [] : [r];
+  });
   // Bumped by a jump to the chapter already open, so its editor starts again at the hit.
   const jumps = signal(0);
   /** What the main area shows: the chapter being written, a lore entry, or the book's home. */
@@ -232,15 +237,18 @@ export function BookWindow(props: BookWindowProps) {
           >
             <Text class="text-[15px] font-semibold text-sidebar-foreground">{plan()?.title || props.book.title || "未命名"}</Text>
           </Press>
-          <Tabs
-            class="mx-3 mb-3"
-            value={tab() === "search" ? "toc" : tab()}
-            onChange={tab.set}
-            items={[
-              { value: "toc", label: "目录" },
-              { value: "lore", label: "设定" },
-            ]}
-          />
+          {/* The search results take the sidebar's place: neither tab is current while they show. */}
+          <If when={tab() !== "search"}>
+            <Tabs
+              class="mx-3 mb-3"
+              value={tab() === "lore" ? "lore" : "toc"}
+              onChange={tab.set}
+              items={[
+                { value: "toc", label: "目录" },
+                { value: "lore", label: "设定" },
+              ]}
+            />
+          </If>
           <Scroll class="flex-1" contentClass="pb-4">
             <If when={tab() === "toc" ? plan() : undefined}>
               {(p) => (
@@ -257,8 +265,12 @@ export function BookWindow(props: BookWindowProps) {
                 />
               )}
             </If>
-            <If when={tab() === "search" ? results() : undefined}>
-              {(r) => <SearchResults query={r().query} groups={r().groups} onJump={jump} onBack={() => tab.set("toc")} />}
+            <If when={tab() === "search" ? plan() : undefined}>
+              {(p) => (
+                <Each of={resultList()} key={(r) => r}>
+                  {(r) => <SearchResults plan={p()} query={r().query} hits={r().hits} onJump={jump} onBack={() => tab.set("toc")} />}
+                </Each>
+              )}
             </If>
             <If when={tab() === "lore"}>
               <LoreTab entries={lore() ?? []} current={view().kind === "lore" ? (view() as { id: string }).id : undefined} onOpen={openLore} onNew={newLore} onMenu={loreMenu} />
@@ -350,7 +362,7 @@ export function BookWindow(props: BookWindowProps) {
             onClose={() => props.setPalette(undefined)}
             onJump={jump}
             onListAll={(query, hits) => {
-              results.set({ query, groups: hitsByChapter(p(), hits) });
+              results.set({ query, hits });
               tab.set("search");
             }}
           />

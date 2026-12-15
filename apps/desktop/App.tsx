@@ -121,11 +121,11 @@ function App() {
               trash={trash}
               setTrash={trash.set}
               commands={[
-                { id: "shelf", label: "书架", shortcut: "shift+mod+o", run: showShelf },
-                { id: "new-book", label: "新建书", shortcut: "mod+n", run: newBook },
-                { id: "sidebar", label: sidebar() ? "隐藏侧栏" : "显示侧栏", shortcut: "mod+b", run: () => sidebar.update((on) => !on) },
-                { id: "history", label: "历史版本", shortcut: "alt+mod+y", run: () => history.set(true) },
-                { id: "trash", label: "回收站", run: () => trash.set(true) },
+                { id: "shelf", label: "书架", shortcut: "shift+mod+o", icon: "library", run: showShelf },
+                { id: "new-book", label: "新建书", shortcut: "mod+n", icon: "file-plus", run: newBook },
+                { id: "sidebar", label: sidebar() ? "隐藏侧栏" : "显示侧栏", shortcut: "mod+b", icon: "panel-left", run: () => sidebar.update((on) => !on) },
+                { id: "history", label: "历史版本", shortcut: "alt+mod+y", icon: "history", run: () => history.set(true) },
+                { id: "trash", label: "回收站", icon: "trash-2", run: () => trash.set(true) },
               ]}
             />
               )}
