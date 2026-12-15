@@ -3,6 +3,7 @@ import { Scroll, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { call } from "../client.ts";
 import { useText } from "./ChapterEditor.tsx";
+import { debounced } from "./textSync.ts";
 
 /** One lore entry to read and change: its name, its category and other names, and its text. */
 export function LorePage(props: { entry: LoreEntry; focusName?: boolean }) {
@@ -10,17 +11,15 @@ export function LorePage(props: { entry: LoreEntry; focusName?: boolean }) {
   const text = useText(props.entry.id, "text");
   const category = signal(props.entry.category);
   const aliases = signal(props.entry.aliases.join("、"));
-  let timer: number | undefined;
-  const saveInfo = () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => {
+  const later = debounced();
+  const saveInfo = () =>
+    later(() => {
       const list = aliases()
         .split(/[、,，\s]+/)
         .map((a) => a.trim())
         .filter((a) => a !== "");
-      void call((c) => c.SetLoreInfo({ id: props.entry.id, category: category().trim(), aliases: list }));
-    }, 400);
-  };
+      return call((c) => c.SetLoreInfo({ id: props.entry.id, category: category().trim(), aliases: list }));
+    });
 
   return (
     <View class="flex-1">

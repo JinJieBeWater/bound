@@ -1,5 +1,5 @@
 import type { LoreEntry, PlanChapter, TextPart } from "@bunsho/contracts";
-import { cleanup, effect, Scroll, signal, Text, View, type Bounds } from "nsh";
+import { cleanup, effect, Scroll, signal, Text, View, type Bounds, type ScrollRef } from "nsh";
 import { Input } from "nsh/base";
 import { call, watch } from "../client.ts";
 import { chineseNumber, groupDigits } from "./format.ts";
@@ -9,6 +9,7 @@ import { TextSync } from "./textSync.ts";
 /** A text of a document, shown and saved: the value to show, and what to call as the writer types. */
 export function useText(doc: string, part: TextPart) {
   const value = signal<string | undefined>(undefined);
+  const failed = signal(false);
   const remote = watch((c) => c.WatchDocument({ doc, part }));
   let sync: TextSync | undefined;
   effect(() => {
@@ -19,6 +20,8 @@ export function useText(doc: string, part: TextPart) {
         text,
         (base, next) => call((c) => c.ApplyChange({ doc, part, base, text: next })).then((r) => r.text),
         (shown) => value.set(shown),
+        undefined,
+        failed.set,
       );
       value.set(text);
     } else sync.remote(text);
@@ -26,6 +29,7 @@ export function useText(doc: string, part: TextPart) {
   cleanup(() => void sync?.flush());
   return {
     value,
+    failed,
     edit: (text: string) => {
       value.set(text);
       sync?.edit(text);
@@ -57,11 +61,26 @@ export function ChapterEditor(props: ChapterEditorProps) {
     const { start, end } = selection();
     return end > start ? (text.value() ?? "").slice(start, end) : "";
   };
+  // The text grows inside the page's scroll, not its own: the page scrolls so the caret stays in sight.
+  let page: ScrollRef | undefined;
+  let offset = 0;
+  const follow = (caret: Bounds) =>
+    void page?.measure().then((m) => {
+      if (m === null || page === undefined) return;
+      const top = m.pagePosition.y;
+      const bottom = top + m.bounds.size.height - 80;
+      const { y } = caret.origin;
+      const end = y + caret.size.height;
+      const by = end > bottom ? end - bottom : y < top ? y - top : 0;
+      if (by === 0) return;
+      offset = Math.max(0, offset + by);
+      page.scrollTo({ y: offset, animated: false });
+    });
 
   return (
     <View class="flex-1">
       <View desktop={{ windowDrag: true }} class="h-11" />
-      <Scroll class="flex-1" contentClass="items-center">
+      <Scroll ref={(node: ScrollRef) => (page = node)} onScroll={(e) => (offset = e.offset.y)} class="flex-1" contentClass="items-center">
         <View class="w-[600px] pb-24 pt-11">
           <View class="mb-2 flex-row items-baseline gap-2">
             <Text class="text-2xl font-semibold text-foreground">
@@ -100,7 +119,10 @@ export function ChapterEditor(props: ChapterEditorProps) {
                 barHidden.set(false);
                 props.onCaret(e.end);
               }}
-              onCaretMove={(e) => caretAt.set(e.pageBounds)}
+              onCaretMove={(e) => {
+                caretAt.set(e.pageBounds);
+                follow(e.pageBounds);
+              }}
               onContentSizeChange={(e) => height.set(Math.max(400, e.size.height))}
               style={{ height: height() }}
               class="border-0 bg-transparent p-0 text-base leading-[30px] text-foreground"
@@ -120,9 +142,14 @@ export function ChapterEditor(props: ChapterEditorProps) {
           />
         )}
       </If>
-      <Text testID="chapter-words" class="absolute bottom-3.5 right-5 text-xs tabular-nums text-muted-foreground">
-        本章 {groupDigits(props.chapter.words)} 字
-      </Text>
+      <View class="absolute bottom-3.5 right-5 flex-row gap-3">
+        <If when={title.failed() || outline.failed() || text.failed()}>
+          <Text testID="unsaved" class="text-xs text-destructive">未保存</Text>
+        </If>
+        <Text testID="chapter-words" class="text-xs tabular-nums text-muted-foreground">
+          本章 {groupDigits(props.chapter.words)} 字
+        </Text>
+      </View>
     </View>
   );
 }

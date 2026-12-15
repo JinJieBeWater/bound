@@ -1,5 +1,5 @@
 import type { LoreEntry, Plan, SearchHit } from "@bunsho/contracts";
-import { effect, keymap, Overlay, signal, Text, View } from "nsh";
+import { computed, effect, keymap, Overlay, signal, Text, View } from "nsh";
 import { Button as Press, Command, type CommandItem } from "nsh/base";
 import { call } from "../client.ts";
 import { Icon } from "../ui/icon.tsx";
@@ -34,7 +34,9 @@ export function SearchPalette(props: SearchPaletteProps) {
     if (q.trim() === "") return hits.set([]);
     timer = setTimeout(() => void call((c) => c.Search({ query: q })).then((found) => query() === q && hits.set(found)), 150);
   });
-  const textHits = () => hits().filter((h) => h.part === "text" && placeOf(props.plan, props.lore, h.doc).kind === "chapter");
+  // Each hit's place, worked out once per search: the rows are read for every row drawn.
+  const placed = computed(() => hits().map((hit) => ({ hit, place: placeOf(props.plan, props.lore, hit.doc) })));
+  const textHits = computed(() => placed().filter(({ hit, place }) => hit.part === "text" && place.kind === "chapter").map(({ hit }) => hit));
   const listAll = () => {
     props.onListAll(query(), hits());
     props.onClose();
@@ -42,7 +44,7 @@ export function SearchPalette(props: SearchPaletteProps) {
   keymap.bind("shift+enter", () => listAll());
 
   // Rows by id: what each draws and what choosing it does.
-  const rows = () => {
+  const rows = computed(() => {
     const out = new Map<string, { item: CommandItem; icon: "search" | "copy" | "chevron-right"; detail?: string; meta?: string; run: () => void }>();
     const q = query().trim();
     for (const command of props.commands) {
@@ -50,15 +52,15 @@ export function SearchPalette(props: SearchPaletteProps) {
       out.set(`cmd:${command.id}`, { item: { id: `cmd:${command.id}`, label: command.label, group: "命令", shortcut: command.shortcut }, icon: "chevron-right", run: command.run });
     }
     const seen = new Set<string>();
-    for (const hit of hits()) {
-      const place = placeOf(props.plan, props.lore, hit.doc);
+    const textCount = textHits().length;
+    for (const { hit, place } of placed()) {
       if (hit.part !== "text" && place.kind === "chapter") {
         if (seen.has(hit.doc)) continue;
         seen.add(hit.doc);
         out.set(`ch:${hit.doc}`, { item: { id: `ch:${hit.doc}`, label: place.label, group: "章节" }, icon: "search", detail: hit.snippet, run: () => props.onJump(hit) });
       } else if (place.kind === "chapter") {
         const id = `tx:${hit.doc}:${hit.line}:${hit.column}`;
-        out.set(id, { item: { id, label: hit.snippet, group: `正文 · ${textHits().length} 处` }, icon: "search", meta: place.label, run: () => props.onJump(hit) });
+        out.set(id, { item: { id, label: hit.snippet, group: `正文 · ${textCount} 处` }, icon: "search", meta: place.label, run: () => props.onJump(hit) });
       } else {
         const id = `ot:${hit.doc}:${hit.part}:${hit.line}:${hit.column}`;
         out.set(id, { item: { id, label: hit.snippet, group: place.kind === "lore" ? "设定" : "卷与总纲" }, icon: "search", meta: place.label, run: () => props.onJump(hit) });
@@ -70,11 +72,11 @@ export function SearchPalette(props: SearchPaletteProps) {
     const sorted = new Map([...out].sort(([, a], [, b]) => rank(a.item.group) - rank(b.item.group)));
     out.clear();
     for (const [id, row] of sorted) out.set(id, row);
-    if (textHits().length > 1) {
-      out.set("list-all", { item: { id: "list-all", label: `在侧栏列出全部 ${textHits().length} 处`, group: "", shortcut: "shift+enter" }, icon: "chevron-right", run: listAll });
+    if (textCount > 1) {
+      out.set("list-all", { item: { id: "list-all", label: `在侧栏列出全部 ${textCount} 处`, group: "", shortcut: "shift+enter" }, icon: "chevron-right", run: listAll });
     }
     return out;
-  };
+  });
 
   return (
     <Overlay onCancel={props.onClose} onPressOutside={props.onClose} class="absolute inset-0 items-center bg-black/32 pt-24">
@@ -98,7 +100,7 @@ export function SearchPalette(props: SearchPaletteProps) {
           searchClass="flex-1 border-0 bg-transparent text-[15px] text-foreground"
           listClass="max-h-[420px] p-1.5"
           groupClass="px-2 pb-1 pt-2 text-xs font-medium text-muted-foreground"
-          itemClass="min-h-9 flex-row items-center gap-2 rounded-lg px-2 py-1.5 selected:bg-accent"
+          itemClass="min-h-9 flex-row items-center gap-2 rounded-lg px-2 py-1.5 focus:bg-accent"
           renderItem={(entry) => {
             const row = rows().get(entry.id);
             return (

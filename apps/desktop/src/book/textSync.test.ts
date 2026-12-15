@@ -1,5 +1,5 @@
 import { expect, test } from "nsh/test";
-import { TextSync } from "./textSync.ts";
+import { debounced, finishSaves, TextSync } from "./textSync.ts";
 
 /** A server that holds one text and merges by appending what the base lacked (enough to see merges). */
 function server(initial: string) {
@@ -53,4 +53,52 @@ test("a change from elsewhere shows only while nothing typed is unsaved; a merge
   expect(sync.text).toBe("雨停了。夜里");
   await sync.flush();
   expect(shown).toEqual(["雨停了。", "雨停了。风起。夜里"]);
+});
+
+test("a save that fails is not retried until the writer types again, and says so", async () => {
+  let fail = true;
+  const saves: string[] = [];
+  const states: boolean[] = [];
+  const save = async (_base: string, text: string) => {
+    saves.push(text);
+    if (fail) throw new Error("NoBookOpen");
+    return text;
+  };
+  const sync = new TextSync("", save, () => {}, 1000, (failed) => states.push(failed));
+  sync.edit("夜");
+  await sync.flush();
+  expect(saves).toEqual(["夜"]);
+  expect(states).toEqual([true]);
+  fail = false;
+  sync.edit("夜里");
+  await sync.flush();
+  expect(saves).toEqual(["夜", "夜里"]);
+  expect(states).toEqual([true, false]);
+});
+
+test("typing during a save that merged a change from elsewhere keeps that change", async () => {
+  const s = server("雨。");
+  let open: () => void = () => {};
+  s.state.gate = new Promise((resolve) => (open = resolve));
+  const sync = new TextSync("雨。", s.save, () => {}, 1000);
+  s.state.text = "雨。风起。";
+  sync.edit("雨。夜里");
+  const first = sync.flush();
+  sync.edit("雨。夜里很静");
+  open();
+  await first;
+  await sync.flush();
+  expect(s.state.text).toBe("雨。风起。夜里很静");
+});
+
+test("finishSaves runs every save still waiting on a pause", async () => {
+  const s = server("");
+  const sync = new TextSync("", s.save, () => {}, 60_000);
+  sync.edit("夜");
+  const later = debounced(60_000);
+  const renames: string[] = [];
+  later(async () => void renames.push("照夜"));
+  await finishSaves();
+  expect(s.state.text).toBe("夜");
+  expect(renames).toEqual(["照夜"]);
 });

@@ -215,6 +215,9 @@ test("history: the chapter's versions in place of its text, left with 回到正�
   await app.press("id:create-book");
   await app.waitFor("id:chapter-text", { timeout: 10000 });
   await app.type("id:chapter-title", "夜雨入城");
+  // Opened from the table of contents, the chapter starts at its top; the caret then follows the typing.
+  await app.waitFor("label:第一章 夜雨入城", { timeout: 10000 });
+  await app.press("label:第一章 夜雨入城");
   await app.type("id:chapter-text", "雨是从黄昏开始下的。\n沈砚把斗笠压得更低些。");
   await app.waitUntil(() => app.texts().includes("本章 19 字"), { timeout: 10000 });
 
@@ -228,6 +231,9 @@ test("history: the chapter's versions in place of its text, left with 回到正�
   if (app.enabled("id:history-restore")) throw new Error("the current version cannot be restored over itself");
   await app.press("id:history-exit");
   await app.waitFor("id:chapter-text", { timeout: 10000 });
+  // Back in the text, the caret is where the writer left it.
+  await app.type("id:chapter-text", "雨很大。");
+  await app.waitUntil(() => app.value("id:chapter-text") === "雨是从黄昏开始下的。\n沈砚把斗笠压得更低些。雨很大。", { timeout: 10000 });
 });
 
 test("回收站: a deleted chapter is listed with where it was, and 恢复 puts it back", async () => {
@@ -264,4 +270,57 @@ test("回收站: a deleted chapter is listed with where it was, and 恢复 puts 
   await shows("已恢复");
   await app.press("id:toast-action");
   await app.waitUntil(() => app.value("id:chapter-title") === "旧城", { timeout: 10000 });
+});
+
+test("opening another book shows that book, and what was just typed in the last one is kept", async () => {
+  if (!dataDir) throw new Error("set BUNSHO_DATA_DIR to a throwaway folder");
+  const app = await open("./App.tsx", { network: "live" });
+  const create = async (title: string) => {
+    await app.waitFor("id:new-title", { timeout: 20000 });
+    await app.type("id:new-title", title);
+    await app.clear("id:new-path");
+    await app.type("id:new-path", `${dataDir}/${title}.bunsho`);
+    await app.press("id:create-book");
+  };
+  await app.waitFor("id:new-book", { timeout: 20000 });
+  await app.press("id:new-book");
+  await create("甲书");
+  await app.waitFor("id:chapter-text", { timeout: 10000 });
+  await app.type("id:chapter-title", "甲章");
+
+  await app.keyboard.press("mod+n");
+  await create("乙书");
+  await app.waitUntil(() => app.value("id:chapter-title") === "", { timeout: 10000 });
+  await app.type("id:chapter-title", "乙章");
+  await app.waitFor("label:第一章 乙章", { timeout: 10000 });
+
+  await app.window("book").pressClose();
+  await app.press("id:cover-甲书");
+  await app.waitUntil(() => app.value("id:chapter-title") === "甲章", { timeout: 10000 });
+});
+
+test("the page follows the caret: typing past the bottom, and a jump to a hit near the end", async () => {
+  if (!dataDir) throw new Error("set BUNSHO_DATA_DIR to a throwaway folder");
+  const app = await open("./App.tsx", { network: "live" });
+  await app.waitFor("id:new-book", { timeout: 20000 });
+  await app.press("id:new-book");
+  await app.type("id:new-title", "长章");
+  await app.clear("id:new-path");
+  await app.type("id:new-path", `${dataDir}/长章.bunsho`);
+  await app.press("id:create-book");
+  await app.waitFor("id:chapter-text", { timeout: 10000 });
+  const scrolled = () => (app.layout("id:chapter-text")?.y ?? 0) < 0;
+
+  await app.type("id:chapter-text", "雨是从黄昏开始下的。\n".repeat(60) + "城门口站着画师。");
+  await app.waitUntil(scrolled, { timeout: 10000 });
+
+  await app.press("id:new-chapter");
+  await app.waitFor("text:第二章", { timeout: 10000 });
+  await app.waitUntil(() => !scrolled(), { timeout: 10000 });
+  await app.keyboard.press("mod+k");
+  await app.type("id:palette >> nth=0", "画师");
+  await app.waitFor("text:城门口站着画师。", { timeout: 10000 });
+  await app.press("text:城门口站着画师。");
+  await app.waitUntil(() => (app.value("id:chapter-text") ?? "").length > 500, { timeout: 10000 });
+  await app.waitUntil(scrolled, { timeout: 10000 });
 });

@@ -4,6 +4,7 @@ import { Input } from "nsh/base";
 import { call } from "../client.ts";
 import { useText } from "./ChapterEditor.tsx";
 import { chineseNumber } from "./format.ts";
+import { debounced } from "./textSync.ts";
 
 function VolumeSection(props: { volume: PlanVolume }) {
   const title = useText(props.volume.id, "title");
@@ -36,11 +37,10 @@ function VolumeSection(props: { volume: PlanVolume }) {
 export function HomePage(props: { plan: Plan }) {
   const synopsis = useText(SYNOPSIS, "text");
   const title = signal(props.plan.title);
-  let timer: number | undefined;
+  const later = debounced();
   const rename = (value: string) => {
     title.set(value);
-    clearTimeout(timer);
-    timer = setTimeout(() => void call((c) => c.RenameBook({ title: value.trim() })), 400);
+    later(() => call((c) => c.RenameBook({ title: value.trim() })));
   };
   return (
     <View class="flex-1">

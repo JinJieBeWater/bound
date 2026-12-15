@@ -1,6 +1,6 @@
 import type { LoreEntry, OpenedBook, Plan, PlanChapter, PlanUpdate, PlanVolume, SearchHit } from "@bunsho/contracts";
 import { Button as Press } from "nsh/base";
-import { computed, effect, Scroll, signal, Text, View } from "nsh";
+import { computed, effect, Scroll, signal, Text, untracked, View } from "nsh";
 import { Menu } from "nsh/desktop";
 import { call, watch } from "../client.ts";
 import { Button } from "../ui/button.tsx";
@@ -69,11 +69,25 @@ export function BookWindow(props: BookWindowProps) {
   });
   const openLore = (id: string) => {
     props.setTrash(false);
+    props.setHistory(false);
     view.set({ kind: "lore", id });
   };
+  // History is a chapter's: asked for on another page, it shows the chapter being written; 回收站 takes its place.
+  effect(() => {
+    if (props.history()) untracked(() => {
+      props.setTrash(false);
+      view.set({ kind: "chapter" });
+    });
+  });
+  effect(() => {
+    if (props.trash()) untracked(() => props.setHistory(false));
+  });
   const place = signal<Place | undefined>(undefined);
   const loaded = signal(false);
+  // Where the caret last was in each chapter, for an editor built again (back from history, a lore page, home).
+  const carets = new Map<string, number>();
   void readPlace(props.book.id).then((saved) => {
+    if (saved !== undefined) carets.set(saved.chapter, saved.caret);
     place.set(saved);
     loaded.set(true);
   });
@@ -85,6 +99,7 @@ export function BookWindow(props: BookWindowProps) {
     return all.find((c) => c.id === place()?.chapter) ?? all[0];
   });
   const setPlace = (chapter: string, caret: number) => {
+    carets.set(chapter, caret);
     view.set({ kind: "chapter" });
     if (place()?.chapter === chapter) jumps.update((n) => n + 1);
     place.set({ chapter, caret });
@@ -94,13 +109,15 @@ export function BookWindow(props: BookWindowProps) {
     props.setTrash(false);
     view.set({ kind: "chapter" });
     if (current()?.id !== chapter) props.setHistory(false);
-    place.set({ chapter, caret: 0 });
-    void writePlace(props.book.id, { chapter, caret: 0 });
+    const caret = carets.get(chapter) ?? 0;
+    place.set({ chapter, caret });
+    void writePlace(props.book.id, { chapter, caret });
   };
   let caretTimer: number | undefined;
   const caretMoved = (caret: number) => {
     const chapter = current()?.id;
     if (chapter === undefined) return;
+    carets.set(chapter, caret);
     clearTimeout(caretTimer);
     caretTimer = setTimeout(() => void writePlace(props.book.id, { chapter, caret }), 500);
   };
@@ -112,7 +129,10 @@ export function BookWindow(props: BookWindowProps) {
     const p = plan();
     if (p === undefined) return;
     const place = placeOf(p, lore() ?? [], hit.doc);
-    if (place.kind === "home") return view.set({ kind: "home" });
+    if (place.kind === "home") {
+      props.setHistory(false);
+      return view.set({ kind: "home" });
+    }
     if (place.kind === "lore") return openLore(hit.doc);
     if (hit.part !== "text") return open(hit.doc);
     void call((c) => c.ReadDocuments({ docs: [hit.doc] })).then(([doc]) => {
@@ -205,6 +225,7 @@ export function BookWindow(props: BookWindowProps) {
             testID="book-title"
             onPress={() => {
               props.setTrash(false);
+              props.setHistory(false);
               view.set({ kind: "home" });
             }}
             class={`mx-2 mb-2 rounded-md px-2 py-1 hover:bg-sidebar-accent/60 ${view().kind === "home" ? "bg-sidebar-accent" : ""}`}
@@ -250,6 +271,7 @@ export function BookWindow(props: BookWindowProps) {
           {(p) => (
             <TrashPage
               plan={p}
+              lore={lore}
               onRestored={(id, kind) => {
                 if (kind === "chapter") toast({ text: "已恢复", action: { label: "打开", run: () => open(id) } });
                 else toast({ text: "已恢复" });
@@ -277,7 +299,7 @@ export function BookWindow(props: BookWindowProps) {
             <Each of={[`${chapter().id}:${jumps()}`]} key={(id) => id}>
               {() => <ChapterEditor
                   chapter={chapter()}
-                  caret={place()?.chapter === chapter().id ? place()?.caret : undefined}
+                  caret={carets.get(chapter().id)}
                   onCaret={caretMoved}
                   lore={lore() ?? []}
                   onSearch={(text) => props.setPalette(text)}

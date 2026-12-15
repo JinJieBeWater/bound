@@ -2,6 +2,7 @@ import type { OpenedBook } from "@bunsho/contracts";
 import { effect, mount, signal, Text, View } from "nsh";
 import { Application, Menu, Window } from "nsh/desktop";
 import { call, connect } from "./src/client.ts";
+import { finishSaves } from "./src/book/textSync.ts";
 import { startServer, type RunningServer } from "./src/server.ts";
 import { BookWindow } from "./src/book/BookWindow.tsx";
 import { Shelf } from "./src/shelf/Shelf.tsx";
@@ -26,13 +27,27 @@ function App() {
       ready.set(true);
     })
     .catch((error: unknown) => failure.set(`服务启动失败：${String(error)}`));
+  Application.on("quitRequest", () => void finishSaves().finally(() => Application.quit()));
   Application.on("quit", () => server?.stop());
 
+  // The server holds one book: what is typed in the open one is saved before another opens.
   const openBook = (path: string) =>
-    void call((c) => c.OpenBook({ path })).then((opened) => {
-      book.set(opened);
-      shelfOpen.set(false);
-    });
+    finishSaves()
+      .then(() => call((c) => c.OpenBook({ path })))
+      .then((opened) => {
+        book.set(opened);
+        shelfOpen.set(false);
+      });
+  const closeBook = () => {
+    const saved = finishSaves();
+    book.set(null);
+    void saved.then(() => call((c) => c.CloseBook()));
+    showShelf();
+  };
+  // The server closed the book when it moved the file to the Trash.
+  const trashed = (path: string) => {
+    if (book()?.path === path) book.set(null);
+  };
   const showShelf = () => shelfOpen.set(true);
   const newBook = () => {
     showShelf();
@@ -79,7 +94,7 @@ function App() {
     <>
       <Window id="shelf" title="书架" open={shelfOpen()} onOpenChange={(e) => shelfOpen.set(e.open)} defaultSize={{ width: 1040, height: 720 }} restoreBounds>
         <If when={ready()} else={<Status text={failure() || "正在启动…"} />}>
-          <Shelf onOpen={openBook} creating={creating} setCreating={creating.set} />
+          <Shelf onOpen={openBook} onTrashed={trashed} creating={creating} setCreating={creating.set} />
         </If>
       </Window>
       <If when={book()}>
@@ -91,12 +106,11 @@ function App() {
             titleBar={{ style: "hidden" }}
             restoreBounds
             onOpenChange={(e) => {
-              if (e.open) return;
-              book.set(null);
-              void call((c) => c.CloseBook());
-              showShelf();
+              if (!e.open) closeBook();
             }}
           >
+            <Each of={[open().id]} key={(id) => id}>
+              {() => (
             <BookWindow
               book={open()}
               sidebar={sidebar}
@@ -114,6 +128,8 @@ function App() {
                 { id: "trash", label: "回收站", run: () => trash.set(true) },
               ]}
             />
+              )}
+            </Each>
           </Window>
         )}
       </If>

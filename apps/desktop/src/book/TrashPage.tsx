@@ -28,9 +28,9 @@ function Section(props: { title: string; children: JSX.Element }) {
 }
 
 /** 回收站 (T3 Code's archived list): what was deleted, by kind, each with when and where it was, and 恢复. */
-export function TrashPage(props: { plan: () => Plan; onRestored: (id: string, kind: "chapter" | "volume" | "lore") => void }) {
-  // Read again on every change to the plan: a delete, or its 撤销, while the page is open.
-  const trash = resource(props.plan, () => call((c) => c.ListTrash()), { initialValue: { volumes: [], chapters: [], lore: [] } as Trash });
+export function TrashPage(props: { plan: () => Plan; lore: () => unknown; onRestored: (id: string, kind: "chapter" | "volume" | "lore") => void }) {
+  // Read again on every change to the plan or the lore: a delete, or its 撤销, while the page is open.
+  const trash = resource(() => [props.plan(), props.lore()], () => call((c) => c.ListTrash()), { initialValue: { volumes: [], chapters: [], lore: [] } as Trash });
   const now = new Date();
   const volumeName = (id: string) => {
     const live = props.plan().volumes.find((v) => v.id === id);

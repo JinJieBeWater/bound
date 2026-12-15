@@ -6,24 +6,27 @@ import { call } from "../client.ts";
 import { Button } from "../ui/button.tsx";
 import { Dialog } from "../ui/dialog.tsx";
 import { Input } from "../ui/input.tsx";
+import { createToaster } from "../ui/toast.tsx";
 
 export interface ShelfProps {
   /** Open the book at `path` in the book window. */
-  onOpen: (path: string) => void;
+  onOpen: (path: string) => Promise<void>;
+  /** The book at `path` went to the Trash; the server closed it if it was open. */
+  onTrashed: (path: string) => void;
   /** Set by the app's ⌘N: show the new-book dialog. */
   creating: () => boolean;
   setCreating: (open: boolean) => void;
 }
 
 /** A cover: grey, the title set top to bottom, as shadcn's Avatar fallback is a muted square with text. */
-function Cover(props: { book: RecentBook; onOpen: () => void; onChanged: () => void }) {
+function Cover(props: { book: RecentBook; onOpen: () => void; onTrash: () => void; onChanged: () => void }) {
   const menu = () =>
     Menu.popup([
       { label: "在 Finder 中显示", onSelect: () => void call((c) => c.RevealBook({ path: props.book.path })) },
       { type: "separator" },
       props.book.missing
         ? { label: "从书架移除", onSelect: () => void call((c) => c.ForgetBook({ path: props.book.path })).then(props.onChanged) }
-        : { label: "移到废纸篓", onSelect: () => void call((c) => c.TrashBook({ path: props.book.path })).then(props.onChanged) },
+        : { label: "移到废纸篓", onSelect: props.onTrash },
     ]);
   return (
     <View class="w-[152px]">
@@ -68,11 +71,13 @@ function NewBook(props: { open: boolean; onClose: () => void; onOpen: (path: str
       })
       .catch((e: { _tag?: string }) => error.set(e._tag === "BookExists" ? "这个文件已经存在，换一个位置。" : "建不了这本书。"));
   const openExisting = () =>
-    call((c) => c.ChooseBook()).then((chosen) => {
-      if (chosen === null) return;
-      props.onClose();
-      props.onOpen(chosen);
-    });
+    void call((c) => c.ChooseBook())
+      .then((chosen) => {
+        if (chosen === null) return;
+        props.onClose();
+        props.onOpen(chosen);
+      })
+      .catch(() => error.set("打不开选择文件的窗口。"));
 
   return (
     <Dialog
@@ -119,15 +124,29 @@ function NewBook(props: { open: boolean; onClose: () => void; onOpen: (path: str
   );
 }
 
+const openFailure = (tag: string | undefined) =>
+  tag === "NotABook" ? "这不是 bunsho 的书。" : tag === "BookInUse" ? "这本书正在别处打开。" : "打不开这本书。";
+
 /** The shelf: every book opened before, newest first, and 新建书 last. */
 export function Shelf(props: ShelfProps) {
   const books = resource(() => call((c) => c.RecentBooks()), { initialValue: [] });
+  const { show, Toaster } = createToaster();
+  const open = (path: string) =>
+    void props.onOpen(path).catch((e: { _tag?: string }) => {
+      show({ text: openFailure(e._tag) });
+      books.refetch();
+    });
+  const trash = (path: string) =>
+    void call((c) => c.TrashBook({ path }))
+      .then(() => props.onTrashed(path))
+      .catch(() => show({ text: "移不到废纸篓。" }))
+      .finally(books.refetch);
   return (
     <View class="flex-1 bg-background">
       <View class="flex-1 items-center overflow-hidden">
         <View class="w-[900px] flex-row flex-wrap gap-x-6 gap-y-8 py-10">
           {books().map((book) => (
-            <Cover book={book} onOpen={() => props.onOpen(book.path)} onChanged={books.refetch} />
+            <Cover book={book} onOpen={() => open(book.path)} onTrash={() => trash(book.path)} onChanged={books.refetch} />
           ))}
           <Press
             testID="new-book"
@@ -139,7 +158,8 @@ export function Shelf(props: ShelfProps) {
           </Press>
         </View>
       </View>
-      <NewBook open={props.creating()} onClose={() => props.setCreating(false)} onOpen={props.onOpen} />
+      <NewBook open={props.creating()} onClose={() => props.setCreating(false)} onOpen={open} />
+      <Toaster />
     </View>
   );
 }

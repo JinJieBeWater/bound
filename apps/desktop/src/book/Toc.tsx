@@ -1,5 +1,5 @@
 import type { Plan, PlanChapter, PlanVolume } from "@bunsho/contracts";
-import { computed, signal, Text, View } from "nsh";
+import { computed, effect, signal, Text, View, type ViewRef } from "nsh";
 import { Button as Press, Input } from "nsh/base";
 import { watch } from "../client.ts";
 import { Icon } from "../ui/icon.tsx";
@@ -31,13 +31,21 @@ function AddRow(props: { label: string; testID: string; onPress: () => void }) {
 /** One volume's chapters: each its label and two grey lines of its outline; a chapter without text is grey. */
 function Chapters(props: { volume: PlanVolume; current: string | undefined; onOpen: (chapter: string) => void; onMenu: (chapter: PlanChapter) => void; onNew: () => void }) {
   const outlines = watch((c) => c.WatchOutlines({ volume: props.volume.id }));
-  const outlineOf = (id: string) => outlines()?.find((o) => o.id === id)?.outline ?? "";
+  const byId = computed(() => new Map(outlines()?.map((o) => [o.id, o.outline])));
+  const outlineOf = (id: string) => byId().get(id) ?? "";
+  // The chapter being written scrolls into the sidebar: on opening the book, and on a jump from search.
+  const rows = new Map<string, ViewRef>();
+  effect(() => {
+    const id = props.current;
+    if (id !== undefined) rows.get(id)?.reveal({ vertical: "nearest", animated: false });
+  });
   return (
     <>
     <Each of={props.volume.chapters} key={(c) => c.id}>
       {(chapter) => (
         <Press
           testID={`toc-${chapter().id}`}
+          ref={(node: ViewRef) => rows.set(chapter().id, node)}
           accessibilityLabel={chapterLabel(chapter())}
           onPress={() => props.onOpen(chapter().id)}
           onContextMenu={() => props.onMenu(chapter())}
