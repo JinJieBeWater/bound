@@ -210,7 +210,10 @@ const make = Effect.gen(function* () {
   });
 
   /** A submitted draft the writer is still reviewing, and one of its open changes. */
-  const decide = <E, R>(input: { draft: string; change: string }, act: (change: DraftChange, item: ItemRow, author: Author) => Effect.Effect<ChangeState, E, R>) =>
+  /** What a decision did: its state, and the chapter or lore entry an accepted proposal created. */
+  type Decision = { readonly state: ChangeState; readonly created?: string };
+
+  const decide = <E, R>(input: { draft: string; change: string }, act: (change: DraftChange, item: ItemRow, author: Author) => Effect.Effect<Decision, E, R>) =>
     lock.withPermits(1)(
       Effect.gen(function* () {
         const draft = yield* findDraft(input.draft);
@@ -219,19 +222,28 @@ const make = Effect.gen(function* () {
         if (change === undefined) return yield* new ChangeNotFound({ id: input.change });
         if (change.state === "open") {
           const item = (yield* sql<ItemRow>`SELECT * FROM draft_items WHERE id = ${Number.parseInt(input.change, 10)}`)[0]!;
-          const state = yield* act(change, item, { _tag: "Agent", agent: draft.agent });
-          yield* sql`INSERT INTO draft_decisions ${sql.insert({ draft: input.draft, change: input.change, state })}`;
+          const { state, created } = yield* act(change, item, { _tag: "Agent", agent: draft.agent });
+          yield* sql`INSERT INTO draft_decisions ${sql.insert({ draft: input.draft, change: input.change, state, created: created ?? null })}`;
         }
         return yield* settle(input.draft);
       }),
     );
 
-  /** Where an accepted new chapter goes: after its anchor, else at the end of the anchor's volume, else of the last volume. */
-  const placeFor = Effect.fnUntraced(function* (chapter: NewChapter) {
+  /**
+   * Where an accepted new chapter goes: after its anchor, or after the chapters this draft already added after that
+   * anchor (so proposals keep their order); else at the end of the anchor's volume, else of the last volume.
+   */
+  const placeFor = Effect.fnUntraced(function* (draft: string, itemId: number, chapter: NewChapter) {
     const { volumes } = yield* plan.get();
-    for (const volume of volumes) {
-      const at = volume.chapters.findIndex((c) => c.id === chapter.after);
-      if (at !== -1) return { volume: volume.id, index: at + 1 };
+    const earlier = yield* sql<{ created: string; payload: string }>`
+      SELECT d.created, i.payload FROM draft_decisions d JOIN draft_items i ON i.draft = d.draft AND CAST(i.id AS TEXT) = d.change
+      WHERE d.draft = ${draft} AND i.kind = 'chapter' AND d.created IS NOT NULL AND i.id < ${itemId} ORDER BY i.id`;
+    const siblings = earlier.filter((row) => (JSON.parse(row.payload) as NewChapter).after === chapter.after).map((row) => row.created);
+    for (const anchor of [...siblings.reverse(), chapter.after]) {
+      for (const volume of volumes) {
+        const at = volume.chapters.findIndex((c) => c.id === anchor);
+        if (at !== -1) return { volume: volume.id, index: at + 1 };
+      }
     }
     const volume = volumes.find((v) => v.id === chapter.volume) ?? volumes.at(-1);
     return volume && { volume: volume.id, index: volume.chapters.length };
@@ -245,26 +257,26 @@ const make = Effect.gen(function* () {
           const result = yield* manuscript
             .applyChange({ doc: change.doc, part: change.part, base, text: Prose.applyHunk(base, change.hunk), author })
             .pipe(Effect.catchTag("NoSuchDocument", () => Effect.succeed({ _tag: "Stale" } as const)));
-          return result._tag === "Saved" ? ("accepted" as const) : ("stale" as const);
+          return { state: result._tag === "Saved" ? "accepted" : "stale" } satisfies Decision;
         }
         if (change._tag === "NewChapter") {
-          const place = yield* placeFor(JSON.parse(item.payload!) as NewChapter);
-          if (place === undefined) return "stale" as const;
+          const place = yield* placeFor(input.draft, item.id, JSON.parse(item.payload!) as NewChapter);
+          if (place === undefined) return { state: "stale" } satisfies Decision;
           const id = yield* plan.createChapter(place);
           for (const part of ["title", "outline", "text"] as const) {
             if (change[part] !== "") yield* manuscript.applyChange({ doc: id, part, base: "", text: change[part], author });
           }
-          return "accepted" as const;
+          return { state: "accepted", created: id } satisfies Decision;
         }
         const id = yield* lore.create({ name: change.name, category: change.category, aliases: change.aliases });
         if (change.text !== "") yield* manuscript.applyChange({ doc: id, part: "text", base: "", text: change.text, author });
-        return "accepted" as const;
+        return { state: "accepted", created: id } satisfies Decision;
       }),
     );
   });
 
   const reject = Effect.fn("Drafts.reject")(function* (input: { draft: string; change: string }) {
-    return yield* decide(input, () => Effect.succeed("rejected" as const));
+    return yield* decide(input, () => Effect.succeed({ state: "rejected" } satisfies Decision));
   });
 
   /** Rejects every change still open, which closes the draft. */

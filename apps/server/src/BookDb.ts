@@ -69,7 +69,13 @@ const migrations = Migrator.fromRecord({
       payload TEXT
     )`;
     yield* sql`CREATE UNIQUE INDEX draft_edits ON draft_items (draft, doc, part) WHERE kind = 'edit'`;
-    yield* sql`CREATE TABLE draft_decisions (draft TEXT NOT NULL, change TEXT NOT NULL, state TEXT NOT NULL, PRIMARY KEY (draft, change))`;
+    yield* sql`CREATE TABLE draft_decisions (
+      draft TEXT NOT NULL,
+      change TEXT NOT NULL,
+      state TEXT NOT NULL,
+      created TEXT,
+      PRIMARY KEY (draft, change)
+    )`;
   }),
 });
 

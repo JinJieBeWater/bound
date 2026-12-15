@@ -91,6 +91,23 @@ describe("Drafts", () => {
     }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
 
+  it.effect("new chapters proposed after the same chapter keep their order when accepted one by one", () =>
+    Effect.gen(function* () {
+      const drafts = yield* Drafts;
+      const plan = yield* Plan;
+      const a = yield* addChapter("甲");
+      yield* addChapter("乙");
+      const id = yield* drafted((d, draft) =>
+        Effect.all(
+          ["一", "二", "三"].map((title) => d.proposeChapter({ draft, after: a, title, outline: "", text: "" })),
+          { discard: true },
+        ),
+      );
+      for (const change of ["1", "2", "3"]) yield* drafts.accept({ draft: id, change });
+      expect((yield* plan.get()).volumes.flatMap((v) => v.chapters.map((c) => c.title))).toEqual(["甲", "一", "二", "三", "乙"]);
+    }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
+  );
+
   it.effect("a new lore entry appears only when accepted; a rejected one never does", () =>
     Effect.gen(function* () {
       const drafts = yield* Drafts;

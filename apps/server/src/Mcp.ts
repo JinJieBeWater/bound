@@ -62,7 +62,7 @@ export const Tools = Toolkit.make(
   ),
   tool(
     "create_chapter",
-    "In a draft, proposes a new chapter right after chapter `after`, with its title, outline and text.",
+    "In a draft, proposes a new chapter right after chapter `after`, with its title, outline and text. Several new chapters after the same `after` go in the order you propose them.",
     Schema.Struct({ draft: Schema.String, after: Schema.String, title: Schema.String, outline: Schema.String, text: Schema.String }),
     Schema.String,
   ),
