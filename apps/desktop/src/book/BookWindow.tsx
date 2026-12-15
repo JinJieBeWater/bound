@@ -321,11 +321,12 @@ export function BookWindow(props: BookWindowProps) {
             onClose={() => confirming.set(undefined)}
             footer={
               <>
-                <Button variant="outline" onPress={() => confirming.set(undefined)}>
+                <Button variant="outline" size="sm" onPress={() => confirming.set(undefined)}>
                   取消
                 </Button>
                 <Button
                   variant="destructive"
+                  size="sm"
                   testID="confirm-delete"
                   onPress={() => {
                     confirming.set(undefined);

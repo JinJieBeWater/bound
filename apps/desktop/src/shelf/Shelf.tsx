@@ -92,10 +92,10 @@ function NewBook(props: { open: boolean; onClose: () => void; onOpen: (path: str
       }
       footer={
         <>
-          <Button variant="outline" onPress={props.onClose}>
+          <Button variant="outline" size="sm" onPress={props.onClose}>
             取消
           </Button>
-          <Button onPress={create} disabled={path() === ""} testID="create-book">
+          <Button size="sm" onPress={create} disabled={path() === ""} testID="create-book">
             新建
           </Button>
         </>

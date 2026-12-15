@@ -24,8 +24,10 @@ export function Dialog(props: DialogProps) {
               <Text class="text-sm text-muted-foreground">{props.description}</Text>
             </If>
           </View>
-          <View class="px-6">{props.children}</View>
-          <View class="flex-row items-center gap-2 p-6 pt-5">
+          <If when={props.children !== undefined}>
+            <View class="px-6 pb-6">{props.children}</View>
+          </If>
+          <View class="flex-row items-center gap-2 rounded-b-2xl border-t border-border bg-muted/72 px-6 py-4">
             {props.footerStart}
             <View class="flex-1" />
             {props.footer}
