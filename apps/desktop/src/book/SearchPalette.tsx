@@ -38,7 +38,8 @@ export interface SearchPaletteProps {
   query: string;
   commands: ReadonlyArray<PaletteCommand>;
   onClose: () => void;
-  onJump: (hit: SearchHit) => void;
+  /** Goes to `hit`, selecting its `length` characters in a chapter's text. */
+  onJump: (hit: SearchHit, length: number) => void;
   onListAll: (query: string, hits: ReadonlyArray<SearchHit>) => void;
 }
 
@@ -76,13 +77,13 @@ export function SearchPalette(props: SearchPaletteProps) {
       if (hit.part !== "text" && place.kind === "chapter") {
         if (seen.has(hit.doc)) continue;
         seen.add(hit.doc);
-        out.set(`ch:${hit.doc}`, { item: { id: `ch:${hit.doc}`, label: place.label, group: "章节" }, icon: FileText, detail: hit.snippet, run: () => props.onJump(hit) });
+        out.set(`ch:${hit.doc}`, { item: { id: `ch:${hit.doc}`, label: place.label, group: "章节" }, icon: FileText, detail: hit.snippet, run: () => props.onJump(hit, query().trim().length) });
       } else if (place.kind === "chapter") {
         const id = `tx:${hit.doc}:${hit.line}:${hit.column}`;
-        out.set(id, { item: { id, label: hit.snippet, group: `正文 · ${textCount} 处` }, icon: TextQuote, marked: true, meta: place.label, run: () => props.onJump(hit) });
+        out.set(id, { item: { id, label: hit.snippet, group: `正文 · ${textCount} 处` }, icon: TextQuote, marked: true, meta: place.label, run: () => props.onJump(hit, query().trim().length) });
       } else {
         const id = `ot:${hit.doc}:${hit.part}:${hit.line}:${hit.column}`;
-        out.set(id, { item: { id, label: hit.snippet, group: place.kind === "lore" ? "设定" : "卷与总纲" }, icon: TextQuote, marked: true, meta: place.label, run: () => props.onJump(hit) });
+        out.set(id, { item: { id, label: hit.snippet, group: place.kind === "lore" ? "设定" : "卷与总纲" }, icon: TextQuote, marked: true, meta: place.label, run: () => props.onJump(hit, query().trim().length) });
       }
     }
     // The palette shows a group's items together: order them 章节, 正文, 卷与总纲, 设定, then the commands.
@@ -173,7 +174,8 @@ export function SearchResults(props: {
   plan: Plan;
   query: string;
   hits: ReadonlyArray<SearchHit>;
-  onJump: (hit: SearchHit) => void;
+  /** Goes to `hit`, selecting its `length` characters in a chapter's text. */
+  onJump: (hit: SearchHit, length: number) => void;
   onBack: () => void;
 }) {
   // Esc from the query box too, which would otherwise keep the key.
@@ -215,7 +217,7 @@ export function SearchResults(props: {
             <Press
               onPress={() => {
                 chosen.set(keyOf(hit));
-                props.onJump(hit);
+                props.onJump(hit, query().trim().length);
               }}
               class={`mb-px rounded-md px-2.5 py-[7px] hover:bg-sidebar-accent/60 ${chosen() === keyOf(hit) ? "bg-sidebar-accent" : ""}`}
             >

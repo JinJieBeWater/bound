@@ -1,8 +1,9 @@
 import type { LoreEntry, PlanChapter, TextPart } from "@bunsho/contracts";
-import { cleanup, effect, Scroll, signal, Text, View, type Bounds, type ScrollRef } from "nsh";
-import { Input } from "nsh/base";
+import { cleanup, effect, Scroll, signal, Text, untracked, View, type Bounds, type ScrollRef } from "nsh";
+import { baseKeymap, createRichEditor, history, Input, redo, RichEditor, undo, type RichEditorSession } from "nsh/base";
 import { call, watch } from "../client.ts";
 import { chineseNumber, groupDigits } from "./format.ts";
+import { docOf, offsetOf, positionOf, schema, textOf } from "./paragraphs.ts";
 import { SelectionBar } from "./SelectionBar.tsx";
 import { TextSync } from "./textSync.ts";
 
@@ -44,8 +45,16 @@ export interface ChapterEditorProps {
   onOpenLore: (entry: string) => void;
   /** Where the caret was when the writer left this chapter, to put it back. */
   caret: number | undefined;
+  /** How many characters from the caret a search jump selects (its hit), 0 for none. */
+  select: number;
   onCaret: (at: number) => void;
 }
+
+const boxOf = (coords: unknown): Bounds | undefined => {
+  if (coords === null || typeof coords !== "object") return undefined;
+  const { x, y, width, height } = coords as { x: number; y: number; width: number; height: number };
+  return { origin: { x, y }, size: { width, height } };
+};
 
 /** The chapter as the writer writes it: its number and title, the outline under it, the text, and its word count. */
 export function ChapterEditor(props: ChapterEditorProps) {
@@ -53,31 +62,70 @@ export function ChapterEditor(props: ChapterEditorProps) {
   const outline = useText(props.chapter.id, "outline");
   const text = useText(props.chapter.id, "text");
   const height = signal(400);
-  // The selection in the text and where its caret is, for the bar over it; typing hides the bar.
+  // The selection in the text (offsets in it) and where it ends on the page, for the bar over it; typing hides the bar.
   const selection = signal({ start: 0, end: 0 });
   const caretAt = signal<Bounds | undefined>(undefined);
   const barHidden = signal(false);
+  const composing = signal(false);
   const selected = () => {
     const { start, end } = selection();
     return end > start ? (text.value() ?? "").slice(start, end) : "";
   };
-  // The text grows inside the page's scroll, not its own: the page scrolls so the caret stays in sight as the writer
-  // types. Only then: where NSH reports a caret set by code (on opening, a jump) can be far from where it is drawn.
+
+  // The text is paragraphs in a RichEditor as tall as they are, inside the page's scroll with the title and the
+  // outline: the page, not the editor, scrolls, to keep the caret in sight as the writer types and to bring a search
+  // hit to the middle.
   let page: ScrollRef | undefined;
   let offset = 0;
   let viewport = 0;
   let textTop = 0;
   let typed = false;
-  const follow = (caret: Bounds) => {
-    // A caret not laid out yet has an empty box.
-    if (page === undefined || viewport === 0 || caret.size.height === 0) return;
-    const top = textTop + caret.origin.y;
-    const end = top + caret.size.height;
-    const next = end > offset + viewport - 80 ? end - viewport + 80 : top < offset ? Math.max(0, top - 24) : offset;
-    if (next === offset) return;
-    offset = next;
+  const scrollTo = (next: number) => {
+    if (page === undefined || next === offset) return;
+    offset = Math.max(0, next);
     page.scrollTo({ y: offset, animated: false });
   };
+  const follow = (caret: Bounds) => {
+    if (viewport === 0 || caret.size.height === 0) return;
+    const top = textTop + caret.origin.y;
+    const end = top + caret.size.height;
+    if (end > offset + viewport - 80) scrollTo(end - viewport + 80);
+    else if (top < offset) scrollTo(top - 24);
+  };
+
+  let editor: RichEditorSession | undefined;
+  let shown = "";
+  const open = (initial: string) => {
+    shown = initial;
+    const anchor = positionOf(initial, props.caret ?? 0);
+    const head = positionOf(initial, (props.caret ?? 0) + props.select);
+    editor = createRichEditor({
+      schema,
+      doc: docOf(initial),
+      selection: { type: "text", anchor, head },
+      plugins: [history(), baseKeymap(), { plugin: "keymap", bindings: { "Mod-z": undo(), "Shift-Mod-z": redo() } }],
+    });
+    return editor;
+  };
+  cleanup(() => editor?.dispose());
+  // A change from elsewhere (a merge, an accepted draft, a restore) replaces what the editor holds.
+  effect(() => {
+    const value = text.value();
+    if (editor === undefined || value === undefined || value === shown) return;
+    shown = value;
+    editor.setContent(docOf(value));
+  });
+  // Once the text is laid out, the caret it opens at (a search hit's, the writer's last) comes into sight, mid-page.
+  let placed = false;
+  const place = () => {
+    if (placed || editor === undefined || viewport === 0) return;
+    const caret = boxOf(editor.coordsAtPos(positionOf(shown, props.caret ?? 0)));
+    if (caret === undefined) return;
+    placed = true;
+    const top = textTop + caret.origin.y;
+    if (top + caret.size.height > viewport - 80) scrollTo(top - viewport / 2);
+  };
+
   return (
     <View class="flex-1">
       <View desktop={{ windowDrag: true }} class="h-11" />
@@ -110,37 +158,49 @@ export function ChapterEditor(props: ChapterEditorProps) {
             class="mb-8 border-0 bg-transparent p-0 text-[13px] leading-5 text-muted-foreground"
           />
           <If when={text.value() !== undefined}>
-            <Input
+            <RichEditor
               testID="chapter-text"
-              multiline
+              editor={editor ?? open(untracked(() => text.value()) ?? "")}
               autoFocus
-              scrollbar={false}
-              value={text.value() ?? ""}
-              selectedRange={props.caret === undefined ? undefined : { start: props.caret }}
-              onChange={(e) => {
+              classes={{ content: "p-0", nodes: { paragraph: "mb-3.5 text-base leading-[30.4px] text-foreground" } }}
+              onChange={() => {
+                if (editor === undefined) return;
                 typed = true;
                 barHidden.set(true);
-                text.edit(e.value);
+                shown = textOf(editor.doc);
+                text.edit(shown);
               }}
               onSelectionChange={(e) => {
-                selection.set({ start: Math.min(e.start, e.end), end: Math.max(e.start, e.end) });
-                barHidden.set(false);
-                props.onCaret(e.end);
-              }}
-              onCaretMove={(e) => {
-                caretAt.set(e.pageBounds);
-                if (typed) follow(e.bounds);
+                if (editor === undefined) return;
+                const { from, to, head } = e.selection;
+                selection.set({ start: offsetOf(shown, from), end: offsetOf(shown, to) });
+                caretAt.set(boxOf(editor.pageCoordsAtPos(head)));
+                if (typed) {
+                  const caret = boxOf(editor.coordsAtPos(head));
+                  if (caret !== undefined) follow(caret);
+                }
                 typed = false;
+                if (!composing()) barHidden.set(false);
+                props.onCaret(offsetOf(shown, head));
               }}
-              onLayout={(e) => (textTop = e.bounds.origin.y)}
-              onContentSizeChange={(e) => height.set(Math.max(400, e.size.height))}
+              onCompositionChange={(e) => {
+                composing.set(e.composing);
+                if (e.composing) barHidden.set(true);
+              }}
+              onLayout={(e) => {
+                textTop = e.bounds.origin.y;
+                place();
+              }}
+              onContentSizeChange={(e) => {
+                height.set(Math.max(400, e.contentSize.height));
+                place();
+              }}
               style={{ height: height() }}
-              class="border-0 bg-transparent p-0 text-base leading-[30px] text-foreground"
             />
           </If>
         </View>
       </Scroll>
-      <If when={!barHidden() && selected() !== "" ? caretAt() : undefined}>
+      <If when={!barHidden() && !composing() && selected() !== "" ? caretAt() : undefined}>
         {(anchor) => (
           <SelectionBar
             selected={selected()}

@@ -42,6 +42,15 @@ test("the book window: write a chapter's title, outline and text, and find them 
   await app.type("id:chapter-outline", "陆衡设宴请沈砚，席间提起师父，试探他知道多少。");
   await app.type("id:chapter-text", "陆衡的宅子在城东，门口两盏灯笼。\n沈砚进门时，席已经摆好了。");
   await app.waitUntil(() => app.texts().includes("本章 25 字"), { timeout: 10000 });
+  // ⌘Z and ⇧⌘Z go through the editor's own history.
+  await app.type("id:chapter-text", "灯下无人。");
+  await app.waitUntil(() => (app.value("id:chapter-text") ?? "").includes("灯下无人。"), { timeout: 10000 });
+  await app.keyboard.press("mod+z");
+  await app.waitUntil(() => !(app.value("id:chapter-text") ?? "").includes("灯下无人。"), { timeout: 10000 });
+  await app.keyboard.press("shift+mod+z");
+  await app.waitUntil(() => (app.value("id:chapter-text") ?? "").includes("灯下无人。"), { timeout: 10000 });
+  await app.keyboard.press("mod+z");
+  await app.waitUntil(() => app.texts().includes("本章 25 字") && !(app.value("id:chapter-text") ?? "").includes("灯下无人。"), { timeout: 10000 });
   await app.setColorScheme("light");
   await app.window("book").screenshot(`${dataDir}/book.png`);
   await app.setColorScheme("dark");
@@ -50,7 +59,7 @@ test("the book window: write a chapter's title, outline and text, and find them 
   await app.window("book").pressClose();
   await app.press("id:cover-照夜");
   await app.waitFor("id:chapter-text", { timeout: 10000 });
-  await app.waitUntil(() => app.value("id:chapter-text") === "陆衡的宅子在城东，门口两盏灯笼。\n沈砚进门时，席已经摆好了。", { timeout: 10000 });
+  await app.waitUntil(() => app.value("id:chapter-text") === "陆衡的宅子在城东，门口两盏灯笼。沈砚进门时，席已经摆好了。", { timeout: 10000 });
   if (app.value("id:chapter-title") !== "夜宴") throw new Error(`title: ${app.value("id:chapter-title")}`);
 });
 
@@ -240,7 +249,7 @@ test("history: the chapter's versions in place of its text, left with 回到正�
   await app.waitFor("id:chapter-text", { timeout: 10000 });
   // Back in the text, the caret is where the writer left it.
   await app.type("id:chapter-text", "雨很大。");
-  await app.waitUntil(() => app.value("id:chapter-text") === "雨是从黄昏开始下的。\n沈砚把斗笠压得更低些。雨很大。", { timeout: 10000 });
+  await app.waitUntil(() => app.value("id:chapter-text") === "雨是从黄昏开始下的。沈砚把斗笠压得更低些。雨很大。", { timeout: 10000 });
 });
 
 test("回收站: a deleted chapter is listed with where it was, and 恢复 puts it back", async () => {
@@ -306,7 +315,7 @@ test("opening another book shows that book, and what was just typed in the last 
   await app.waitUntil(() => app.value("id:chapter-title") === "甲章", { timeout: 10000 });
 });
 
-test("the page follows the caret while typing, and a chapter opened again shows its text", async () => {
+test("the page follows the caret while typing, a chapter opened again shows its text, and a jump brings its hit to the middle", async () => {
   if (!dataDir) throw new Error("set BUNSHO_DATA_DIR and BUNSHO_BOOKS_DIR to one throwaway folder");
   const app = await open("./App.tsx", { network: "live" });
   await app.waitFor("id:new-book", { timeout: 20000 });
@@ -335,4 +344,16 @@ test("the page follows the caret while typing, and a chapter opened again shows 
     const t = text();
     return t !== null && t.y > 0;
   }, { timeout: 10000 });
+
+  // A jump to a hit near the end of the chapter scrolls the page to it.
+  await app.keyboard.press("mod+k");
+  await app.waitFor("id:palette", { timeout: 10000 });
+  await app.type("id:palette >> nth=0", "画师");
+  await app.waitFor("id:palette >> text:城门口站着画师。", { timeout: 10000 });
+  await app.press("id:palette >> text:城门口站着画师。");
+  await app.waitUntil(() => {
+    const t = text();
+    return t !== null && t.y < 0 && t.y + t.height <= 820;
+  }, { timeout: 10000 });
+  await app.window("book").screenshot(`${dataDir}/jump-far.png`);
 });

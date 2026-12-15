@@ -1,6 +1,6 @@
 import type { LoreEntry, OpenedBook, Plan, PlanChapter, PlanUpdate, PlanVolume, SearchHit } from "@bunsho/contracts";
 import { Button as Press } from "nsh/base";
-import { computed, effect, Scroll, signal, Text, untracked, View } from "nsh";
+import { computed, effect, keymap, Scroll, signal, Text, untracked, View } from "nsh";
 import { Menu } from "nsh/desktop";
 import { call, watch } from "../client.ts";
 import { Button } from "@/components/ui/button";
@@ -103,7 +103,10 @@ export function BookWindow(props: BookWindowProps) {
     const all = chapters();
     return all.find((c) => c.id === place()?.chapter) ?? all[0];
   });
-  const setPlace = (chapter: string, caret: number) => {
+  // The length of the hit a jump selects in the text it opens; any other opening selects nothing.
+  let selecting = 0;
+  const setPlace = (chapter: string, caret: number, length = 0) => {
+    selecting = length;
     carets.set(chapter, caret);
     view.set({ kind: "chapter" });
     if (place()?.chapter === chapter) jumps.update((n) => n + 1);
@@ -114,6 +117,7 @@ export function BookWindow(props: BookWindowProps) {
     props.setTrash(false);
     view.set({ kind: "chapter" });
     if (current()?.id !== chapter) props.setHistory(false);
+    selecting = 0;
     const caret = carets.get(chapter) ?? 0;
     place.set({ chapter, caret });
     void writePlace(props.book.id, { chapter, caret });
@@ -127,13 +131,20 @@ export function BookWindow(props: BookWindowProps) {
     caretTimer = setTimeout(() => void writePlace(props.book.id, { chapter, caret }), 500);
   };
 
+  // The text editor is a native view that takes key equivalents before the menu does: the menu's shortcuts for the
+  // book are bound here as well, over it.
+  keymap.bind("mod+k", () => props.setPalette(""), { overFocused: true, when: "always" });
+  for (const command of untracked(() => props.commands)) {
+    if (command.shortcut !== undefined) keymap.bind(command.shortcut, () => command.run(), { overFocused: true, when: "always" });
+  }
+
   const { toast: show, toaster: Toaster } = createToaster();
   // One toast at a time (a new one replaces it), with at most one action (撤销, 打开): its button is toast-action.
   const toast = (text: string, action?: { label: string; run: () => void }) =>
     void show(text, { id: "toast", testID: "toast", action: action && { label: action.label, onPress: action.run } });
 
   /** Goes to a search hit: the chapter (at the hit, in its text), the home page or the lore entry. */
-  const jump = (hit: SearchHit) => {
+  const jump = (hit: SearchHit, length: number) => {
     const p = plan();
     if (p === undefined) return;
     const place = placeOf(p, lore() ?? [], hit.doc);
@@ -146,7 +157,7 @@ export function BookWindow(props: BookWindowProps) {
     void call((c) => c.ReadDocuments({ docs: [hit.doc] })).then(([doc]) => {
       const caret = offsetOf(doc?.text ?? "", hit.line, hit.column);
       view.set({ kind: "chapter" });
-      setPlace(hit.doc, caret);
+      setPlace(hit.doc, caret, length);
     });
   };
 
@@ -316,6 +327,7 @@ export function BookWindow(props: BookWindowProps) {
               {() => <ChapterEditor
                   chapter={chapter()}
                   caret={carets.get(chapter().id)}
+                  select={selecting}
                   onCaret={caretMoved}
                   lore={lore() ?? []}
                   onSearch={(text) => props.setPalette(text)}
