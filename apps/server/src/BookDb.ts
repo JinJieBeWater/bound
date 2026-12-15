@@ -17,16 +17,13 @@ const migrations = Migrator.fromRecord({
   "1_book": Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* sql`CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`;
-    yield* sql`CREATE TABLE volumes (
-      id TEXT PRIMARY KEY,
-      position INTEGER NOT NULL,
-      extra INTEGER NOT NULL DEFAULT 0,
-      deleted_at TEXT
-    )`;
+    // A deleted volume or chapter keeps its position, so restoring it puts it back where it was.
+    yield* sql`CREATE TABLE volumes (id TEXT PRIMARY KEY, position INTEGER NOT NULL, deleted_at TEXT)`;
     yield* sql`CREATE TABLE chapters (
       id TEXT PRIMARY KEY,
       volume TEXT NOT NULL,
       position INTEGER NOT NULL,
+      extra INTEGER NOT NULL DEFAULT 0,
       words INTEGER NOT NULL DEFAULT 0,
       deleted_at TEXT
     )`;
@@ -115,7 +112,7 @@ const isBook = (client: SqlClient.SqlClient) =>
 const readMeta = (client: SqlClient.SqlClient) =>
   Effect.map(client<{ key: string; value: string }>`SELECT key, value FROM meta`, (rows) => new Map(rows.map((r) => [r.key, r.value])));
 
-/** Creates the book file with its tables, id and title; `file` must not exist. */
+/** Creates the book file with its tables, id, title and first volume; `file` must not exist. */
 export const create = Effect.fn("BookDb.create")(function* (file: string, title: string) {
   const fs = yield* FileSystem.FileSystem;
   if (yield* exists(fs, file)) return yield* new BookExists({ path: file });
@@ -128,6 +125,8 @@ export const create = Effect.fn("BookDb.create")(function* (file: string, title:
         { key: "id", value: crypto.randomUUID() },
         { key: "title", value: title },
       ])}`;
+      // Most web serials start without volumes: one untitled volume holds the chapters until the writer adds another.
+      yield* client`INSERT INTO volumes ${client.insert({ id: crypto.randomUUID(), position: 0 })}`;
     }),
   );
 });

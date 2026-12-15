@@ -7,7 +7,7 @@ import { ApplyChangeInput, ApplyResult, DocumentRef, NoSuchDocument } from "./ma
 import { ChangeNotFound, Draft, DraftNotFound, DraftReview, DraftSubmitted, EditNotApplicable } from "./drafts.ts";
 import { DiffSegment, Version, VersionNotFound, VersionRef } from "./history.ts";
 import { LoreEntry } from "./lore.ts";
-import { NotInPlan, PlanUpdate, Trash, VolumeNotEmpty } from "./plan.ts";
+import { ChapterOutline, NotInPlan, PlanUpdate, Trash, VolumeNotEmpty } from "./plan.ts";
 import { SearchHit } from "./search.ts";
 
 export const ServerInfo = Schema.Struct({ version: Schema.String });
@@ -65,26 +65,25 @@ export class AppRpcs extends RpcGroup.make(
 export class BookRpcs extends RpcGroup.make(
   /** The whole plan now; then one chapter after its title or text changes, or the whole plan after any other change. */
   Rpc.make("WatchPlan", { success: PlanUpdate, error: BunshoError, stream: true }),
+  /** The outlines of a volume's chapters, in order, now and after one changes. */
+  watch("WatchOutlines", { volume: Schema.String }, Schema.Array(ChapterOutline)),
   /** Returns the new volume's id; `index` defaults to the end. Titles are renamed through ApplyChange on part `title`. */
-  rpc(
-    "CreateVolume",
-    { title: Schema.optional(Schema.String), extra: Schema.optional(Schema.Boolean), index: Schema.optional(Schema.Number) },
-    Schema.String,
-  ),
-  rpc("SetVolumeExtra", { id: Schema.String, extra: Schema.Boolean }, Schema.Void),
+  rpc("CreateVolume", { title: Schema.optional(Schema.String), index: Schema.optional(Schema.Number) }, Schema.String),
   /** Moves an empty volume to the recycle bin. */
   rpc("DeleteVolume", { id: Schema.String }, Schema.Void),
   rpc("MoveVolume", { id: Schema.String, index: Schema.Number }, Schema.Void),
-  /** Returns the new chapter's id; it has no title yet. `index` defaults to the end of the volume. */
+  /**
+   * Returns the new chapter's id; it has no title yet. `index` defaults to the end of the volume. In a volume of
+   * only extras, the new chapter is an extra too.
+   */
   rpc("CreateChapter", { volume: Schema.String, index: Schema.optional(Schema.Number) }, Schema.String),
+  /** Makes a chapter an extra (番外), which takes no chapter number, or a numbered chapter again. */
+  rpc("SetChapterExtra", { id: Schema.String, extra: Schema.Boolean }, Schema.Void),
   rpc("MoveChapter", { id: Schema.String, volume: Schema.String, index: Schema.Number }, Schema.Void),
   /** Moves a chapter to the recycle bin. */
   rpc("DeleteChapter", { id: Schema.String }, Schema.Void),
   query("ListTrash", Trash),
-  /**
-   * Takes a volume, chapter or lore entry out of the recycle bin; a volume goes to the end of the book, a chapter to
-   * the end of its volume (which comes back with it).
-   */
+  /** Takes a volume, chapter or lore entry out of the recycle bin, back where it was; a chapter's deleted volume comes back with it. */
   rpc("RestoreDeleted", { id: Schema.String }, Schema.Void),
 
   /** A text now, and again after every write to it. */

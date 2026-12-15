@@ -59,10 +59,11 @@ export const RpcHandlers = BunshoRpcs.toLayer(
 
       WatchPlan: () => watch(Plan.useSync((plan) => plan.watch())),
       CreateVolume: (input) => book(Plan.use((plan) => plan.createVolume(input))),
-      SetVolumeExtra: (input) => book(Plan.use((plan) => plan.setVolumeExtra(input))),
+      WatchOutlines: (input) => watch(Plan.useSync((plan) => plan.watchOutlines(input))),
       DeleteVolume: (input) => book(Plan.use((plan) => plan.deleteVolume(input))),
       MoveVolume: (input) => book(Plan.use((plan) => plan.moveVolume(input))),
       CreateChapter: (input) => book(Plan.use((plan) => plan.createChapter(input))),
+      SetChapterExtra: (input) => book(Plan.use((plan) => plan.setChapterExtra(input))),
       MoveChapter: (input) => book(Plan.use((plan) => plan.moveChapter(input))),
       DeleteChapter: (input) => book(Plan.use((plan) => plan.deleteChapter(input))),
       ListTrash: () => book(Plan.use((plan) => plan.trash())),

@@ -2,24 +2,24 @@ import * as Schema from "effect/Schema";
 
 export const PlanChapter = Schema.Struct({
   id: Schema.String,
-  /** Its place among the chapters of non-extra volumes; null in an extra volume. */
+  /** Its place among the chapters that are not extras; null for an extra (番外). */
   number: Schema.NullOr(Schema.Number),
   title: Schema.String,
+  extra: Schema.Boolean,
   words: Schema.Number,
 });
 export type PlanChapter = typeof PlanChapter.Type;
 
 export const PlanVolume = Schema.Struct({
   id: Schema.String,
-  /** Its place among non-extra volumes; null for an extra volume (番外). */
+  /** Its place among the volumes that count; null for a volume whose chapters are all extras. */
   number: Schema.NullOr(Schema.Number),
   title: Schema.String,
-  extra: Schema.Boolean,
   chapters: Schema.Array(PlanChapter),
 });
 export type PlanVolume = typeof PlanVolume.Type;
 
-/** The book's table of contents. Outlines are not in it: read one with WatchDocument when it is shown. */
+/** The book's table of contents. Outlines are not in it: WatchOutlines reads a volume's when it is shown. */
 export const Plan = Schema.Struct({
   title: Schema.String,
   volumes: Schema.Array(PlanVolume),
@@ -33,6 +33,10 @@ export const PlanUpdate = Schema.Union([
   Schema.TaggedStruct("Chapter", { chapter: PlanChapter, words: Schema.Number }),
 ]);
 export type PlanUpdate = typeof PlanUpdate.Type;
+
+/** One chapter's outline, for a volume shown open in the table of contents. */
+export const ChapterOutline = Schema.Struct({ id: Schema.String, outline: Schema.String });
+export type ChapterOutline = typeof ChapterOutline.Type;
 
 /** What is in the recycle bin, most recently deleted first. A chapter in a deleted volume is listed too. */
 export const Trash = Schema.Struct({

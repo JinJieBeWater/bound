@@ -1,4 +1,4 @@
-import { NotInPlan, type Plan as PlanView, type PlanChapter, type PlanUpdate, type PlanVolume, type Trash, VolumeNotEmpty } from "@bunsho/contracts";
+import { type ChapterOutline, NotInPlan, type Plan as PlanView, type PlanChapter, type PlanUpdate, type PlanVolume, type Trash, VolumeNotEmpty } from "@bunsho/contracts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -19,14 +19,14 @@ const make = Effect.gen(function* () {
   const now = Effect.map(Clock.currentTimeMillis, (ms) => new Date(ms).toISOString());
 
   /** Volumes in the book, in order. */
-  const liveVolumes = sql<{ id: string; extra: number; title: string | null }>`
-    SELECT v.id, v.extra, t.body AS title FROM volumes v
+  const liveVolumes = sql<{ id: string; title: string | null }>`
+    SELECT v.id, t.body AS title FROM volumes v
     LEFT JOIN texts t ON t.doc = v.id AND t.part = 'title'
     WHERE v.deleted_at IS NULL ORDER BY v.position, v.id`;
 
   /** Chapters in the book's volumes, in order within each volume. */
-  const liveChapters = sql<{ id: string; volume: string; words: number; title: string | null }>`
-    SELECT c.id, c.volume, c.words, t.body AS title FROM chapters c
+  const liveChapters = sql<{ id: string; volume: string; extra: number; words: number; title: string | null }>`
+    SELECT c.id, c.volume, c.extra, c.words, t.body AS title FROM chapters c
     JOIN volumes v ON v.id = c.volume AND v.deleted_at IS NULL
     LEFT JOIN texts t ON t.doc = c.id AND t.part = 'title'
     WHERE c.deleted_at IS NULL ORDER BY c.position, c.id`;
@@ -40,15 +40,16 @@ const make = Effect.gen(function* () {
     const plan: PlanView = {
       title: titleRows[0]?.value ?? "",
       volumes: volumes.map((volume): PlanVolume => {
-        const extra = volume.extra === 1;
+        const rows = byVolume.get(volume.id) ?? [];
+        const onlyExtras = rows.length > 0 && rows.every((c) => c.extra === 1);
         return {
           id: volume.id,
-          number: extra ? null : ++volumeNumber,
+          number: onlyExtras ? null : ++volumeNumber,
           title: volume.title ?? "",
-          extra,
-          chapters: (byVolume.get(volume.id) ?? []).map((chapter): PlanChapter => {
+          chapters: rows.map((chapter): PlanChapter => {
             words += chapter.words;
-            return { id: chapter.id, number: extra ? null : ++chapterNumber, title: chapter.title ?? "", words: chapter.words };
+            const extra = chapter.extra === 1;
+            return { id: chapter.id, number: extra ? null : ++chapterNumber, title: chapter.title ?? "", extra, words: chapter.words };
           }),
         };
       }),
@@ -75,13 +76,28 @@ const make = Effect.gen(function* () {
     return row.volume;
   });
 
-  const volumeOrder = Effect.map(sql<{ id: string }>`SELECT id FROM volumes WHERE deleted_at IS NULL ORDER BY position, id`, (rows) =>
-    rows.map((r) => r.id),
-  );
-  const chapterOrder = (volume: string) =>
-    Effect.map(sql<{ id: string }>`SELECT id FROM chapters WHERE volume = ${volume} AND deleted_at IS NULL ORDER BY position, id`, (rows) =>
-      rows.map((r) => r.id),
-    );
+  type Slot = { readonly id: string; readonly deleted: number };
+
+  /** Every volume in order, the deleted ones in the places they had. */
+  const volumeSlots = sql<Slot>`SELECT id, deleted_at IS NOT NULL AS deleted FROM volumes ORDER BY position, id`;
+  /** Every chapter of a volume in order, the deleted ones in the places they had. */
+  const chapterSlots = (volume: string) =>
+    sql<Slot>`SELECT id, deleted_at IS NOT NULL AS deleted FROM chapters WHERE volume = ${volume} ORDER BY position, id`;
+  const live = (slots: ReadonlyArray<Slot>) => slots.filter((s) => s.deleted === 0).map((s) => s.id);
+  const chapterOrder = (volume: string) => Effect.map(chapterSlots(volume), live);
+
+  /**
+   * `slots` without `id`, then `id` put where `index` says among the slots not deleted; before the slot that is
+   * `index`th now, or after the last one at the end. Deleted slots keep their places, for restoring.
+   */
+  const insertAt = (slots: ReadonlyArray<Slot>, id: string, index: number | undefined) => {
+    const rest = slots.filter((s) => s.id !== id);
+    const alive = rest.filter((s) => s.deleted === 0);
+    const at = clampIndex(index, alive.length);
+    const before = alive[at];
+    const where = before === undefined ? (alive.length === 0 ? rest.length : rest.indexOf(alive.at(-1)!) + 1) : rest.indexOf(before);
+    return [...rest.slice(0, where).map((s) => s.id), id, ...rest.slice(where).map((s) => s.id)];
+  };
 
   const placeVolumes = (ids: ReadonlyArray<string>) =>
     Effect.forEach(ids, (id, position) => sql`UPDATE volumes SET position = ${position} WHERE id = ${id}`, { discard: true });
@@ -90,13 +106,12 @@ const make = Effect.gen(function* () {
       discard: true,
     });
 
-  const createVolume = Effect.fn("Plan.createVolume")(function* (input: { title?: string; extra?: boolean; index?: number }) {
+  const createVolume = Effect.fn("Plan.createVolume")(function* (input: { title?: string; index?: number }) {
     return yield* edit(
       Effect.gen(function* () {
         const id = crypto.randomUUID();
-        const order = yield* volumeOrder;
-        order.splice(clampIndex(input.index, order.length), 0, id);
-        yield* sql`INSERT INTO volumes ${sql.insert({ id, position: 0, extra: input.extra ? 1 : 0 })}`;
+        const order = insertAt(yield* volumeSlots, id, input.index);
+        yield* sql`INSERT INTO volumes ${sql.insert({ id, position: 0 })}`;
         yield* placeVolumes(order);
         if (input.title) yield* manuscript.writeText({ doc: id, part: "title" }, "volume", input.title);
         return id;
@@ -104,11 +119,11 @@ const make = Effect.gen(function* () {
     );
   });
 
-  const setVolumeExtra = Effect.fn("Plan.setVolumeExtra")(function* (input: { id: string; extra: boolean }) {
+  const setChapterExtra = Effect.fn("Plan.setChapterExtra")(function* (input: { id: string; extra: boolean }) {
     yield* edit(
       Effect.gen(function* () {
-        yield* findVolume(input.id);
-        yield* sql`UPDATE volumes SET extra = ${input.extra ? 1 : 0} WHERE id = ${input.id}`;
+        yield* findChapter(input.id);
+        yield* sql`UPDATE chapters SET extra = ${input.extra ? 1 : 0} WHERE id = ${input.id}`;
       }),
     );
   });
@@ -117,9 +132,7 @@ const make = Effect.gen(function* () {
     yield* edit(
       Effect.gen(function* () {
         yield* findVolume(input.id);
-        const order = (yield* volumeOrder).filter((id) => id !== input.id);
-        order.splice(clampIndex(input.index, order.length), 0, input.id);
-        yield* placeVolumes(order);
+        yield* placeVolumes(insertAt(yield* volumeSlots, input.id, input.index));
       }),
     );
   });
@@ -139,9 +152,12 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         yield* findVolume(input.volume);
         const id = crypto.randomUUID();
-        const order = yield* chapterOrder(input.volume);
-        order.splice(clampIndex(input.index, order.length), 0, id);
-        yield* sql`INSERT INTO chapters ${sql.insert({ id, volume: input.volume, position: 0 })}`;
+        const extras = yield* sql<{ n: number; extra: number }>`
+          SELECT count(*) AS n, coalesce(min(extra), 0) AS extra FROM chapters WHERE volume = ${input.volume} AND deleted_at IS NULL`;
+        // A volume of only extras is where extras go: its new chapter is one too.
+        const extra = extras[0]!.n > 0 && extras[0]!.extra === 1 ? 1 : 0;
+        const order = insertAt(yield* chapterSlots(input.volume), id, input.index);
+        yield* sql`INSERT INTO chapters ${sql.insert({ id, volume: input.volume, position: 0, extra })}`;
         yield* placeChapters(input.volume, order);
         return id;
       }),
@@ -153,9 +169,7 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         yield* findChapter(input.id);
         yield* findVolume(input.volume);
-        const order = (yield* chapterOrder(input.volume)).filter((id) => id !== input.id);
-        order.splice(clampIndex(input.index, order.length), 0, input.id);
-        yield* placeChapters(input.volume, order);
+        yield* placeChapters(input.volume, insertAt(yield* chapterSlots(input.volume), input.id, input.index));
       }),
     );
   });
@@ -191,12 +205,8 @@ const make = Effect.gen(function* () {
     return result;
   });
 
-  /** Puts a deleted volume back at the end of the book. */
-  const restoreVolume = Effect.fnUntraced(function* (id: string) {
-    const order = yield* volumeOrder;
-    yield* sql`UPDATE volumes SET deleted_at = NULL WHERE id = ${id}`;
-    yield* placeVolumes([...order, id]);
-  });
+  /** Deleted rows kept their places: restoring is clearing the mark. */
+  const restoreVolume = (id: string) => sql`UPDATE volumes SET deleted_at = NULL WHERE id = ${id}`;
 
   const restore = Effect.fn("Plan.restore")(function* (input: { id: string }) {
     const lore = yield* manuscript.locked(
@@ -214,11 +224,7 @@ const make = Effect.gen(function* () {
           FROM chapters c JOIN volumes v ON v.id = c.volume WHERE c.id = ${input.id}`)[0];
         if (chapter === undefined || (chapter.deleted === 0 && chapter.volume_deleted === 0)) return yield* new NotInPlan({ id: input.id });
         if (chapter.volume_deleted === 1) yield* restoreVolume(chapter.volume);
-        if (chapter.deleted === 1) {
-          const order = yield* chapterOrder(chapter.volume);
-          yield* sql`UPDATE chapters SET deleted_at = NULL WHERE id = ${input.id}`;
-          yield* placeChapters(chapter.volume, [...order, input.id]);
-        }
+        if (chapter.deleted === 1) yield* sql`UPDATE chapters SET deleted_at = NULL WHERE id = ${input.id}`;
       }),
     );
   });
@@ -253,7 +259,32 @@ const make = Effect.gen(function* () {
       }),
     ).pipe(Stream.interruptWhen(events.closed));
 
-  return { get, watch, createVolume, setVolumeExtra, moveVolume, deleteVolume, createChapter, moveChapter, deleteChapter, trash, restore };
+  /** The outlines of a volume's chapters, in order. */
+  const outlines = Effect.fn("Plan.outlines")(function* (input: { volume: string }) {
+    yield* findVolume(input.volume);
+    const rows = yield* sql<{ id: string; outline: string | null }>`
+      SELECT c.id, t.body AS outline FROM chapters c LEFT JOIN texts t ON t.doc = c.id AND t.part = 'outline'
+      WHERE c.volume = ${input.volume} AND c.deleted_at IS NULL ORDER BY c.position, c.id`;
+    return rows.map((row): ChapterOutline => ({ id: row.id, outline: row.outline ?? "" }));
+  });
+
+  return {
+    get,
+    watch,
+    outlines,
+    /** A volume's outlines now, and after a chapter's outline or the structure changes. */
+    watchOutlines: (input: { volume: string }) =>
+      events.watch(outlines(input), (e) => e._tag === "StructureChanged" || (e._tag === "Written" && e.kind === "chapter" && e.part === "outline")),
+    createVolume,
+    moveVolume,
+    deleteVolume,
+    createChapter,
+    setChapterExtra,
+    moveChapter,
+    deleteChapter,
+    trash,
+    restore,
+  };
 });
 
 /** The book's structure: volumes and chapters, their order and numbers, and the recycle bin (lore included). Titles go through Manuscript. */

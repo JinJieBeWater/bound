@@ -12,7 +12,7 @@ import type { DocKind } from "./Manuscript.ts";
 export type BookEvent =
   /** A text was written (a save, an accepted draft change, a restore). */
   | { readonly _tag: "Written"; readonly doc: string; readonly part: TextPart; readonly kind: DocKind }
-  /** Volumes or chapters were added, moved, deleted or restored, or a volume's extra flag changed. */
+  /** Volumes or chapters were added, moved, deleted or restored, or a chapter became an extra or stopped being one. */
   | { readonly _tag: "StructureChanged" }
   /** A lore entry was added, deleted, restored, or its category or aliases changed. */
   | { readonly _tag: "LoreChanged" }

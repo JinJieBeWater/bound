@@ -30,7 +30,7 @@ We need to be on the same page with terminology. When communicating, use this la
 
 - **book** is one novel's `.bunsho` file: volumes and chapters (ordered by integer position), lore entries (设定, filed under the writer's own category paths), and their texts.
 - **text** is one part of one document, addressed as `{ doc, part }`: a chapter's `title`, `outline` and `text`, a volume's `title` and `outline`, a lore entry's `title` (its name) and `text`, and the book's `synopsis` (总纲) and `agent-notes` (what the writer tells agents).
-- **chapter number** is a chapter's place among the chapters of non-extra volumes; it is computed, never stored.
+- **chapter number** is a chapter's place among the chapters that are not extras (番外, a flag on the chapter); it is computed, never stored. A volume holding only extras takes no volume number.
 - **outline** without a qualifier means a chapter outline (章纲).
 - **version** is a saved state of one text, kept automatically (the newest 20); **backup** is a copy of the whole book file in `<name>.backups/` beside it.
 - **recycle bin** holds deleted volumes, chapters and lore entries; nothing the writer deletes is gone.
