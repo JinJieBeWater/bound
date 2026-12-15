@@ -8,6 +8,7 @@ import * as Stream from "effect/Stream";
 import { HttpRouter } from "effect/http";
 import { RpcSerialization, RpcServer } from "effect/rpc";
 import { BunServices } from "@effect/platform-bun";
+import { History } from "./History.ts";
 import { Library } from "./Library.ts";
 import { Manuscript, Writer } from "./Manuscript.ts";
 import { Plan } from "./Plan.ts";
@@ -65,6 +66,11 @@ export const RpcHandlers = BunshoRpcs.toLayer(
 
       WatchDocument: (ref) => watch(Manuscript.useSync((manuscript) => manuscript.watch(ref))),
       ApplyChange: (input) => book(Manuscript.use((manuscript) => manuscript.applyChange({ ...input, author: Writer }))),
+
+      WatchVersions: (ref) => watch(History.useSync((history) => history.watchVersions(ref))),
+      TextAt: (input) => book(History.use((history) => history.textAt(input))),
+      Compare: (input) => book(History.use((history) => history.compare(input))),
+      RestoreVersion: (input) => book(History.use((history) => history.restore(input))),
     };
   }),
 );

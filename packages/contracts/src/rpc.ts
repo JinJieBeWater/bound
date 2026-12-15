@@ -3,6 +3,7 @@ import { Rpc, RpcGroup } from "effect/rpc";
 import { OpenedBook, RecentBook } from "./book.ts";
 import { BookExists, BookInUse, DatabaseFailed, NoBookOpen, NotABook, ServerFailure } from "./errors.ts";
 import { ApplyChangeInput, ApplyResult, DocumentRef, NoSuchDocument } from "./manuscript.ts";
+import { DiffSegment, Version, VersionNotFound, VersionRef } from "./history.ts";
 import { NotInPlan, PlanUpdate, Trash, VolumeNotEmpty } from "./plan.ts";
 
 export const ServerInfo = Schema.Struct({ version: Schema.String });
@@ -17,6 +18,7 @@ export const BunshoError = Schema.Union([
   NoSuchDocument,
   NotInPlan,
   VolumeNotEmpty,
+  VersionNotFound,
   DatabaseFailed,
   ServerFailure,
 ]);
@@ -77,6 +79,13 @@ export class BookRpcs extends RpcGroup.make(
   /** A text now, and again after every write to it. */
   watch("WatchDocument", DocumentRef.fields, Schema.String),
   rpc("ApplyChange", ApplyChangeInput.fields, ApplyResult),
+
+  /** A text's versions, newest first, now and after each new one. */
+  watch("WatchVersions", DocumentRef.fields, Schema.Array(Version)),
+  rpc("TextAt", { ...DocumentRef.fields, version: Schema.Number }, Schema.String),
+  rpc("Compare", { ...DocumentRef.fields, from: VersionRef, to: VersionRef }, Schema.Array(DiffSegment)),
+  /** Puts a version's text back as the writer's save; the text it replaces is kept as a version first. */
+  rpc("RestoreVersion", { ...DocumentRef.fields, version: Schema.Number }, ApplyResult),
 ) {}
 
 export const BunshoRpcs = AppRpcs.merge(BookRpcs);

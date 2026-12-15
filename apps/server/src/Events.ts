@@ -13,7 +13,9 @@ export type BookEvent =
   /** A text was written (a save, an accepted draft change, a restore). */
   | { readonly _tag: "Written"; readonly doc: string; readonly part: TextPart; readonly kind: DocKind }
   /** Volumes or chapters were added, moved, deleted or restored, or a volume's extra flag changed. */
-  | { readonly _tag: "StructureChanged" };
+  | { readonly _tag: "StructureChanged" }
+  /** A text got a new version. */
+  | { readonly _tag: "Versioned"; readonly doc: string; readonly part: TextPart };
 
 const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
