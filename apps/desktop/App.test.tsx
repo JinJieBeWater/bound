@@ -103,3 +103,34 @@ test("the table of contents: new chapters and volumes, deleting with 撤销 or a
   await shows("第二卷 · 京华");
   await app.window("book").screenshot(`${dataDir}/toc.png`);
 });
+
+test("设定: a lore entry under its category; the home page renames the book and holds the synopsis", async () => {
+  if (!dataDir) throw new Error("set BUNSHO_DATA_DIR to a throwaway folder");
+  const app = await open("./App.tsx", { network: "live" });
+  await app.waitFor("id:new-book", { timeout: 20000 });
+  await app.press("id:new-book");
+  await app.type("id:new-title", "照夜");
+  await app.clear("id:new-path");
+  await app.type("id:new-path", `${dataDir}/设定.bunsho`);
+  await app.press("id:create-book");
+  await app.waitFor("id:chapter-text", { timeout: 10000 });
+  const shows = (text: string) => app.waitUntil(() => app.texts().includes(text), { timeout: 10000 });
+
+  await app.press("id:tab-lore");
+  await app.press("id:new-lore");
+  await app.waitFor("id:lore-name", { timeout: 10000 });
+  await app.type("id:lore-name", "陆衡");
+  await app.type("id:lore-category", "人物");
+  await app.type("id:lore-aliases", "陆三");
+  await app.type("id:lore-text", "府衙通判，四十出头。沈砚师父当年的引荐人。");
+  await shows("人物");
+  await shows("陆三");
+  await app.window("book").screenshot(`${dataDir}/lore.png`);
+
+  await app.press("id:book-title");
+  await app.waitFor("id:home-title", { timeout: 10000 });
+  await app.type("id:home-title", "传");
+  await app.type("id:home-synopsis", "被逐出师门的沈砚为洗清弑师的罪名潜入京城。");
+  await shows("照夜传");
+  await app.window("book").screenshot(`${dataDir}/home.png`);
+});

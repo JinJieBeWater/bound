@@ -1,4 +1,5 @@
-import type { OpenedBook, Plan, PlanChapter, PlanUpdate, PlanVolume } from "@bunsho/contracts";
+import type { LoreEntry, OpenedBook, Plan, PlanChapter, PlanUpdate, PlanVolume } from "@bunsho/contracts";
+import { Button as Press } from "nsh/base";
 import { computed, effect, Scroll, signal, Text, View } from "nsh";
 import { Menu } from "nsh/desktop";
 import { call, watch } from "../client.ts";
@@ -9,6 +10,9 @@ import { chapterLabel, numbersShift, volumeLabel } from "./format.ts";
 import { Tabs } from "../ui/tabs.tsx";
 import { ChapterEditor } from "./ChapterEditor.tsx";
 import { readPlace, writePlace, type Place } from "./place.ts";
+import { HomePage } from "./HomePage.tsx";
+import { LorePage } from "./LorePage.tsx";
+import { LoreTab } from "./LoreTab.tsx";
 import { Toc } from "./Toc.tsx";
 
 /** The plan a stream of updates builds: the whole plan, then chapter rows replaced as they change. */
@@ -37,6 +41,15 @@ export function BookWindow(props: BookWindowProps) {
   });
 
   const tab = signal<"toc" | "lore">("toc");
+  /** What the main area shows: the chapter being written, a lore entry, or the book's home. */
+  const view = signal<{ kind: "chapter" } | { kind: "lore"; id: string } | { kind: "home" }>({ kind: "chapter" });
+  const lore = watch((c) => c.WatchLore());
+  const fresh = signal<string | undefined>(undefined);
+  const loreShown = computed(() => {
+    const v = view();
+    return v.kind === "lore" ? lore()?.find((e) => e.id === v.id) : undefined;
+  });
+  const openLore = (id: string) => view.set({ kind: "lore", id });
   const place = signal<Place | undefined>(undefined);
   const loaded = signal(false);
   void readPlace(props.book.id).then((saved) => {
@@ -51,6 +64,7 @@ export function BookWindow(props: BookWindowProps) {
     return all.find((c) => c.id === place()?.chapter) ?? all[0];
   });
   const open = (chapter: string) => {
+    view.set({ kind: "chapter" });
     place.set({ chapter, caret: 0 });
     void writePlace(props.book.id, { chapter, caret: 0 });
   };
@@ -63,6 +77,23 @@ export function BookWindow(props: BookWindowProps) {
   };
 
   const { show: toast, Toaster } = createToaster();
+
+  const newLore = () =>
+    void call((c) => c.CreateLore({ name: "", category: "" })).then((id) => {
+      fresh.set(id);
+      openLore(id);
+    });
+  const loreMenu = (entry: LoreEntry) =>
+    void Menu.popup([
+      {
+        label: "删除",
+        onSelect: () =>
+          void call((c) => c.DeleteLore({ id: entry.id })).then(() => {
+            if (view().kind === "lore") view.set({ kind: "chapter" });
+            toast({ text: `已删除「${entry.name || "未命名"}」`, action: { label: "撤销", run: () => restore(entry.id, false) } });
+          }),
+      },
+    ]);
 
   // Operations on the table of contents.
   const naming = signal<string | undefined>(undefined);
@@ -118,9 +149,13 @@ export function BookWindow(props: BookWindowProps) {
       <If when={props.sidebar()}>
         <View class="w-[300px] border-r border-sidebar-border bg-sidebar">
           <View desktop={{ windowDrag: true }} class="h-11" />
-          <Text testID="book-title" class="px-4 pb-3 pt-0.5 text-[15px] font-semibold text-sidebar-foreground">
-            {plan()?.title || props.book.title || "未命名"}
-          </Text>
+          <Press
+            testID="book-title"
+            onPress={() => view.set({ kind: "home" })}
+            class={`mx-2 mb-2 rounded-md px-2 py-1 hover:bg-sidebar-accent/60 ${view().kind === "home" ? "bg-sidebar-accent" : ""}`}
+          >
+            <Text class="text-[15px] font-semibold text-sidebar-foreground">{plan()?.title || props.book.title || "未命名"}</Text>
+          </Press>
           <Tabs
             class="mx-3 mb-3"
             value={tab()}
@@ -146,11 +181,22 @@ export function BookWindow(props: BookWindowProps) {
                 />
               )}
             </If>
+            <If when={tab() === "lore"}>
+              <LoreTab entries={lore() ?? []} current={view().kind === "lore" ? (view() as { id: string }).id : undefined} onOpen={openLore} onNew={newLore} onMenu={loreMenu} />
+            </If>
           </Scroll>
         </View>
       </If>
       <View class="flex-1">
-        <If when={loaded() ? current() : undefined}>
+        <If when={view().kind === "home" ? plan() : undefined}>{(p) => <HomePage plan={p()} />}</If>
+        <If when={loreShown()}>
+          {(entry) => (
+            <Each of={[entry().id]} key={(id) => id}>
+              {() => <LorePage entry={entry()} focusName={fresh() === entry().id} />}
+            </Each>
+          )}
+        </If>
+        <If when={loaded() && view().kind === "chapter" ? current() : undefined}>
           {(chapter) => (
             <Each of={[chapter().id]} key={(id) => id}>
               {() => <ChapterEditor chapter={chapter()} caret={place()?.chapter === chapter().id ? place()?.caret : undefined} onCaret={caretMoved} />}
