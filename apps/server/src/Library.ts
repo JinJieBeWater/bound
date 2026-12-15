@@ -1,4 +1,4 @@
-import { NoBookOpen, type OpenedBook } from "@bunsho/contracts";
+import { NoBookOpen, NotABook, type OpenedBook } from "@bunsho/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -58,8 +58,28 @@ const make = Effect.gen(function* () {
     yield* ScopedRef.set(opened, Effect.succeed(Option.none<Opened>()));
   });
 
+  /**
+   * A backup opens as a copy beside its book (`夜行 恢复 <time>.bunsho`): the book's next backups rotate the
+   * old ones away, and the writer goes on writing in what they opened.
+   */
+  const restoreCopy = Effect.fnUntraced(function* (file: string) {
+    const backups = path.dirname(file);
+    const fs = yield* FileSystem.FileSystem;
+    const name = `${path.basename(backups, ".backups")} 恢复 ${path.basename(file, ".bunsho")}`;
+    let copy = path.join(path.dirname(backups), `${name}.bunsho`);
+    for (let n = 2; yield* fs.exists(copy); n++) copy = path.join(path.dirname(backups), `${name} ${n}.bunsho`);
+    yield* fs.copyFile(file, copy);
+    return copy;
+  });
+
   const open = Effect.fn("Library.open")(function* (input: string) {
-    const file = path.resolve(input);
+    let file = path.resolve(input);
+    if (path.dirname(file).endsWith(".backups") && file.endsWith(".bunsho")) {
+      file = yield* restoreCopy(file).pipe(
+        Effect.provideContext(app),
+        Effect.mapError((e) => new NotABook({ path: file, reason: `复制不出这份备份：${e.message}` })),
+      );
+    }
     const now = Option.getOrUndefined(yield* ScopedRef.get(opened));
     if (now?.book.path === file) return now.book;
     // The new book opens before the old one closes, so a failed open leaves the old one open.

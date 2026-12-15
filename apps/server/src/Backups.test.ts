@@ -72,4 +72,27 @@ describe("Backups", () => {
       expect(kept.at(-1)).toBe(made.at(-1));
     }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
+
+  it.effect("opening a backup opens a copy beside the book, which keeps working when the book's backups rotate", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const library = yield* Library;
+      const { file } = yield* Book;
+      const doc = yield* addChapter("夜雨");
+      const service = yield* Backups;
+      yield* service.settled;
+      for (let i = 0; i < KEPT_BACKUPS; i++) {
+        yield* service.backup();
+        yield* TestClock.adjust("1 minute");
+      }
+      const [oldest] = yield* service.list();
+
+      const opened = yield* library.open(oldest!);
+      expect(opened.path).not.toContain(".backups/");
+      expect(opened.path.startsWith(file.replace(/\.bunsho$/, ""))).toBe(true);
+      expect(yield* fs.exists(opened.path)).toBe(true);
+      yield* library.use(Effect.flatMap(Manuscript, (m) => m.applyChange({ doc, part: "text", base: "", text: "雨。", author: Writer })));
+      expect(yield* library.use(Effect.flatMap(Manuscript, (m) => m.read({ doc, part: "text" })))).toBe("雨。");
+    }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
+  );
 });
