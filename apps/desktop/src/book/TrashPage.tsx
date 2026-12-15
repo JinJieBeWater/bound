@@ -6,10 +6,10 @@ import { deletedLabel, volumeLabel } from "./format.ts";
 
 function Row(props: { id: string; title: string; detail: string; onRestore: () => void }) {
   return (
-    <View class="flex-row items-center gap-3 border-b border-border px-4 py-3 last:border-b-0">
+    <View class="flex-row items-center gap-8 border-b border-border/50 px-4 py-3 last:border-b-0">
       <View class="flex-1">
         <Text class="text-sm font-medium text-foreground">{props.title || "未命名"}</Text>
-        <Text class="mt-0.5 text-xs text-muted-foreground">{props.detail}</Text>
+        <Text class="mt-1 text-xs text-muted-foreground">{props.detail}</Text>
       </View>
       <Button variant="outline" size="sm" testID={`restore-${props.title || props.id}`} onPress={props.onRestore}>
         恢复
@@ -20,9 +20,9 @@ function Row(props: { id: string; title: string; detail: string; onRestore: () =
 
 function Section(props: { title: string; children: JSX.Element }) {
   return (
-    <View class="mt-8">
-      <Text class="mb-2 text-[15px] font-semibold text-foreground">{props.title}</Text>
-      <View class="overflow-hidden rounded-xl border border-border bg-card">{props.children}</View>
+    <View class="mb-6">
+      <Text class="mb-2 px-4 text-sm font-semibold text-foreground">{props.title}</Text>
+      <View class="overflow-hidden rounded-xl border border-border/60 bg-card/40 shadow-xs">{props.children}</View>
     </View>
   );
 }
@@ -48,10 +48,10 @@ export function TrashPage(props: { plan: () => Plan; lore: () => unknown; onRest
     <View testID="trash" class="flex-1">
       <View desktop={{ windowDrag: true }} class="h-11" />
       <Scroll class="flex-1" contentClass="items-center">
-        <View class="w-[600px] pb-24 pt-3">
-          <Text class="text-[30px] font-semibold text-foreground">回收站</Text>
+        <View class="w-[640px] pb-12 pt-3">
+          <Text class="mb-5 px-4 text-base font-semibold text-foreground">回收站</Text>
           <If when={empty()}>
-            <Text class="mt-6 text-sm text-muted-foreground">没有删掉的东西。</Text>
+            <Text class="px-4 text-sm text-muted-foreground">没有删掉的东西。</Text>
           </If>
           <If when={trash().chapters.length > 0}>
             <Section title="章">
