@@ -61,23 +61,19 @@ export function ChapterEditor(props: ChapterEditorProps) {
     const { start, end } = selection();
     return end > start ? (text.value() ?? "").slice(start, end) : "";
   };
-  // The text grows inside the page's scroll, not its own: the page scrolls so the caret stays in sight.
+  // The text grows inside the page's scroll, not its own: the page scrolls so the caret stays in sight as the writer
+  // types. Only then: where NSH reports a caret set by code (on opening, a jump) can be far from where it is drawn.
   let page: ScrollRef | undefined;
   let offset = 0;
-  // Where the scroll area is in the window, measured when its layout changes, not on every caret move.
-  let area = { top: 0, height: 0 };
-  const measureArea = () =>
-    void page?.measure().then((m) => {
-      if (m !== null) area = { top: m.pagePosition.y, height: m.bounds.size.height };
-    });
+  let viewport = 0;
+  let textTop = 0;
+  let typed = false;
   const follow = (caret: Bounds) => {
     // A caret not laid out yet has an empty box.
-    if (page === undefined || area.height === 0 || caret.size.height === 0) return;
-    const bottom = area.top + area.height - 80;
-    const { y } = caret.origin;
-    const end = y + caret.size.height;
-    const by = end > bottom ? end - bottom : y < area.top ? y - area.top : 0;
-    const next = Math.max(0, offset + by);
+    if (page === undefined || viewport === 0 || caret.size.height === 0) return;
+    const top = textTop + caret.origin.y;
+    const end = top + caret.size.height;
+    const next = end > offset + viewport - 80 ? end - viewport + 80 : top < offset ? Math.max(0, top - 24) : offset;
     if (next === offset) return;
     offset = next;
     page.scrollTo({ y: offset, animated: false });
@@ -87,9 +83,11 @@ export function ChapterEditor(props: ChapterEditorProps) {
       <View desktop={{ windowDrag: true }} class="h-11" />
       <Scroll
         ref={(node: ScrollRef) => (page = node)}
-        onLayout={measureArea}
+        onLayout={(e) => (viewport = e.bounds.size.height)}
         onScroll={(e) => (offset = e.offset.y)}
-        class="flex-1" contentClass="items-center">
+        class="flex-1"
+        contentClass="items-center"
+      >
         <View class="w-[600px] pb-24 pt-11">
           <View class="mb-2 flex-row items-baseline gap-2">
             <Text class="text-2xl font-semibold text-foreground">
@@ -120,6 +118,7 @@ export function ChapterEditor(props: ChapterEditorProps) {
               value={text.value() ?? ""}
               selectedRange={props.caret === undefined ? undefined : { start: props.caret }}
               onChange={(e) => {
+                typed = true;
                 barHidden.set(true);
                 text.edit(e.value);
               }}
@@ -130,8 +129,10 @@ export function ChapterEditor(props: ChapterEditorProps) {
               }}
               onCaretMove={(e) => {
                 caretAt.set(e.pageBounds);
-                follow(e.pageBounds);
+                if (typed) follow(e.bounds);
+                typed = false;
               }}
+              onLayout={(e) => (textTop = e.bounds.origin.y)}
               onContentSizeChange={(e) => height.set(Math.max(400, e.size.height))}
               style={{ height: height() }}
               class="border-0 bg-transparent p-0 text-base leading-[30px] text-foreground"

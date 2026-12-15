@@ -307,7 +307,7 @@ test("opening another book shows that book, and what was just typed in the last 
   await app.waitUntil(() => app.value("id:chapter-title") === "甲章", { timeout: 10000 });
 });
 
-test("the page follows the caret: typing past the bottom, and a jump to a hit near the end", async () => {
+test("the page follows the caret while typing, and a chapter opened again shows its text", async () => {
   if (!dataDir) throw new Error("set BUNSHO_DATA_DIR to a throwaway folder");
   const app = await open("./App.tsx", { network: "live" });
   await app.waitFor("id:new-book", { timeout: 20000 });
@@ -317,18 +317,25 @@ test("the page follows the caret: typing past the bottom, and a jump to a hit ne
   await app.type("id:new-path", `${dataDir}/长章.bunsho`);
   await app.press("id:create-book");
   await app.waitFor("id:chapter-text", { timeout: 10000 });
-  const scrolled = () => (app.layout("id:chapter-text")?.y ?? 0) < 0;
+  const text = () => app.layout("id:chapter-text");
 
+  // The caret is at the end of the text: the text's bottom edge is on screen, not above it.
   await app.type("id:chapter-text", "雨是从黄昏开始下的。\n".repeat(60) + "城门口站着画师。");
-  await app.waitUntil(scrolled, { timeout: 10000 });
+  await app.waitUntil(() => {
+    const t = text();
+    return t !== null && t.y < 0 && t.y + t.height > 400 && t.y + t.height <= 820;
+  }, { timeout: 10000 });
 
+  // Opened again after the book was closed, the chapter starts at its top: its text is on screen.
   await app.press("id:new-chapter");
   await app.waitFor("text:第二章", { timeout: 10000 });
-  await app.waitUntil(() => !scrolled(), { timeout: 10000 });
-  await app.keyboard.press("mod+k");
-  await app.type("id:palette >> nth=0", "画师");
-  await app.waitFor("text:城门口站着画师。", { timeout: 10000 });
-  await app.press("text:城门口站着画师。");
+  await app.window("book").pressClose();
+  await app.press("id:cover-长章");
+  await app.waitFor("label:第一章", { timeout: 10000 });
+  await app.press("label:第一章");
   await app.waitUntil(() => (app.value("id:chapter-text") ?? "").length > 500, { timeout: 10000 });
-  await app.waitUntil(scrolled, { timeout: 10000 });
+  await app.waitUntil(() => {
+    const t = text();
+    return t !== null && t.y > 0;
+  }, { timeout: 10000 });
 });

@@ -33,11 +33,18 @@ function Chapters(props: { volume: PlanVolume; current: string | undefined; onOp
   const outlines = watch((c) => c.WatchOutlines({ volume: props.volume.id }));
   const byId = computed(() => new Map(outlines()?.map((o) => [o.id, o.outline])));
   const outlineOf = (id: string) => byId().get(id) ?? "";
-  // The chapter being written scrolls into the sidebar: on opening the book, and on a jump from search.
+  // The chapter being written scrolls into the sidebar: on opening the book, on a jump from search, and again once
+  // the outlines arrive and make the rows above it taller.
+  // Opening the book puts it mid-sidebar, the chapters to come below it; a click or a jump later moves the list only
+  // as far as it must.
   const rows = new Map<string, ViewRef>();
+  let shown: string | undefined;
   effect(() => {
+    byId();
     const id = props.current;
-    if (id !== undefined) rows.get(id)?.reveal({ vertical: "nearest", animated: false });
+    if (id === undefined) return;
+    rows.get(id)?.reveal({ vertical: shown === undefined || shown === id ? "center" : "nearest", animated: false });
+    shown = id;
   });
   return (
     <>
