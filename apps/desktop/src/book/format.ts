@@ -80,3 +80,12 @@ export const timeLabel = (at: Date) => `${pad(at.getHours())}:${pad(at.getMinute
 
 /** +1,042 字, −37 字. */
 export const deltaLabel = (delta: number) => `${delta < 0 ? "−" : "+"}${groupDigits(Math.abs(delta))} 字`;
+
+/** When something was deleted: 刚刚, 5 分钟前, 今天 17:32, 昨天 23:10, 12 月 3 日 — followed by 删除. */
+export function deletedLabel(at: Date, now: Date): string {
+  const minutes = Math.floor((now.getTime() - at.getTime()) / 60_000);
+  if (minutes < 1) return "刚刚删除";
+  if (minutes < 60) return `${minutes} 分钟前删除`;
+  const day = dayLabel(at, now);
+  return day === "今天" || day === "昨天" ? `${day} ${timeLabel(at)} 删除` : `${day}删除`;
+}

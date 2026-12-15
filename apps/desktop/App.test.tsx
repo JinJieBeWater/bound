@@ -229,3 +229,39 @@ test("history: the chapter's versions in place of its text, left with 回到正�
   await app.press("id:history-exit");
   await app.waitFor("id:chapter-text", { timeout: 10000 });
 });
+
+test("回收站: a deleted chapter is listed with where it was, and 恢复 puts it back", async () => {
+  if (!dataDir) throw new Error("set BUNSHO_DATA_DIR to a throwaway folder");
+  const app = await open("./App.tsx", { network: "live" });
+  await app.waitFor("id:new-book", { timeout: 20000 });
+  await app.press("id:new-book");
+  await app.type("id:new-title", "回收");
+  await app.clear("id:new-path");
+  await app.type("id:new-path", `${dataDir}/回收.bunsho`);
+  await app.press("id:create-book");
+  await app.waitFor("id:chapter-text", { timeout: 10000 });
+  const shows = (text: string) => app.waitUntil(() => app.texts().some((t) => t.includes(text)), { timeout: 10000 });
+  await app.press("id:new-chapter");
+  await app.waitFor("text:第二章", { timeout: 10000 });
+  await app.type("id:chapter-title", "旧城");
+  await app.waitFor("label:第二章 旧城", { timeout: 10000 });
+
+  await app.press("label:第一章");
+
+  await app.keyboard.press("mod+k");
+  await app.waitFor("id:palette", { timeout: 10000 });
+  await app.press("id:palette-cmd:trash");
+  await app.waitFor("id:trash", { timeout: 10000 });
+  await shows("没有删掉的东西。");
+  // A chapter deleted while the page is open shows up on it.
+  await app.rightClick("label:第二章 旧城");
+  await app.chooseMenuItem("删除");
+  // After a native context menu the test's window takes one press to become key again.
+  await app.press("id:tab-toc");
+  await shows("第一卷 · 刚刚删除");
+  await app.window("book").screenshot(`${dataDir}/trash.png`);
+  await app.press("id:restore-旧城");
+  await shows("已恢复");
+  await app.press("id:toast-action");
+  await app.waitUntil(() => app.value("id:chapter-title") === "旧城", { timeout: 10000 });
+});

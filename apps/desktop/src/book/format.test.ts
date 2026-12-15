@@ -1,5 +1,5 @@
 import { expect, test } from "nsh/test";
-import { chapterLabel, chapterRange, chineseNumber, dayLabel, deltaLabel, numbersShift, timeLabel, volumeLabel } from "./format.ts";
+import { chapterLabel, chapterRange, chineseNumber, dayLabel, deletedLabel, deltaLabel, numbersShift, timeLabel, volumeLabel } from "./format.ts";
 
 test("chapter numbers read as Chinese numerals", () => {
   const cases: Array<[number, string]> = [
@@ -36,4 +36,12 @@ test("a version's day, time and word change", () => {
   expect(timeLabel(new Date(2026, 11, 15, 7, 5))).toBe("07:05");
   expect(deltaLabel(1042)).toBe("+1,042 字");
   expect(deltaLabel(-37)).toBe("−37 字");
+});
+
+test("when something was deleted", () => {
+  const now = new Date(2026, 11, 15, 20, 5);
+  expect(deletedLabel(new Date(2026, 11, 15, 20, 4, 30), now)).toBe("刚刚删除");
+  expect(deletedLabel(new Date(2026, 11, 15, 19, 55), now)).toBe("10 分钟前删除");
+  expect(deletedLabel(new Date(2026, 11, 15, 17, 32), now)).toBe("今天 17:32 删除");
+  expect(deletedLabel(new Date(2026, 11, 3, 9, 0), now)).toBe("12 月 3 日删除");
 });

@@ -17,6 +17,7 @@ import { LoreTab } from "./LoreTab.tsx";
 import { hitsByChapter, offsetOf, placeOf } from "./search.ts";
 import { type PaletteCommand, SearchPalette, SearchResults } from "./SearchPalette.tsx";
 import { Toc } from "./Toc.tsx";
+import { TrashPage } from "./TrashPage.tsx";
 
 /** The plan a stream of updates builds: the whole plan, then chapter rows replaced as they change. */
 export function applyUpdate(plan: Plan | undefined, update: PlanUpdate): Plan | undefined {
@@ -40,6 +41,9 @@ export interface BookWindowProps {
   /** The chapter's history shows in place of its text. */
   history: () => boolean;
   setHistory: (on: boolean) => void;
+  /** 回收站 shows in the main area. */
+  trash: () => boolean;
+  setTrash: (on: boolean) => void;
 }
 
 /** One book's window: the sidebar (目录 | 设定) and the chapter being written. */
@@ -63,7 +67,10 @@ export function BookWindow(props: BookWindowProps) {
     const v = view();
     return v.kind === "lore" ? lore()?.find((e) => e.id === v.id) : undefined;
   });
-  const openLore = (id: string) => view.set({ kind: "lore", id });
+  const openLore = (id: string) => {
+    props.setTrash(false);
+    view.set({ kind: "lore", id });
+  };
   const place = signal<Place | undefined>(undefined);
   const loaded = signal(false);
   void readPlace(props.book.id).then((saved) => {
@@ -84,6 +91,7 @@ export function BookWindow(props: BookWindowProps) {
     void writePlace(props.book.id, { chapter, caret });
   };
   const open = (chapter: string) => {
+    props.setTrash(false);
     view.set({ kind: "chapter" });
     if (current()?.id !== chapter) props.setHistory(false);
     place.set({ chapter, caret: 0 });
@@ -195,7 +203,10 @@ export function BookWindow(props: BookWindowProps) {
           <View desktop={{ windowDrag: true }} class="h-11" />
           <Press
             testID="book-title"
-            onPress={() => view.set({ kind: "home" })}
+            onPress={() => {
+              props.setTrash(false);
+              view.set({ kind: "home" });
+            }}
             class={`mx-2 mb-2 rounded-md px-2 py-1 hover:bg-sidebar-accent/60 ${view().kind === "home" ? "bg-sidebar-accent" : ""}`}
           >
             <Text class="text-[15px] font-semibold text-sidebar-foreground">{plan()?.title || props.book.title || "未命名"}</Text>
@@ -235,22 +246,33 @@ export function BookWindow(props: BookWindowProps) {
         </View>
       </If>
       <View class="flex-1">
-        <If when={view().kind === "home" ? plan() : undefined}>{(p) => <HomePage plan={p()} />}</If>
-        <If when={loreShown()}>
+        <If when={props.trash() ? plan() : undefined}>
+          {(p) => (
+            <TrashPage
+              plan={p}
+              onRestored={(id, kind) => {
+                if (kind === "chapter") toast({ text: "已恢复", action: { label: "打开", run: () => open(id) } });
+                else toast({ text: "已恢复" });
+              }}
+            />
+          )}
+        </If>
+        <If when={!props.trash() && view().kind === "home" ? plan() : undefined}>{(p) => <HomePage plan={p()} />}</If>
+        <If when={props.trash() ? undefined : loreShown()}>
           {(entry) => (
             <Each of={[entry().id]} key={(id) => id}>
               {() => <LorePage entry={entry()} focusName={fresh() === entry().id} />}
             </Each>
           )}
         </If>
-        <If when={props.history() && view().kind === "chapter" ? current() : undefined}>
+        <If when={!props.trash() && props.history() && view().kind === "chapter" ? current() : undefined}>
           {(chapter) => (
             <Each of={[chapter().id]} key={(id) => id}>
               {() => <HistoryView chapter={chapter()} onExit={() => props.setHistory(false)} toast={toast} />}
             </Each>
           )}
         </If>
-        <If when={loaded() && !props.history() && view().kind === "chapter" ? current() : undefined}>
+        <If when={loaded() && !props.trash() && !props.history() && view().kind === "chapter" ? current() : undefined}>
           {(chapter) => (
             <Each of={[`${chapter().id}:${jumps()}`]} key={(id) => id}>
               {() => <ChapterEditor

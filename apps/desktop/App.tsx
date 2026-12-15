@@ -16,6 +16,7 @@ function App() {
   const sidebar = signal(true);
   const palette = signal<string | undefined>(undefined);
   const history = signal(false);
+  const trash = signal(false);
   let server: RunningServer | undefined;
 
   startServer((line) => console.log(`[server] ${line}`))
@@ -53,6 +54,7 @@ function App() {
             onSelect: newBook,
           },
           { label: "书架", shortcut: "shift+cmd+o", onSelect: showShelf },
+          { label: "回收站…", disabled: book() === null, onSelect: () => trash.set(true) },
           { type: "separator" },
           { role: "close" },
         ],
@@ -102,11 +104,14 @@ function App() {
               setPalette={palette.set}
               history={history}
               setHistory={history.set}
+              trash={trash}
+              setTrash={trash.set}
               commands={[
                 { id: "shelf", label: "书架", shortcut: "shift+mod+o", run: showShelf },
                 { id: "new-book", label: "新建书", shortcut: "mod+n", run: newBook },
                 { id: "sidebar", label: sidebar() ? "隐藏侧栏" : "显示侧栏", shortcut: "mod+b", run: () => sidebar.update((on) => !on) },
                 { id: "history", label: "历史版本", shortcut: "alt+mod+y", run: () => history.set(true) },
+                { id: "trash", label: "回收站", run: () => trash.set(true) },
               ]}
             />
           </Window>
