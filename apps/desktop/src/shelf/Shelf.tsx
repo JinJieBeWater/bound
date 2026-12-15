@@ -1,10 +1,11 @@
 import type { RecentBook } from "@bunsho/contracts";
-import { resource, Scroll, signal, Text, View } from "nsh";
+import { effect, resource, Scroll, signal, Text, untracked, View } from "nsh";
 import { Button as Press } from "nsh/base";
 import { Menu } from "nsh/desktop";
 import { call } from "../client.ts";
 import { Button } from "../ui/button.tsx";
 import { Dialog } from "../ui/dialog.tsx";
+import { Icon } from "../ui/icon.tsx";
 import { Input } from "../ui/input.tsx";
 import { createToaster } from "../ui/toast.tsx";
 
@@ -52,31 +53,53 @@ function Cover(props: { book: RecentBook; onOpen: () => void; onTrash: () => voi
   );
 }
 
-/** The new-book dialog: a title, the file it goes to, and the way to open a book from elsewhere. */
+/** A path as Finder people read it: the home folder as ~. */
+const shortPath = (file: string) => file.replace(/^\/Users\/[^/]+/, "~");
+
+/** The new-book dialog: a title, where its file goes (the system's save dialog to change it), and opening one. */
 function NewBook(props: { open: boolean; onClose: () => void; onOpen: (path: string) => void }) {
   const title = signal("");
-  const path = signal("");
-  // The path follows the title until the writer edits it.
-  const pathEdited = signal(false);
+  // The suggested file follows the title until the writer picks a place.
+  const chosen = signal<string | undefined>(undefined);
+  const suggested = signal("");
   const error = signal("");
-
+  effect(() => {
+    if (!props.open) return;
+    untracked(() => {
+      title.set("");
+      chosen.set(undefined);
+      error.set("");
+      suggest("");
+    });
+  });
+  const suggest = (value: string) =>
+    void call((c) => c.SuggestBookPath({ title: value })).then((file) => title() === value && suggested.set(file));
   const titleChanged = (value: string) => {
     title.set(value);
-    if (!pathEdited()) void call((c) => c.SuggestBookPath({ title: value })).then((suggested) => path.set(suggested));
+    suggest(value);
   };
-  const create = () =>
-    call((c) => c.CreateBook({ path: path(), title: title().trim() || "未命名" }))
+  const create = () => {
+    const name = title().trim() || "未命名";
+    const place = chosen();
+    // Asked again at the moment of creating, so a suggestion still on its way cannot be the one used.
+    void (place === undefined ? call((c) => c.SuggestBookPath({ title: title() })) : Promise.resolve(place))
+      .then((file) => call((c) => c.CreateBook({ path: file, title: name })))
       .then((book) => {
         props.onClose();
         props.onOpen(book.path);
       })
       .catch((e: { _tag?: string }) => error.set(e._tag === "BookExists" ? "这个文件已经存在，换一个位置。" : "建不了这本书。"));
+  };
+  const changePlace = () =>
+    void call((c) => c.ChooseBookLocation({ path: chosen() ?? suggested() }))
+      .then((file) => file !== null && chosen.set(file))
+      .catch(() => error.set("打不开选择位置的窗口。"));
   const openExisting = () =>
     void call((c) => c.ChooseBook())
-      .then((chosen) => {
-        if (chosen === null) return;
+      .then((file) => {
+        if (file === null) return;
         props.onClose();
-        props.onOpen(chosen);
+        props.onOpen(file);
       })
       .catch(() => error.set("打不开选择文件的窗口。"));
 
@@ -87,6 +110,7 @@ function NewBook(props: { open: boolean; onClose: () => void; onOpen: (path: str
       onClose={props.onClose}
       footerStart={
         <Button variant="ghost" size="sm" onPress={openExisting} testID="open-existing">
+          <Icon name="folder-open" size={16} />
           打开已有的书…
         </Button>
       }
@@ -95,27 +119,21 @@ function NewBook(props: { open: boolean; onClose: () => void; onOpen: (path: str
           <Button variant="outline" size="sm" onPress={props.onClose}>
             取消
           </Button>
-          <Button size="sm" onPress={create} disabled={path() === ""} testID="create-book">
-            新建
+          <Button size="sm" onPress={create} testID="create-book">
+            创建
           </Button>
         </>
       }
     >
       <View class="gap-3">
-        <View class="gap-1.5">
-          <Text class="text-sm font-medium text-foreground">书名</Text>
-          <Input value={title()} onChange={titleChanged} onSubmit={create} autoFocus testID="new-title" />
-        </View>
-        <View class="gap-1.5">
-          <Text class="text-sm font-medium text-foreground">存成</Text>
-          <Input
-            value={path()}
-            onChange={(value) => {
-              pathEdited.set(true);
-              path.set(value);
-            }}
-            testID="new-path"
-          />
+        <Input value={title()} placeholder="书名" onChange={titleChanged} onSubmit={create} autoFocus testID="new-title" />
+        <View class="flex-row items-center gap-2">
+          <Text testID="new-path" class="line-clamp-1 flex-1 text-[13px] text-muted-foreground">
+            存为 {shortPath(chosen() ?? suggested())}
+          </Text>
+          <Button variant="ghost" size="xs" onPress={changePlace} testID="change-path">
+            更改…
+          </Button>
         </View>
         <If when={error()}>
           <Text class="text-sm text-destructive">{error()}</Text>

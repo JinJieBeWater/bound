@@ -28,6 +28,11 @@ import { Shelf } from "./Shelf.ts";
  * since their last version get one, every watch stream on the book ends, the book is backed up, and the database
  * closes and lets go of the file.
  */
+
+/** Where new books go unless the writer picks another place: ~/Documents, or BUNSHO_BOOKS_DIR (the tests' folder). */
+const BooksDir = Config.String("BUNSHO_BOOKS_DIR").pipe(
+  Config.orElse(() => Config.map(Config.String("HOME"), (home) => `${home}/Documents`)),
+);
 export const BookLayer = (file: string) =>
   Layer.mergeAll(Search.layer, History.layer, Drafts.layer, Agents.layer).pipe(
     Layer.provideMerge(Layer.mergeAll(Plan.layer, Lore.layer)),
@@ -132,10 +137,10 @@ const make = Effect.gen(function* () {
     yield* shelf.forget(file);
   });
 
-  /** `~/Documents/<title>.bunsho`, or `<title> 2.bunsho` and on while that file exists. */
+  /** `~/Documents/<title>.bunsho` (or under BUNSHO_BOOKS_DIR), or `<title> 2.bunsho` and on while that file exists. */
   const suggestPath = Effect.fn("Library.suggestPath")(function* (input: { title: string }) {
     const fail = (e: { message: string }) => new FileFailed({ path: "~/Documents", detail: e.message });
-    const documents = path.join(yield* Config.String("HOME").pipe(Effect.mapError(fail)), "Documents");
+    const documents = yield* BooksDir.pipe(Effect.mapError(fail));
     const name = input.title.replaceAll("/", "／").trim() || "未命名";
     let file = path.join(documents, `${name}.bunsho`);
     for (let n = 2; yield* Effect.orElseSucceed(fs.exists(file), () => false); n++) file = path.join(documents, `${name} ${n}.bunsho`);
@@ -150,6 +155,17 @@ const make = Effect.gen(function* () {
     const out = yield* handle.stdout.pipe(Stream.decodeText(), Stream.mkString, Effect.mapError(fail));
     // Cancel exits non-zero: no book chosen.
     return (yield* handle.exitCode.pipe(Effect.mapError(fail))) === 0 ? out.trim() : null;
+  });
+
+  /** The system's save dialog for a new book, starting at `input`; null when the writer cancels. */
+  const chooseLocation = Effect.fn("Library.chooseLocation")(function* (input: string) {
+    const quote = (text: string) => `"${text.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
+    const script = `POSIX path of (choose file name with prompt "存为" default name ${quote(path.basename(input))} default location (POSIX file ${quote(path.dirname(input))}))`;
+    const fail = (e: { message: string }) => new FileFailed({ path: input, detail: e.message });
+    const handle = yield* spawner.spawn(ChildProcess.make("osascript", ["-e", script])).pipe(Effect.mapError(fail));
+    const out = (yield* handle.stdout.pipe(Stream.decodeText(), Stream.mkString, Effect.mapError(fail))).trim();
+    if ((yield* handle.exitCode.pipe(Effect.mapError(fail))) !== 0) return null;
+    return out.endsWith(".bunsho") ? out : `${out}.bunsho`;
   });
 
   /** Shows a book's file in Finder. */
@@ -168,6 +184,7 @@ const make = Effect.gen(function* () {
     reveal,
     suggestPath,
     choose: () => Effect.scoped(choose()),
+    chooseLocation: (input: string) => Effect.scoped(chooseLocation(input)),
     recent: () => shelf.recent(),
     forget: (path: string) => shelf.forget(path),
     /** Runs `effect` on the open book's services. */

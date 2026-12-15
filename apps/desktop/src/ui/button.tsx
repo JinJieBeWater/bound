@@ -37,6 +37,9 @@ export interface ButtonProps {
 
 export function Button(props: ButtonProps) {
   const variant = () => props.variant ?? "default";
+  // Text among the children (beside an icon too) takes the variant's label color.
+  const label = (child: JSX.Element) =>
+    typeof child === "string" ? <Text class={`text-sm font-medium ${labels[variant()]}`}>{child}</Text> : child;
   return (
     <BaseButton
       testID={props.testID}
@@ -44,11 +47,7 @@ export function Button(props: ButtonProps) {
       onPress={props.onPress}
       class={`flex-row items-center justify-center rounded-lg disabled:opacity-60 ${variants[variant()]} ${sizes[props.size ?? "default"]} ${props.class ?? ""}`}
     >
-      {typeof props.children === "string" ? (
-        <Text class={`text-sm font-medium ${labels[variant()]}`}>{props.children}</Text>
-      ) : (
-        props.children
-      )}
+      {Array.isArray(props.children) ? props.children.map(label) : label(props.children)}
     </BaseButton>
   );
 }

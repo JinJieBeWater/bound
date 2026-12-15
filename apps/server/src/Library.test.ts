@@ -187,6 +187,12 @@ describe("Library", () => {
       expect(yield* suggest("夜行")).toBe(`${home}/Documents/夜行 2.bunsho`);
       expect(yield* suggest("上/下")).toBe(`${home}/Documents/上／下.bunsho`);
       expect(yield* suggest(" ")).toBe(`${home}/Documents/未命名.bunsho`);
+      // BUNSHO_BOOKS_DIR (the tests' throwaway folder) takes the place of ~/Documents.
+      const elsewhere = yield* tempDir;
+      const suggestIn = library.suggestPath({ title: "夜行" }).pipe(
+        Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord({ HOME: home, BUNSHO_BOOKS_DIR: elsewhere }))),
+      );
+      expect(yield* suggestIn).toBe(`${elsewhere}/夜行.bunsho`);
     }).pipe(Effect.provide(TestLayer), Effect.scoped),
   );
 });

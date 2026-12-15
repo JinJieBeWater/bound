@@ -2,18 +2,18 @@ import { open, test } from "nsh/test";
 import process from "process";
 
 // Runs with `nsh test --target macos` (processes and the network need a real host), with BUNSHO_SERVER_ENTRY and a
-// throwaway BUNSHO_DATA_DIR: the shelf, the books it makes and the screenshots stay in that folder.
-const dataDir = process.env.BUNSHO_DATA_DIR;
+// throwaway folder as both BUNSHO_DATA_DIR and BUNSHO_BOOKS_DIR: the shelf, the books it makes and the screenshots
+// stay in it.
+const dataDir = process.env.BUNSHO_BOOKS_DIR === process.env.BUNSHO_DATA_DIR ? process.env.BUNSHO_DATA_DIR : undefined;
 
 test("the shelf makes a book, opens it in the book window, and shows it on the shelf after", async () => {
-  if (!dataDir) throw new Error("set BUNSHO_DATA_DIR to a throwaway folder");
+  if (!dataDir) throw new Error("set BUNSHO_DATA_DIR and BUNSHO_BOOKS_DIR to one throwaway folder");
   const app = await open("./App.tsx", { network: "live" });
   await app.waitFor("id:new-book", { timeout: 20000 });
 
   await app.press("id:new-book");
   await app.type("id:new-title", "夜行");
-  await app.clear("id:new-path");
-  await app.type("id:new-path", `${dataDir}/夜行.bunsho`);
+  await app.waitUntil(() => app.texts().includes(`存为 ${dataDir}/夜行.bunsho`), { timeout: 10000 });
   await app.window("shelf").screenshot(`${dataDir}/shelf-new.png`);
   await app.press("id:create-book");
   await app.waitFor("id:book-window", { timeout: 10000 });
@@ -30,13 +30,11 @@ test("the shelf makes a book, opens it in the book window, and shows it on the s
 });
 
 test("the book window: write a chapter's title, outline and text, and find them again after reopening", async () => {
-  if (!dataDir) throw new Error("set BUNSHO_DATA_DIR to a throwaway folder");
+  if (!dataDir) throw new Error("set BUNSHO_DATA_DIR and BUNSHO_BOOKS_DIR to one throwaway folder");
   const app = await open("./App.tsx", { network: "live" });
   await app.waitFor("id:new-book", { timeout: 20000 });
   await app.press("id:new-book");
   await app.type("id:new-title", "照夜");
-  await app.clear("id:new-path");
-  await app.type("id:new-path", `${dataDir}/照夜.bunsho`);
   await app.press("id:create-book");
   await app.waitFor("id:chapter-text", { timeout: 10000 });
 
@@ -57,13 +55,11 @@ test("the book window: write a chapter's title, outline and text, and find them 
 });
 
 test("the table of contents: new chapters and volumes, deleting with 撤销 or a confirmation, extras", async () => {
-  if (!dataDir) throw new Error("set BUNSHO_DATA_DIR to a throwaway folder");
+  if (!dataDir) throw new Error("set BUNSHO_DATA_DIR and BUNSHO_BOOKS_DIR to one throwaway folder");
   const app = await open("./App.tsx", { network: "live" });
   await app.waitFor("id:new-book", { timeout: 20000 });
   await app.press("id:new-book");
   await app.type("id:new-title", "目录");
-  await app.clear("id:new-path");
-  await app.type("id:new-path", `${dataDir}/目录.bunsho`);
   await app.press("id:create-book");
   await app.waitFor("id:chapter-text", { timeout: 10000 });
   const shows = (text: string) => app.waitUntil(() => app.texts().includes(text), { timeout: 10000 });
@@ -109,13 +105,11 @@ test("the table of contents: new chapters and volumes, deleting with 撤销 or a
 });
 
 test("设定: a lore entry under its category; the home page renames the book and holds the synopsis", async () => {
-  if (!dataDir) throw new Error("set BUNSHO_DATA_DIR to a throwaway folder");
+  if (!dataDir) throw new Error("set BUNSHO_DATA_DIR and BUNSHO_BOOKS_DIR to one throwaway folder");
   const app = await open("./App.tsx", { network: "live" });
   await app.waitFor("id:new-book", { timeout: 20000 });
   await app.press("id:new-book");
   await app.type("id:new-title", "照夜");
-  await app.clear("id:new-path");
-  await app.type("id:new-path", `${dataDir}/设定.bunsho`);
   await app.press("id:create-book");
   await app.waitFor("id:chapter-text", { timeout: 10000 });
   const shows = (text: string) => app.waitUntil(() => app.texts().includes(text), { timeout: 10000 });
@@ -142,13 +136,11 @@ test("设定: a lore entry under its category; the home page renames the book an
 });
 
 test("selecting a lore name in the text: the bar names it, and its card shows the entry", async () => {
-  if (!dataDir) throw new Error("set BUNSHO_DATA_DIR to a throwaway folder");
+  if (!dataDir) throw new Error("set BUNSHO_DATA_DIR and BUNSHO_BOOKS_DIR to one throwaway folder");
   const app = await open("./App.tsx", { network: "live" });
   await app.waitFor("id:new-book", { timeout: 20000 });
   await app.press("id:new-book");
   await app.type("id:new-title", "选中");
-  await app.clear("id:new-path");
-  await app.type("id:new-path", `${dataDir}/选中.bunsho`);
   await app.press("id:create-book");
   await app.waitFor("id:chapter-text", { timeout: 10000 });
 
@@ -175,13 +167,11 @@ test("selecting a lore name in the text: the bar names it, and its card shows th
 });
 
 test("搜索全书 from a selection: the palette finds every place, lists them in the sidebar, and goes to one", async () => {
-  if (!dataDir) throw new Error("set BUNSHO_DATA_DIR to a throwaway folder");
+  if (!dataDir) throw new Error("set BUNSHO_DATA_DIR and BUNSHO_BOOKS_DIR to one throwaway folder");
   const app = await open("./App.tsx", { network: "live" });
   await app.waitFor("id:new-book", { timeout: 20000 });
   await app.press("id:new-book");
   await app.type("id:new-title", "搜索");
-  await app.clear("id:new-path");
-  await app.type("id:new-path", `${dataDir}/搜索.bunsho`);
   await app.press("id:create-book");
   await app.waitFor("id:chapter-text", { timeout: 10000 });
   const shows = (text: string) => app.waitUntil(() => app.texts().some((t) => t.includes(text)), { timeout: 10000 });
@@ -223,13 +213,11 @@ test("搜索全书 from a selection: the palette finds every place, lists them i
 });
 
 test("history: the chapter's versions in place of its text, left with 回到正文", async () => {
-  if (!dataDir) throw new Error("set BUNSHO_DATA_DIR to a throwaway folder");
+  if (!dataDir) throw new Error("set BUNSHO_DATA_DIR and BUNSHO_BOOKS_DIR to one throwaway folder");
   const app = await open("./App.tsx", { network: "live" });
   await app.waitFor("id:new-book", { timeout: 20000 });
   await app.press("id:new-book");
   await app.type("id:new-title", "历史");
-  await app.clear("id:new-path");
-  await app.type("id:new-path", `${dataDir}/历史.bunsho`);
   await app.press("id:create-book");
   await app.waitFor("id:chapter-text", { timeout: 10000 });
   await app.type("id:chapter-title", "夜雨入城");
@@ -255,13 +243,11 @@ test("history: the chapter's versions in place of its text, left with 回到正�
 });
 
 test("回收站: a deleted chapter is listed with where it was, and 恢复 puts it back", async () => {
-  if (!dataDir) throw new Error("set BUNSHO_DATA_DIR to a throwaway folder");
+  if (!dataDir) throw new Error("set BUNSHO_DATA_DIR and BUNSHO_BOOKS_DIR to one throwaway folder");
   const app = await open("./App.tsx", { network: "live" });
   await app.waitFor("id:new-book", { timeout: 20000 });
   await app.press("id:new-book");
   await app.type("id:new-title", "回收");
-  await app.clear("id:new-path");
-  await app.type("id:new-path", `${dataDir}/回收.bunsho`);
   await app.press("id:create-book");
   await app.waitFor("id:chapter-text", { timeout: 10000 });
   const shows = (text: string) => app.waitUntil(() => app.texts().some((t) => t.includes(text)), { timeout: 10000 });
@@ -291,13 +277,11 @@ test("回收站: a deleted chapter is listed with where it was, and 恢复 puts 
 });
 
 test("opening another book shows that book, and what was just typed in the last one is kept", async () => {
-  if (!dataDir) throw new Error("set BUNSHO_DATA_DIR to a throwaway folder");
+  if (!dataDir) throw new Error("set BUNSHO_DATA_DIR and BUNSHO_BOOKS_DIR to one throwaway folder");
   const app = await open("./App.tsx", { network: "live" });
   const create = async (title: string) => {
     await app.waitFor("id:new-title", { timeout: 20000 });
     await app.type("id:new-title", title);
-    await app.clear("id:new-path");
-    await app.type("id:new-path", `${dataDir}/${title}.bunsho`);
     await app.press("id:create-book");
   };
   await app.waitFor("id:new-book", { timeout: 20000 });
@@ -322,13 +306,11 @@ test("opening another book shows that book, and what was just typed in the last 
 });
 
 test("the page follows the caret while typing, and a chapter opened again shows its text", async () => {
-  if (!dataDir) throw new Error("set BUNSHO_DATA_DIR to a throwaway folder");
+  if (!dataDir) throw new Error("set BUNSHO_DATA_DIR and BUNSHO_BOOKS_DIR to one throwaway folder");
   const app = await open("./App.tsx", { network: "live" });
   await app.waitFor("id:new-book", { timeout: 20000 });
   await app.press("id:new-book");
   await app.type("id:new-title", "长章");
-  await app.clear("id:new-path");
-  await app.type("id:new-path", `${dataDir}/长章.bunsho`);
   await app.press("id:create-book");
   await app.waitFor("id:chapter-text", { timeout: 10000 });
   const text = () => app.layout("id:chapter-text");

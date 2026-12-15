@@ -16,7 +16,8 @@
       ],
       "env": [
         "BUNSHO_SERVER_ENTRY",
-        "BUNSHO_DATA_DIR"
+        "BUNSHO_DATA_DIR",
+        "BUNSHO_BOOKS_DIR"
       ]
     },
     "windows": true,
