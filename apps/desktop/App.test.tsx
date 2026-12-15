@@ -14,6 +14,7 @@ test("the shelf makes a book, opens it in the book window, and shows it on the s
   await app.type("id:new-title", "夜行");
   await app.clear("id:new-path");
   await app.type("id:new-path", `${dataDir}/夜行.bunsho`);
+  await app.window("shelf").screenshot(`${dataDir}/shelf-new.png`);
   await app.press("id:create-book");
   await app.waitFor("id:book-window", { timeout: 10000 });
 
@@ -21,6 +22,9 @@ test("the shelf makes a book, opens it in the book window, and shows it on the s
   await app.waitFor("id:cover-夜行", { timeout: 10000 });
   await app.setColorScheme("light");
   await app.window("shelf").screenshot(`${dataDir}/shelf.png`);
+  await app.rightClick("id:cover-夜行");
+  if (!app.menu()?.some((item) => item.label === "移到废纸篓")) throw new Error(`menu: ${JSON.stringify(app.menu())}`);
+  await app.closeMenu();
   await app.setColorScheme("dark");
   await app.window("shelf").screenshot(`${dataDir}/shelf-dark.png`);
 });
@@ -295,6 +299,10 @@ test("opening another book shows that book, and what was just typed in the last 
   await app.waitFor("label:第一章 乙章", { timeout: 10000 });
 
   await app.window("book").pressClose();
+  await app.waitFor("id:cover-甲书", { timeout: 10000 });
+  await app.setColorScheme("light");
+  // By now the earlier tests have put several books on the shelf.
+  await app.window("shelf").screenshot(`${dataDir}/shelf-many.png`);
   await app.press("id:cover-甲书");
   await app.waitUntil(() => app.value("id:chapter-title") === "甲章", { timeout: 10000 });
 });
