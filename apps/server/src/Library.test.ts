@@ -60,6 +60,7 @@ describe("Library", () => {
       const dir = yield* tempDir;
       yield* fs.writeFileString(`${dir}/稿.txt`, "旧稿");
       const other = new Database(`${dir}/别的.sqlite`);
+      other.run("PRAGMA journal_mode = WAL");
       other.run("CREATE TABLE notes (x TEXT)");
       other.close();
       const before = yield* fs.readFile(`${dir}/别的.sqlite`);

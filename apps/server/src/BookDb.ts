@@ -93,7 +93,6 @@ const connect = (file: string, options: { create: boolean }) =>
     );
     const lock = Effect.gen(function* () {
       yield* client`PRAGMA locking_mode = EXCLUSIVE`;
-      yield* client`PRAGMA journal_mode = DELETE`;
       yield* client`BEGIN EXCLUSIVE`;
       yield* client`COMMIT`;
     });
@@ -106,6 +105,9 @@ const connect = (file: string, options: { create: boolean }) =>
   });
 
 const exists = (fs: FileSystem.FileSystem, file: string) => Effect.orElseSucceed(fs.exists(file), () => false);
+
+/** No `-wal` beside the book: set only once the file is known to be a book, since it rewrites the file's header. */
+const oneFile = (client: SqlClient.SqlClient) => client`PRAGMA journal_mode = DELETE`;
 
 const isBook = (client: SqlClient.SqlClient) =>
   Effect.map(client<{ n: number }>`SELECT count(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'meta'`, (rows) => rows[0]?.n === 1);
@@ -120,6 +122,7 @@ export const create = Effect.fn("BookDb.create")(function* (file: string, title:
   yield* Effect.scoped(
     Effect.gen(function* () {
       const client = yield* connect(file, { create: true });
+      yield* oneFile(client);
       yield* migrate.pipe(Effect.provideService(SqlClient.SqlClient, client));
       yield* client`INSERT INTO meta ${client.insert([
         { key: "id", value: crypto.randomUUID() },
@@ -137,6 +140,7 @@ export const layer = (file: string) =>
       if (!(yield* exists(fs, file))) return yield* new NotABook({ path: file, reason: "找不到这个文件" });
       const client = yield* connect(file, { create: false });
       if (!(yield* isBook(client))) return yield* new NotABook({ path: file, reason: "不是 bunsho 的书" });
+      yield* oneFile(client);
       yield* migrate.pipe(Effect.provideService(SqlClient.SqlClient, client));
       const id = (yield* readMeta(client)).get("id");
       if (id === undefined) return yield* new NotABook({ path: file, reason: "书里没有 id" });
