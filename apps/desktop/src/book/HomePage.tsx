@@ -63,9 +63,12 @@ export function HomePage(props: { plan: Plan }) {
             onChange={(e) => synopsis.edit(e.value)}
             class="border-0 bg-transparent p-0 text-[17px] leading-8 text-foreground"
           />
-          <Each of={props.plan.volumes} key={(v) => v.id}>
-            {(volume) => <VolumeSection volume={volume()} />}
-          </Each>
+          {/* As in the table of contents, a book of one volume shows no volumes. */}
+          <If when={props.plan.volumes.length > 1}>
+            <Each of={props.plan.volumes} key={(v) => v.id}>
+              {(volume) => <VolumeSection volume={volume()} />}
+            </Each>
+          </If>
         </View>
       </Scroll>
     </View>

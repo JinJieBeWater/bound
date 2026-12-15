@@ -5,6 +5,22 @@ import { call } from "../client.ts";
 import { useText } from "./ChapterEditor.tsx";
 import { debounced } from "./textSync.ts";
 
+/** A one-line input as wide as what it shows: a hidden copy of the text sizes it, so the row reads as one line. */
+function FitInput(props: { testID: string; value: string; placeholder: string; onChange: (value: string) => void }) {
+  return (
+    <View>
+      <Text class="pr-1 text-[13px] opacity-0">{props.value || props.placeholder}</Text>
+      <Input
+        testID={props.testID}
+        value={props.value}
+        placeholder={props.placeholder}
+        onChange={(e) => props.onChange(e.value)}
+        class="absolute inset-0 border-0 bg-transparent p-0 text-[13px] text-muted-foreground"
+      />
+    </View>
+  );
+}
+
 /** One lore entry to read and change: its name, its category and other names, and its text. */
 export function LorePage(props: { entry: LoreEntry; focusName?: boolean }) {
   const name = useText(props.entry.id, "title");
@@ -34,27 +50,25 @@ export function LorePage(props: { entry: LoreEntry; focusName?: boolean }) {
             onChange={(e) => name.edit(e.value)}
             class="mb-1.5 border-0 bg-transparent p-0 text-2xl font-semibold text-foreground"
           />
-          <View class="mb-8 flex-row items-center gap-2">
-            <Input
+          <View class="mb-8 flex-row items-center gap-1.5">
+            <FitInput
               testID="lore-category"
               value={category()}
-              placeholder="分类，比如 人物/主角"
-              onChange={(e) => {
-                category.set(e.value);
+              placeholder="分类"
+              onChange={(value) => {
+                category.set(value);
                 saveInfo();
               }}
-              class="w-48 border-0 bg-transparent p-0 text-[13px] text-muted-foreground"
             />
             <Text class="text-[13px] text-muted-foreground">· 外号</Text>
-            <Input
+            <FitInput
               testID="lore-aliases"
               value={aliases()}
-              placeholder="用顿号分开"
-              onChange={(e) => {
-                aliases.set(e.value);
+              placeholder="外号"
+              onChange={(value) => {
+                aliases.set(value);
                 saveInfo();
               }}
-              class="flex-1 border-0 bg-transparent p-0 text-[13px] text-muted-foreground"
             />
           </View>
           <Input

@@ -133,6 +133,8 @@ test("设定: a lore entry under its category; the home page renames the book an
 
   await app.press("id:book-title");
   await app.waitFor("id:home-title", { timeout: 10000 });
+  // One volume: the home page, like the table of contents, shows no volumes.
+  if (app.texts().some((t) => t.startsWith("第一卷"))) throw new Error(`volumes on the home page: ${app.texts()}`);
   await app.type("id:home-title", "传");
   await app.type("id:home-synopsis", "被逐出师门的沈砚为洗清弑师的罪名潜入京城。");
   await shows("照夜传");
