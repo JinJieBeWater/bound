@@ -1,4 +1,4 @@
-import type { LoreEntry, OpenedBook, Plan, PlanChapter, PlanUpdate, PlanVolume } from "@bunsho/contracts";
+import type { LoreEntry, OpenedBook, Plan, PlanChapter, PlanUpdate, PlanVolume, SearchHit } from "@bunsho/contracts";
 import { Button as Press } from "nsh/base";
 import { computed, effect, Scroll, signal, Text, View } from "nsh";
 import { Menu } from "nsh/desktop";
@@ -13,6 +13,8 @@ import { readPlace, writePlace, type Place } from "./place.ts";
 import { HomePage } from "./HomePage.tsx";
 import { LorePage } from "./LorePage.tsx";
 import { LoreTab } from "./LoreTab.tsx";
+import { hitsByChapter, offsetOf, placeOf } from "./search.ts";
+import { type PaletteCommand, SearchPalette, SearchResults } from "./SearchPalette.tsx";
 import { Toc } from "./Toc.tsx";
 
 /** The plan a stream of updates builds: the whole plan, then chapter rows replaced as they change. */
@@ -29,8 +31,11 @@ export function applyUpdate(plan: Plan | undefined, update: PlanUpdate): Plan | 
 export interface BookWindowProps {
   book: OpenedBook;
   sidebar: () => boolean;
-  /** Search the whole book for `text` (⌘K with it typed). */
-  onSearch: (text: string) => void;
+  /** ⌘K: open with the query given, closed while undefined. */
+  palette: () => string | undefined;
+  setPalette: (query: string | undefined) => void;
+  /** The app's commands ⌘K offers besides search. */
+  commands: ReadonlyArray<PaletteCommand>;
 }
 
 /** One book's window: the sidebar (目录 | 设定) and the chapter being written. */
@@ -42,7 +47,10 @@ export function BookWindow(props: BookWindowProps) {
     if (update !== undefined) plan.update((p) => applyUpdate(p, update));
   });
 
-  const tab = signal<"toc" | "lore">("toc");
+  const tab = signal<"toc" | "lore" | "search">("toc");
+  const results = signal<{ query: string; groups: ReturnType<typeof hitsByChapter> } | undefined>(undefined);
+  // Bumped by a jump to the chapter already open, so its editor starts again at the hit.
+  const jumps = signal(0);
   /** What the main area shows: the chapter being written, a lore entry, or the book's home. */
   const view = signal<{ kind: "chapter" } | { kind: "lore"; id: string } | { kind: "home" }>({ kind: "chapter" });
   const lore = watch((c) => c.WatchLore());
@@ -65,6 +73,12 @@ export function BookWindow(props: BookWindowProps) {
     const all = chapters();
     return all.find((c) => c.id === place()?.chapter) ?? all[0];
   });
+  const setPlace = (chapter: string, caret: number) => {
+    view.set({ kind: "chapter" });
+    if (place()?.chapter === chapter) jumps.update((n) => n + 1);
+    place.set({ chapter, caret });
+    void writePlace(props.book.id, { chapter, caret });
+  };
   const open = (chapter: string) => {
     view.set({ kind: "chapter" });
     place.set({ chapter, caret: 0 });
@@ -79,6 +93,21 @@ export function BookWindow(props: BookWindowProps) {
   };
 
   const { show: toast, Toaster } = createToaster();
+
+  /** Goes to a search hit: the chapter (at the hit, in its text), the home page or the lore entry. */
+  const jump = (hit: SearchHit) => {
+    const p = plan();
+    if (p === undefined) return;
+    const place = placeOf(p, lore() ?? [], hit.doc);
+    if (place.kind === "home") return view.set({ kind: "home" });
+    if (place.kind === "lore") return openLore(hit.doc);
+    if (hit.part !== "text") return open(hit.doc);
+    void call((c) => c.ReadDocuments({ docs: [hit.doc] })).then(([doc]) => {
+      const caret = offsetOf(doc?.text ?? "", hit.line, hit.column);
+      view.set({ kind: "chapter" });
+      setPlace(hit.doc, caret);
+    });
+  };
 
   const newLore = () =>
     void call((c) => c.CreateLore({ name: "", category: "" })).then((id) => {
@@ -160,7 +189,7 @@ export function BookWindow(props: BookWindowProps) {
           </Press>
           <Tabs
             class="mx-3 mb-3"
-            value={tab()}
+            value={tab() === "search" ? "toc" : tab()}
             onChange={tab.set}
             items={[
               { value: "toc", label: "目录" },
@@ -183,6 +212,9 @@ export function BookWindow(props: BookWindowProps) {
                 />
               )}
             </If>
+            <If when={tab() === "search" ? results() : undefined}>
+              {(r) => <SearchResults query={r().query} groups={r().groups} onJump={jump} onBack={() => tab.set("toc")} />}
+            </If>
             <If when={tab() === "lore"}>
               <LoreTab entries={lore() ?? []} current={view().kind === "lore" ? (view() as { id: string }).id : undefined} onOpen={openLore} onNew={newLore} onMenu={loreMenu} />
             </If>
@@ -200,13 +232,13 @@ export function BookWindow(props: BookWindowProps) {
         </If>
         <If when={loaded() && view().kind === "chapter" ? current() : undefined}>
           {(chapter) => (
-            <Each of={[chapter().id]} key={(id) => id}>
+            <Each of={[`${chapter().id}:${jumps()}`]} key={(id) => id}>
               {() => <ChapterEditor
                   chapter={chapter()}
                   caret={place()?.chapter === chapter().id ? place()?.caret : undefined}
                   onCaret={caretMoved}
                   lore={lore() ?? []}
-                  onSearch={props.onSearch}
+                  onSearch={(text) => props.setPalette(text)}
                   onOpenLore={(id) => {
                     tab.set("lore");
                     openLore(id);
@@ -240,6 +272,22 @@ export function BookWindow(props: BookWindowProps) {
                 </Button>
               </>
             }
+          />
+        )}
+      </If>
+      <If when={props.palette() !== undefined ? plan() : undefined}>
+        {(p) => (
+          <SearchPalette
+            plan={p()}
+            lore={lore() ?? []}
+            query={props.palette() ?? ""}
+            commands={props.commands}
+            onClose={() => props.setPalette(undefined)}
+            onJump={jump}
+            onListAll={(query, hits) => {
+              results.set({ query, groups: hitsByChapter(p(), hits) });
+              tab.set("search");
+            }}
           />
         )}
       </If>

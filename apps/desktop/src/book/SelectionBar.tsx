@@ -73,7 +73,10 @@ export function SelectionBar(props: SelectionBarProps) {
               <Text class="text-sm text-foreground">复制</Text>
             </View>
           </Button>
-          <Button variant="ghost" size="xs" testID="selection-search" onPress={() => props.onSearch(props.selected)}>
+          <Button variant="ghost" size="xs" testID="selection-search" onPress={() => {
+              props.onClose();
+              props.onSearch(props.selected);
+            }}>
             <View class="flex-row items-center gap-1">
               <Icon name="search" size={14} />
               <Text class="text-sm text-foreground">搜索全书</Text>

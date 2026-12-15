@@ -38,6 +38,7 @@ function Chapters(props: { volume: PlanVolume; current: string | undefined; onOp
       {(chapter) => (
         <Press
           testID={`toc-${chapter().id}`}
+          accessibilityLabel={chapterLabel(chapter())}
           onPress={() => props.onOpen(chapter().id)}
           onContextMenu={() => props.onMenu(chapter())}
           class={`mb-0.5 rounded-md px-2.5 py-2 hover:bg-sidebar-accent/60 ${props.current === chapter().id ? "bg-sidebar-accent" : ""}`}
@@ -66,18 +67,20 @@ export function Toc(props: TocProps) {
   const toggled = signal<ReadonlyMap<string, boolean>>(new Map());
   const isOpen = (id: string) => toggled().get(id) ?? id === currentVolume();
   const toggle = (id: string) => toggled.update((m) => new Map(m).set(id, !isOpen(id)));
+  // One volume shows no header: the book is a list of chapters until it has a second volume.
+  const headers = () => props.plan.volumes.length > 1 || props.naming !== undefined;
   const name = signal("");
-  const chapters = (volume: PlanVolume) => (
-    <Chapters volume={volume} current={props.current} onOpen={props.onOpen} onMenu={props.onChapterMenu} onNew={() => props.onNewChapter(volume.id)} />
-  );
+  const finishNaming = (volume: string) => {
+    props.onNamed(volume, name());
+    name.set("");
+  };
 
   return (
     <View class="px-2">
-      <If when={props.plan.volumes.length === 1 && props.naming === undefined}>{chapters(props.plan.volumes[0]!)}</If>
-      <If when={props.plan.volumes.length > 1 || props.naming !== undefined}>
-        <Each of={props.plan.volumes} key={(v) => v.id}>
-          {(volume) => (
-            <View>
+      <Each of={props.plan.volumes} key={(v) => v.id}>
+        {(volume) => (
+          <View>
+            <If when={headers()}>
               <If
                 when={props.naming === volume().id}
                 else={
@@ -103,25 +106,27 @@ export function Toc(props: TocProps) {
                     autoFocus
                     value={name()}
                     onChange={(e) => name.set(e.value)}
-                    onSubmit={() => {
-                      props.onNamed(volume().id, name());
-                      name.set("");
-                    }}
-                    onBlur={() => {
-                      props.onNamed(volume().id, name());
-                      name.set("");
-                    }}
+                    onSubmit={() => finishNaming(volume().id)}
+                    onBlur={() => finishNaming(volume().id)}
                     class="flex-1 border-0 bg-transparent p-0 text-[13px] font-medium text-sidebar-foreground"
                   />
                 </View>
               </If>
-              <If when={isOpen(volume().id) || props.naming === volume().id}>
-                <View class="pl-3">{chapters(volume())}</View>
-              </If>
-            </View>
-          )}
-        </Each>
-      </If>
+            </If>
+            <If when={!headers() || isOpen(volume().id) || props.naming === volume().id}>
+              <View class={headers() ? "pl-3" : ""}>
+                <Chapters
+                  volume={volume()}
+                  current={props.current}
+                  onOpen={props.onOpen}
+                  onMenu={props.onChapterMenu}
+                  onNew={() => props.onNewChapter(volume().id)}
+                />
+              </View>
+            </If>
+          </View>
+        )}
+      </Each>
       <AddRow label="新卷" testID="new-volume" onPress={props.onNewVolume} />
     </View>
   );

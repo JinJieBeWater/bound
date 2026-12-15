@@ -167,3 +167,39 @@ test("selecting a lore name in the text: the bar names it, and its card shows th
   await app.press("id:lore-card-open");
   await app.waitFor("id:lore-name", { timeout: 10000 });
 });
+
+test("搜索全书 from a selection: the palette finds every place, lists them in the sidebar, and goes to one", async () => {
+  if (!dataDir) throw new Error("set BUNSHO_DATA_DIR to a throwaway folder");
+  const app = await open("./App.tsx", { network: "live" });
+  await app.waitFor("id:new-book", { timeout: 20000 });
+  await app.press("id:new-book");
+  await app.type("id:new-title", "搜索");
+  await app.clear("id:new-path");
+  await app.type("id:new-path", `${dataDir}/搜索.bunsho`);
+  await app.press("id:create-book");
+  await app.waitFor("id:chapter-text", { timeout: 10000 });
+  const shows = (text: string) => app.waitUntil(() => app.texts().some((t) => t.includes(text)), { timeout: 10000 });
+
+  await app.type("id:chapter-title", "告示");
+  await app.type("id:chapter-text", "画像");
+  await app.waitFor("id:new-chapter", { timeout: 10000 });
+  await app.press("id:new-chapter");
+  await app.waitFor("text:第二章", { timeout: 10000 });
+  await app.type("id:chapter-title", "画像");
+  await app.type("id:chapter-text", "老周把画像翻过来。\n宫里的画师只给活人画画像。");
+  await app.press("label:第一章 告示");
+  await app.waitUntil(() => app.value("id:chapter-text") === "画像", { timeout: 10000 });
+
+  await app.drag("id:chapter-text", { x: -400, y: -300 });
+  await app.press("id:selection-search");
+  await app.waitFor("id:palette", { timeout: 10000 });
+  await shows("正文 · 3 处");
+  await app.window("book").screenshot(`${dataDir}/palette.png`);
+
+  await app.press("id:palette-list-all");
+  await app.waitFor("id:search-results", { timeout: 10000 });
+  await shows("3 处");
+  await app.window("book").screenshot(`${dataDir}/search-results.png`);
+  await app.press("text:宫里的画师只给活人画画像。");
+  await app.waitUntil(() => (app.value("id:chapter-text") ?? "").startsWith("老周"), { timeout: 10000 });
+});

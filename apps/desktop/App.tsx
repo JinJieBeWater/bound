@@ -14,6 +14,7 @@ function App() {
   const shelfOpen = signal(true);
   const creating = signal(false);
   const sidebar = signal(true);
+  const palette = signal<string | undefined>(undefined);
   let server: RunningServer | undefined;
 
   startServer((line) => console.log(`[server] ${line}`))
@@ -31,6 +32,10 @@ function App() {
       shelfOpen.set(false);
     });
   const showShelf = () => shelfOpen.set(true);
+  const newBook = () => {
+    showShelf();
+    creating.set(true);
+  };
 
   effect(() =>
     Menu.setApplicationMenu([
@@ -44,10 +49,7 @@ function App() {
           {
             label: "新建书",
             shortcut: "cmd+n",
-            onSelect: () => {
-              showShelf();
-              creating.set(true);
-            },
+            onSelect: newBook,
           },
           { label: "书架", shortcut: "shift+cmd+o", onSelect: showShelf },
           { type: "separator" },
@@ -60,7 +62,10 @@ function App() {
       },
       {
         label: "显示",
-        submenu: [{ label: sidebar() ? "隐藏侧栏" : "显示侧栏", shortcut: "cmd+b", disabled: book() === null, onSelect: () => sidebar.update((on) => !on) }],
+        submenu: [
+          { label: "搜索全书", shortcut: "cmd+k", disabled: book() === null, onSelect: () => palette.set("") },
+          { label: sidebar() ? "隐藏侧栏" : "显示侧栏", shortcut: "cmd+b", disabled: book() === null, onSelect: () => sidebar.update((on) => !on) },
+        ],
       },
       { label: "窗口", submenu: [{ role: "minimize" }] },
     ]),
@@ -88,7 +93,17 @@ function App() {
               showShelf();
             }}
           >
-            <BookWindow book={open()} sidebar={sidebar} onSearch={() => {}} />
+            <BookWindow
+              book={open()}
+              sidebar={sidebar}
+              palette={palette}
+              setPalette={palette.set}
+              commands={[
+                { id: "shelf", label: "书架", shortcut: "shift+mod+o", run: showShelf },
+                { id: "new-book", label: "新建书", shortcut: "mod+n", run: newBook },
+                { id: "sidebar", label: sidebar() ? "隐藏侧栏" : "显示侧栏", shortcut: "mod+b", run: () => sidebar.update((on) => !on) },
+              ]}
+            />
           </Window>
         )}
       </If>
