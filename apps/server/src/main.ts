@@ -5,7 +5,7 @@ import * as Logger from "effect/Logger";
 import { HttpServer } from "effect/http";
 import { BunFileSystem, BunHttpServer, BunRuntime } from "@effect/platform-bun";
 import { RpcRoute } from "./Rpc.ts";
-import { defaultDataDir } from "./Settings.ts";
+import { defaultDataDir } from "./Shelf.ts";
 
 const dataDir = process.env.BUNSHO_DATA_DIR ?? defaultDataDir();
 
@@ -32,7 +32,7 @@ const Logging = Layer.unwrap(
   }),
 ).pipe(Layer.provide(BunFileSystem.layer));
 
-// The app holds our stdin open; when it quits or dies, stdin ends and we shut down, committing pending words.
+// The app holds our stdin open; when it quits or dies, stdin ends and we shut down, closing the open book.
 const stdinClosed = new Promise<void>((resolve) => {
   process.stdin.on("end", resolve);
   process.stdin.on("close", resolve);

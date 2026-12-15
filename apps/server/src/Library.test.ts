@@ -1,75 +1,128 @@
 import { describe, expect, it } from "@effect/vitest";
+import { Database } from "bun:sqlite";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
-import { Book } from "./Book.ts";
+import * as Layer from "effect/Layer";
+import * as TestClock from "effect/testing/TestClock";
+import * as BookDb from "./BookDb.ts";
+import { Book } from "./BookDb.ts";
 import { Library } from "./Library.ts";
-import { Git } from "./Git.ts";
-import { Settings } from "./Settings.ts";
-import { AppTestLayer as TestLayer } from "./testing.ts";
+import { AppTestLayer as TestLayer, tempDir } from "./testing.ts";
 
-const tempDir = Effect.flatMap(Effect.service(FileSystem.FileSystem), (fs) => fs.makeTempDirectoryScoped({ prefix: "bunsho-book-" }));
+const meta = (file: string) => {
+  const db = new Database(file, { readonly: true });
+  try {
+    return Object.fromEntries(db.query<{ key: string; value: string }, []>("SELECT key, value FROM meta").all().map((r) => [r.key, r.value]));
+  } finally {
+    db.close();
+  }
+};
+
+/** Reads the book from another process, as a second app would. */
+const readElsewhere = async (file: string) => {
+  const child = Bun.spawn(["bun", "-e", `new (require("bun:sqlite").Database)(${JSON.stringify(file)}).query("SELECT count(*) FROM meta").all()`], {
+    stderr: "pipe",
+  });
+  return { code: await child.exited, stderr: await new Response(child.stderr).text() };
+};
 
 describe("Library", () => {
-  it.effect("creates a book folder with its files, git and a first commit, and opens it", () =>
+  it.effect("creates a book file with its id and title, and opens it", () =>
     Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
       const library = yield* Library;
-      const dir = `${yield* tempDir}/夜行`;
+      const file = `${yield* tempDir}/夜行.bunsho`;
 
-      yield* library.create({ dir, title: "夜行" });
+      const opened = yield* library.create({ path: file, title: "夜行" });
 
-      expect(JSON.parse(yield* fs.readFileString(`${dir}/book.json`))).toEqual({ title: "夜行", volumes: [] });
-      for (const file of ["synopsis.md", "AGENTS.md", ".gitignore"]) expect(yield* fs.exists(`${dir}/${file}`)).toBe(true);
-      for (const folder of ["volumes", "chapters", "lore"]) expect(yield* fs.exists(`${dir}/${folder}`)).toBe(true);
-      expect(yield* fs.readFileString(`${dir}/.gitignore`)).toContain(".novel/");
-      const log = yield* (yield* Git).log(dir, "book.json");
-      expect(log).toHaveLength(1);
-      expect((yield* (yield* Git).run(dir, ["status", "--porcelain"])).stdout).toBe("");
-
-      expect((yield* library.use(Book)).dir).toBe(dir);
-      expect(yield* library.recent()).toEqual([dir]);
+      expect(opened).toMatchObject({ path: file, title: "夜行" });
+      expect((yield* library.use(Book)).file).toBe(file);
+      yield* library.close();
+      expect(meta(file)).toEqual({ id: opened.id, title: "夜行" });
+      expect(opened.id).toMatch(/^[0-9a-f-]{36}$/);
     }).pipe(Effect.provide(TestLayer), Effect.scoped),
   );
 
-  it.effect("refuses to create a book in a folder that has files", () =>
+  it.effect("refuses to create a book over an existing file", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
-      const dir = yield* tempDir;
-      yield* fs.writeFileString(`${dir}/稿.txt`, "x");
-      const exit = yield* Effect.exit((yield* Library).create({ dir, title: "x" }));
-      expect(Exit.isFailure(exit) && exit.cause.toString()).toContain("FolderNotEmpty");
+      const file = `${yield* tempDir}/稿.bunsho`;
+      yield* fs.writeFileString(file, "旧稿");
+      const error = yield* Effect.flip((yield* Library).create({ path: file, title: "x" }));
+      expect(error._tag).toBe("BookExists");
+      expect(yield* fs.readFileString(file)).toBe("旧稿");
     }).pipe(Effect.provide(TestLayer), Effect.scoped),
   );
 
-  it.effect("refuses a folder that is not a book and writes nothing to it", () =>
+  it.effect("refuses a file that is not a book and writes nothing to it", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const library = yield* Library;
       const dir = yield* tempDir;
-      yield* fs.writeFileString(`${dir}/稿.md`, "旧稿");
-      yield* fs.writeFileString(`${dir}/book.json`, "{ not json");
+      yield* fs.writeFileString(`${dir}/稿.txt`, "旧稿");
+      const other = new Database(`${dir}/别的.sqlite`);
+      other.run("CREATE TABLE notes (x TEXT)");
+      other.close();
+      const before = yield* fs.readFile(`${dir}/别的.sqlite`);
 
-      const exit = yield* Effect.exit(library.open(dir));
-      expect(Exit.isFailure(exit) && exit.cause.toString()).toContain("NotABook");
-      expect((yield* fs.readDirectory(dir)).sort()).toEqual(["book.json", "稿.md"]);
+      for (const file of [`${dir}/稿.txt`, `${dir}/别的.sqlite`, `${dir}/没有.bunsho`]) {
+        expect((yield* Effect.flip(library.open(file)))._tag).toBe("NotABook");
+      }
+      expect(yield* fs.readFileString(`${dir}/稿.txt`)).toBe("旧稿");
+      expect(yield* fs.readFile(`${dir}/别的.sqlite`)).toEqual(before);
+      expect(yield* fs.exists(`${dir}/没有.bunsho`)).toBe(false);
       expect((yield* Effect.flip(library.use(Book)))._tag).toBe("NoBookOpen");
       expect(yield* library.recent()).toEqual([]);
     }).pipe(Effect.provide(TestLayer), Effect.scoped),
   );
 
-  it.effect("keeps recent books newest first, without duplicates, at most ten", () =>
+  it.effect("holds the book's file while it is open: no second server can read or write it", () =>
     Effect.gen(function* () {
-      const settings = yield* Settings;
-      const dirs = Array.from({ length: 12 }, (_, i) => `/books/书${i}`);
-      for (const dir of dirs) yield* settings.addRecentBook(dir);
-      yield* settings.addRecentBook(dirs[3]!);
+      const library = yield* Library;
+      const file = `${yield* tempDir}/夜行.bunsho`;
+      yield* library.create({ path: file, title: "夜行" });
 
-      const recent = yield* settings.recentBooks();
-      expect(recent).toHaveLength(10);
-      expect(recent[0]).toBe(dirs[3]);
-      expect(recent[1]).toBe(dirs[11]);
-      expect(new Set(recent).size).toBe(10);
+      const second = yield* Effect.flip(Effect.scoped(Layer.build(BookDb.layer(file))));
+      expect(second._tag).toBe("BookInUse");
+      const elsewhere = yield* Effect.promise(() => readElsewhere(file));
+      expect(elsewhere.code).not.toBe(0);
+      expect(elsewhere.stderr).toContain("locked");
+
+      yield* library.close();
+      expect((yield* Effect.promise(() => readElsewhere(file))).code).toBe(0);
+      yield* Effect.scoped(Layer.build(BookDb.layer(file)));
+    }).pipe(Effect.provide(TestLayer), Effect.scoped),
+  );
+
+  it.effect("opening the open book again returns it; opening another closes the first", () =>
+    Effect.gen(function* () {
+      const library = yield* Library;
+      const dir = yield* tempDir;
+      const first = yield* library.create({ path: `${dir}/一.bunsho`, title: "一" });
+      expect(yield* library.open(`${dir}/一.bunsho`)).toEqual(first);
+      yield* library.create({ path: `${dir}/二.bunsho`, title: "二" });
+      expect((yield* library.use(Book)).file).toBe(`${dir}/二.bunsho`);
+      expect((yield* Effect.promise(() => readElsewhere(`${dir}/一.bunsho`))).code).toBe(0);
+    }).pipe(Effect.provide(TestLayer), Effect.scoped),
+  );
+
+  it.effect("lists books opened before, newest first, marks a moved file, and forgets one", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const library = yield* Library;
+      const dir = yield* tempDir;
+      yield* library.create({ path: `${dir}/一.bunsho`, title: "一" });
+      yield* TestClock.adjust("1 minute");
+      yield* library.create({ path: `${dir}/二.bunsho`, title: "二" });
+      yield* library.close();
+      yield* fs.rename(`${dir}/一.bunsho`, `${dir}/挪走.bunsho`);
+
+      const recent = yield* library.recent();
+      expect(recent.map((b) => [b.title, b.missing])).toEqual([
+        ["二", false],
+        ["一", true],
+      ]);
+      yield* library.forget(`${dir}/一.bunsho`);
+      expect((yield* library.recent()).map((b) => b.title)).toEqual(["二"]);
     }).pipe(Effect.provide(TestLayer), Effect.scoped),
   );
 });

@@ -1,0 +1,118 @@
+import { BookExists, BookInUse, NotABook } from "@bunsho/contracts";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
+import * as Reactivity from "effect/reactivity/Reactivity";
+import * as Migrator from "effect/sql/Migrator";
+import * as SqlClient from "effect/sql/SqlClient";
+import type { SqlError } from "effect/sql/SqlError";
+import { SqliteClient } from "@effect/sql-sqlite-bun";
+
+/** The open book: its file and the id stored inside it. Every service built for one book reads it from here. */
+export class Book extends Context.Service<Book, { readonly file: string; readonly id: string }>()("bunsho/Book") {}
+
+/** The book's tables. No real users yet: change this migration in place instead of adding another. */
+const migrations = Migrator.fromRecord({
+  "1_book": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`;
+    yield* sql`CREATE TABLE volumes (
+      id TEXT PRIMARY KEY,
+      position INTEGER NOT NULL,
+      extra INTEGER NOT NULL DEFAULT 0,
+      deleted_at TEXT
+    )`;
+    yield* sql`CREATE TABLE chapters (
+      id TEXT PRIMARY KEY,
+      volume TEXT NOT NULL,
+      position INTEGER NOT NULL,
+      words INTEGER NOT NULL DEFAULT 0,
+      deleted_at TEXT
+    )`;
+    yield* sql`CREATE INDEX chapters_by_volume ON chapters (volume, position)`;
+    yield* sql`CREATE TABLE lore (
+      id TEXT PRIMARY KEY,
+      category TEXT NOT NULL DEFAULT '',
+      aliases TEXT NOT NULL DEFAULT '[]',
+      deleted_at TEXT
+    )`;
+    yield* sql`CREATE TABLE texts (doc TEXT NOT NULL, part TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (doc, part))`;
+    yield* sql`CREATE TABLE versions (
+      id INTEGER PRIMARY KEY,
+      doc TEXT NOT NULL,
+      part TEXT NOT NULL,
+      author TEXT,
+      at TEXT NOT NULL,
+      words INTEGER NOT NULL,
+      delta INTEGER NOT NULL,
+      body BLOB NOT NULL
+    )`;
+    yield* sql`CREATE INDEX versions_by_text ON versions (doc, part, id)`;
+  }),
+});
+
+const migrate = Migrator.make({})({ loader: migrations });
+
+/**
+ * The file as a SQLite client. No `-wal` file beside it, so the one file is the whole book whenever no write is
+ * running; `locking_mode=EXCLUSIVE` keeps the write lock taken at open until the client closes, so a second
+ * server opening the same book fails at once instead of overwriting it.
+ */
+const connect = (file: string, options: { create: boolean }) =>
+  Effect.gen(function* () {
+    const client = yield* SqliteClient.make({ filename: file, create: options.create, disableWAL: true, busyTimeout: 0 }).pipe(
+      Effect.provide(Reactivity.layer),
+    );
+    const lock = Effect.gen(function* () {
+      yield* client`PRAGMA locking_mode = EXCLUSIVE`;
+      yield* client`PRAGMA journal_mode = DELETE`;
+      yield* client`BEGIN EXCLUSIVE`;
+      yield* client`COMMIT`;
+    });
+    yield* lock.pipe(
+      Effect.mapError((error: SqlError) =>
+        error.reason._tag === "LockTimeoutError" ? new BookInUse({ path: file }) : new NotABook({ path: file, reason: error.message }),
+      ),
+    );
+    return client;
+  });
+
+const exists = (fs: FileSystem.FileSystem, file: string) => Effect.orElseSucceed(fs.exists(file), () => false);
+
+const isBook = (client: SqlClient.SqlClient) =>
+  Effect.map(client<{ n: number }>`SELECT count(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'meta'`, (rows) => rows[0]?.n === 1);
+
+const readMeta = (client: SqlClient.SqlClient) =>
+  Effect.map(client<{ key: string; value: string }>`SELECT key, value FROM meta`, (rows) => new Map(rows.map((r) => [r.key, r.value])));
+
+/** Creates the book file with its tables, id and title; `file` must not exist. */
+export const create = Effect.fn("BookDb.create")(function* (file: string, title: string) {
+  const fs = yield* FileSystem.FileSystem;
+  if (yield* exists(fs, file)) return yield* new BookExists({ path: file });
+  yield* Effect.scoped(
+    Effect.gen(function* () {
+      const client = yield* connect(file, { create: true });
+      yield* migrate.pipe(Effect.provideService(SqlClient.SqlClient, client));
+      yield* client`INSERT INTO meta ${client.insert([
+        { key: "id", value: crypto.randomUUID() },
+        { key: "title", value: title },
+      ])}`;
+    }),
+  );
+});
+
+/** The open book's database (`SqlClient`) and `Book`; the client closes, releasing the lock, when the layer does. */
+export const layer = (file: string) =>
+  Layer.effectContext(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      if (!(yield* exists(fs, file))) return yield* new NotABook({ path: file, reason: "找不到这个文件" });
+      const client = yield* connect(file, { create: false });
+      if (!(yield* isBook(client))) return yield* new NotABook({ path: file, reason: "不是 bunsho 的书" });
+      yield* migrate.pipe(Effect.provideService(SqlClient.SqlClient, client));
+      const id = (yield* readMeta(client)).get("id");
+      if (id === undefined) return yield* new NotABook({ path: file, reason: "书里没有 id" });
+      return Context.make(SqlClient.SqlClient, client as SqlClient.SqlClient).pipe(Context.add(Book, { file, id }));
+    }),
+  );

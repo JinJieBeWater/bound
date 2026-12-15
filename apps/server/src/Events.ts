@@ -6,16 +6,7 @@ import * as PubSub from "effect/PubSub";
 import * as Stream from "effect/Stream";
 
 /** What changed in the open book. */
-export type BookEvent =
-  /** The server wrote this file (a save, a structure edit, an accepted draft change, a restore). */
-  | { readonly _tag: "Written"; readonly path: string }
-  /** A file changed outside the app; its text was committed as 外部改动. */
-  | { readonly _tag: "DocumentChanged"; readonly path: string }
-  /** book.json changed outside the app. */
-  | { readonly _tag: "PlanChanged" }
-  /** A `draft/*` branch appeared, moved or went away. */
-  | { readonly _tag: "DraftsChanged" }
-  | { readonly _tag: "Committed"; readonly sha: string; readonly author: string; readonly paths: ReadonlyArray<string> };
+export type BookEvent = never;
 
 const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 

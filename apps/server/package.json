@@ -10,10 +10,10 @@
   "dependencies": {
     "@bunsho/contracts": "workspace:*",
     "@effect/platform-bun": "catalog:",
+    "@effect/sql-sqlite-bun": "catalog:",
     "diff": "catalog:",
     "effect": "catalog:",
-    "node-diff3": "catalog:",
-    "yaml": "catalog:"
+    "node-diff3": "catalog:"
   },
   "devDependencies": {
     "@bunsho/config": "workspace:*",
