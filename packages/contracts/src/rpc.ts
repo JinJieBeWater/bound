@@ -4,7 +4,9 @@ import { OpenedBook, RecentBook } from "./book.ts";
 import { BookExists, BookInUse, DatabaseFailed, NoBookOpen, NotABook, ServerFailure } from "./errors.ts";
 import { ApplyChangeInput, ApplyResult, DocumentRef, NoSuchDocument } from "./manuscript.ts";
 import { DiffSegment, Version, VersionNotFound, VersionRef } from "./history.ts";
+import { LoreEntry } from "./lore.ts";
 import { NotInPlan, PlanUpdate, Trash, VolumeNotEmpty } from "./plan.ts";
+import { SearchHit } from "./search.ts";
 
 export const ServerInfo = Schema.Struct({ version: Schema.String });
 export type ServerInfo = typeof ServerInfo.Type;
@@ -73,7 +75,10 @@ export class BookRpcs extends RpcGroup.make(
   /** Moves a chapter to the recycle bin. */
   rpc("DeleteChapter", { id: Schema.String }, Schema.Void),
   query("ListTrash", Trash),
-  /** Takes a volume or chapter out of the recycle bin, to the end of the book or of its volume (its volume comes back with it). */
+  /**
+   * Takes a volume, chapter or lore entry out of the recycle bin; a volume goes to the end of the book, a chapter to
+   * the end of its volume (which comes back with it).
+   */
   rpc("RestoreDeleted", { id: Schema.String }, Schema.Void),
 
   /** A text now, and again after every write to it. */
@@ -84,6 +89,18 @@ export class BookRpcs extends RpcGroup.make(
   watch("WatchVersions", DocumentRef.fields, Schema.Array(Version)),
   rpc("TextAt", { ...DocumentRef.fields, version: Schema.Number }, Schema.String),
   rpc("Compare", { ...DocumentRef.fields, from: VersionRef, to: VersionRef }, Schema.Array(DiffSegment)),
+  rpc("Search", { query: Schema.String }, Schema.Array(SearchHit)),
+
+  /** The lore entries now, and after each change to one. */
+  Rpc.make("WatchLore", { success: Schema.Array(LoreEntry), error: BunshoError, stream: true }),
+  /** The lore entries whose name or an alias appears in `text` (the writer's selection), longer names first. */
+  rpc("FindLore", { text: Schema.String }, Schema.Array(LoreEntry)),
+  /** Returns the new entry's id. Its name is renamed, and its text written, through ApplyChange. */
+  rpc("CreateLore", { name: Schema.String, category: Schema.String, aliases: Schema.optional(Schema.Array(Schema.String)) }, Schema.String),
+  rpc("SetLoreInfo", { id: Schema.String, category: Schema.String, aliases: Schema.Array(Schema.String) }, Schema.Void),
+  /** Moves a lore entry to the recycle bin. */
+  rpc("DeleteLore", { id: Schema.String }, Schema.Void),
+
   /** Puts a version's text back as the writer's save; the text it replaces is kept as a version first. */
   rpc("RestoreVersion", { ...DocumentRef.fields, version: Schema.Number }, ApplyResult),
 ) {}

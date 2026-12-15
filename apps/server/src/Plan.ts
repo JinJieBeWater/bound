@@ -179,9 +179,14 @@ const make = Effect.gen(function* () {
       JOIN volumes v ON v.id = c.volume
       LEFT JOIN texts t ON t.doc = c.id AND t.part = 'title'
       WHERE c.deleted_at IS NOT NULL OR v.deleted_at IS NOT NULL ORDER BY 4 DESC, c.id`;
+    const lore = yield* sql<{ id: string; name: string | null; category: string; deleted_at: string }>`
+      SELECT l.id, t.body AS name, l.category, l.deleted_at FROM lore l
+      LEFT JOIN texts t ON t.doc = l.id AND t.part = 'title'
+      WHERE l.deleted_at IS NOT NULL ORDER BY l.deleted_at DESC, l.id`;
     const result: Trash = {
       volumes: volumes.map((v) => ({ id: v.id, title: v.title ?? "", deletedAt: v.deleted_at })),
       chapters: chapters.map((c) => ({ id: c.id, title: c.title ?? "", volume: c.volume, deletedAt: c.deleted_at })),
+      lore: lore.map((l) => ({ id: l.id, name: l.name ?? "", category: l.category, deletedAt: l.deleted_at })),
     };
     return result;
   });
@@ -194,6 +199,12 @@ const make = Effect.gen(function* () {
   });
 
   const restore = Effect.fn("Plan.restore")(function* (input: { id: string }) {
+    const lore = yield* manuscript.locked(
+      sql.withTransaction(
+        Effect.map(sql<{ id: string }>`UPDATE lore SET deleted_at = NULL WHERE id = ${input.id} AND deleted_at IS NOT NULL RETURNING id`, (rows) => rows.length > 0),
+      ),
+    );
+    if (lore) return yield* events.publish({ _tag: "LoreChanged" });
     yield* edit(
       Effect.gen(function* () {
         const volume = (yield* sql<{ deleted: number }>`SELECT deleted_at IS NOT NULL AS deleted FROM volumes WHERE id = ${input.id}`)[0];
@@ -245,7 +256,7 @@ const make = Effect.gen(function* () {
   return { get, watch, createVolume, setVolumeExtra, moveVolume, deleteVolume, createChapter, moveChapter, deleteChapter, trash, restore };
 });
 
-/** The book's structure: volumes and chapters, their order and numbers, and the recycle bin. Titles go through Manuscript. */
+/** The book's structure: volumes and chapters, their order and numbers, and the recycle bin (lore included). Titles go through Manuscript. */
 export class Plan extends Context.Service<Plan, Effect.Success<typeof make>>()("bunsho/Plan") {
   static readonly layer = Layer.effect(Plan, make);
 }

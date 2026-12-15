@@ -11,7 +11,9 @@ import { BunServices } from "@effect/platform-bun";
 import { History } from "./History.ts";
 import { Library } from "./Library.ts";
 import { Manuscript, Writer } from "./Manuscript.ts";
+import { Lore } from "./Lore.ts";
 import { Plan } from "./Plan.ts";
+import { Search } from "./Search.ts";
 import { Shelf } from "./Shelf.ts";
 
 export const VERSION = "0.1.0";
@@ -66,6 +68,14 @@ export const RpcHandlers = BunshoRpcs.toLayer(
 
       WatchDocument: (ref) => watch(Manuscript.useSync((manuscript) => manuscript.watch(ref))),
       ApplyChange: (input) => book(Manuscript.use((manuscript) => manuscript.applyChange({ ...input, author: Writer }))),
+
+      Search: ({ query }) => book(Search.use((search) => search.search(query))),
+
+      WatchLore: () => watch(Lore.useSync((lore) => lore.watch())),
+      FindLore: ({ text }) => book(Lore.use((lore) => lore.find(text))),
+      CreateLore: (input) => book(Lore.use((lore) => lore.create(input))),
+      SetLoreInfo: (input) => book(Lore.use((lore) => lore.setInfo(input))),
+      DeleteLore: (input) => book(Lore.use((lore) => lore.delete(input))),
 
       WatchVersions: (ref) => watch(History.useSync((history) => history.watchVersions(ref))),
       TextAt: (input) => book(History.use((history) => history.textAt(input))),

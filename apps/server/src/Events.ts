@@ -14,6 +14,8 @@ export type BookEvent =
   | { readonly _tag: "Written"; readonly doc: string; readonly part: TextPart; readonly kind: DocKind }
   /** Volumes or chapters were added, moved, deleted or restored, or a volume's extra flag changed. */
   | { readonly _tag: "StructureChanged" }
+  /** A lore entry was added, deleted, restored, or its category or aliases changed. */
+  | { readonly _tag: "LoreChanged" }
   /** A text got a new version. */
   | { readonly _tag: "Versioned"; readonly doc: string; readonly part: TextPart };
 

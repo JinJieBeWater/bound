@@ -14,7 +14,9 @@ import { Book } from "./BookDb.ts";
 import { Events } from "./Events.ts";
 import { History } from "./History.ts";
 import { Manuscript } from "./Manuscript.ts";
+import { Lore } from "./Lore.ts";
 import { Plan } from "./Plan.ts";
+import { Search } from "./Search.ts";
 import { Shelf } from "./Shelf.ts";
 
 /**
@@ -23,7 +25,8 @@ import { Shelf } from "./Shelf.ts";
  * closes and lets go of the file.
  */
 export const BookLayer = (file: string) =>
-  Layer.mergeAll(Plan.layer, History.layer).pipe(
+  Layer.mergeAll(Search.layer, History.layer).pipe(
+    Layer.provideMerge(Layer.mergeAll(Plan.layer, Lore.layer)),
     Layer.provideMerge(Manuscript.layer),
     Layer.provideMerge(Events.layer),
     Layer.provideMerge(Backups.layer),

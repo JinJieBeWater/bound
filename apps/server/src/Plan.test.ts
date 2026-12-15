@@ -76,7 +76,7 @@ describe("Plan", () => {
       expect(outline(yield* plan.get())).toEqual(["1 卷二: ", "2 卷一: 1甲"]);
       yield* plan.restore({ id: b });
       expect(outline(yield* plan.get())).toEqual(["1 卷二: ", "2 卷一: 1甲 2乙"]);
-      expect(yield* plan.trash()).toEqual({ volumes: [], chapters: [] });
+      expect(yield* plan.trash()).toEqual({ volumes: [], chapters: [], lore: [] });
       expect((yield* Effect.flip(plan.restore({ id: a })))._tag).toBe("NotInPlan");
       expect(two).toBeDefined();
     }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
