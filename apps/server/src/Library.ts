@@ -8,6 +8,7 @@ import * as Path from "effect/Path";
 import * as ScopedRef from "effect/ScopedRef";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
+import { Backups } from "./Backups.ts";
 import * as BookDb from "./BookDb.ts";
 import { Book } from "./BookDb.ts";
 import { Events } from "./Events.ts";
@@ -17,11 +18,17 @@ import { Plan } from "./Plan.ts";
 import { Shelf } from "./Shelf.ts";
 
 /**
- * Everything that works on one open book, built when it opens. Closing it releases them in reverse:
- * every watch stream on the book ends, then the database closes and lets go of the file.
+ * Everything that works on one open book, built when it opens. Closing it releases them in reverse: texts saved
+ * since their last version get one, every watch stream on the book ends, the book is backed up, and the database
+ * closes and lets go of the file.
  */
 export const BookLayer = (file: string) =>
-  Layer.mergeAll(Plan.layer, History.layer).pipe(Layer.provideMerge(Manuscript.layer), Layer.provideMerge(Events.layer), Layer.provideMerge(BookDb.layer(file)));
+  Layer.mergeAll(Plan.layer, History.layer).pipe(
+    Layer.provideMerge(Manuscript.layer),
+    Layer.provideMerge(Events.layer),
+    Layer.provideMerge(Backups.layer),
+    Layer.provideMerge(BookDb.layer(file)),
+  );
 
 export type BookServices = Layer.Success<ReturnType<typeof BookLayer>>;
 
