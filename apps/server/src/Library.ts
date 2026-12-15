@@ -12,6 +12,7 @@ import * as BookDb from "./BookDb.ts";
 import { Book } from "./BookDb.ts";
 import { Events } from "./Events.ts";
 import { Manuscript } from "./Manuscript.ts";
+import { Plan } from "./Plan.ts";
 import { Shelf } from "./Shelf.ts";
 
 /**
@@ -19,7 +20,7 @@ import { Shelf } from "./Shelf.ts";
  * every watch stream on the book ends, then the database closes and lets go of the file.
  */
 export const BookLayer = (file: string) =>
-  Manuscript.layer.pipe(Layer.provideMerge(Events.layer), Layer.provideMerge(BookDb.layer(file)));
+  Plan.layer.pipe(Layer.provideMerge(Manuscript.layer), Layer.provideMerge(Events.layer), Layer.provideMerge(BookDb.layer(file)));
 
 export type BookServices = Layer.Success<ReturnType<typeof BookLayer>>;
 

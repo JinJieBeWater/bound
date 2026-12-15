@@ -11,7 +11,9 @@ import type { DocKind } from "./Manuscript.ts";
 /** What changed in the open book. */
 export type BookEvent =
   /** A text was written (a save, an accepted draft change, a restore). */
-  { readonly _tag: "Written"; readonly doc: string; readonly part: TextPart; readonly kind: DocKind };
+  | { readonly _tag: "Written"; readonly doc: string; readonly part: TextPart; readonly kind: DocKind }
+  /** Volumes or chapters were added, moved, deleted or restored, or a volume's extra flag changed. */
+  | { readonly _tag: "StructureChanged" };
 
 const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 

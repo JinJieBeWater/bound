@@ -5,9 +5,9 @@ import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import { BunServices } from "@effect/platform-bun";
-import * as SqlClient from "effect/sql/SqlClient";
 import { type BookServices, Library } from "./Library.ts";
 import { Manuscript, Writer } from "./Manuscript.ts";
+import { Plan } from "./Plan.ts";
 import { ServicesLayer } from "./Rpc.ts";
 
 /** A fresh temp folder, removed when the scope closes. */
@@ -57,14 +57,12 @@ export const following = <A, E, R>(stream: Stream.Stream<A, E, R>) =>
     return Queue.take(queue);
   });
 
-/** A chapter in a volume, both new; returns the chapter's id. */
+/** A chapter at the end of the first volume (卷一, made when the book has none); returns its id. */
 export const addChapter = (title = "") =>
   Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    const volume = crypto.randomUUID();
-    const id = crypto.randomUUID();
-    yield* sql`INSERT INTO volumes ${sql.insert({ id: volume, position: 0 })}`;
-    yield* sql`INSERT INTO chapters ${sql.insert({ id, volume, position: 0 })}`;
+    const plan = yield* Plan;
+    const volume = (yield* plan.get()).volumes[0]?.id ?? (yield* plan.createVolume({ title: "卷一" }));
+    const id = yield* plan.createChapter({ volume });
     if (title !== "") yield* (yield* Manuscript).applyChange({ doc: id, part: "title", base: "", text: title, author: Writer });
     return id;
   });

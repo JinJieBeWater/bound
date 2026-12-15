@@ -10,6 +10,7 @@ import { RpcSerialization, RpcServer } from "effect/rpc";
 import { BunServices } from "@effect/platform-bun";
 import { Library } from "./Library.ts";
 import { Manuscript, Writer } from "./Manuscript.ts";
+import { Plan } from "./Plan.ts";
 import { Shelf } from "./Shelf.ts";
 
 export const VERSION = "0.1.0";
@@ -50,6 +51,17 @@ export const RpcHandlers = BunshoRpcs.toLayer(
       CreateBook: (input) => serve(library.create(input)),
       OpenBook: ({ path }) => serve(library.open(path)),
       CloseBook: () => serve(library.close()),
+
+      WatchPlan: () => watch(Plan.useSync((plan) => plan.watch())),
+      CreateVolume: (input) => book(Plan.use((plan) => plan.createVolume(input))),
+      SetVolumeExtra: (input) => book(Plan.use((plan) => plan.setVolumeExtra(input))),
+      DeleteVolume: (input) => book(Plan.use((plan) => plan.deleteVolume(input))),
+      MoveVolume: (input) => book(Plan.use((plan) => plan.moveVolume(input))),
+      CreateChapter: (input) => book(Plan.use((plan) => plan.createChapter(input))),
+      MoveChapter: (input) => book(Plan.use((plan) => plan.moveChapter(input))),
+      DeleteChapter: (input) => book(Plan.use((plan) => plan.deleteChapter(input))),
+      ListTrash: () => book(Plan.use((plan) => plan.trash())),
+      RestoreDeleted: (input) => book(Plan.use((plan) => plan.restore(input))),
 
       WatchDocument: (ref) => watch(Manuscript.useSync((manuscript) => manuscript.watch(ref))),
       ApplyChange: (input) => book(Manuscript.use((manuscript) => manuscript.applyChange({ ...input, author: Writer }))),

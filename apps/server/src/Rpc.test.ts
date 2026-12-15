@@ -55,6 +55,14 @@ describe("rpc", () => {
       expect(yield* Effect.map(Stream.runHead(client.WatchDocument(synopsis)), Option.getOrThrow)).toBe("总纲。");
       expect(yield* Effect.flip(client.ApplyChange({ doc: "没有", part: "text", base: "", text: "x" }))).toMatchObject({ _tag: "NoSuchDocument" });
 
+      const volume = yield* client.CreateVolume({ title: "卷一" });
+      const chapter = yield* client.CreateChapter({ volume });
+      yield* client.ApplyChange({ doc: chapter, part: "text", base: "", text: "雨。" });
+      expect(yield* Effect.map(Stream.runHead(client.WatchPlan()), Option.getOrThrow)).toMatchObject({ _tag: "Full", plan: { words: 1 } });
+      yield* client.DeleteChapter({ id: chapter });
+      expect((yield* client.ListTrash()).chapters.map((c) => c.id)).toEqual([chapter]);
+      expect(yield* Effect.flip(client.DeleteVolume({ id: "没有" }))).toMatchObject({ _tag: "NotInPlan" });
+
       yield* client.ForgetBook({ path });
       expect(yield* client.RecentBooks()).toEqual([]);
     }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),

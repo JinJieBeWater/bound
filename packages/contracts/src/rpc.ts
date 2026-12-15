@@ -3,6 +3,7 @@ import { Rpc, RpcGroup } from "effect/rpc";
 import { OpenedBook, RecentBook } from "./book.ts";
 import { BookExists, BookInUse, DatabaseFailed, NoBookOpen, NotABook, ServerFailure } from "./errors.ts";
 import { ApplyChangeInput, ApplyResult, DocumentRef, NoSuchDocument } from "./manuscript.ts";
+import { NotInPlan, PlanUpdate, Trash, VolumeNotEmpty } from "./plan.ts";
 
 export const ServerInfo = Schema.Struct({ version: Schema.String });
 export type ServerInfo = typeof ServerInfo.Type;
@@ -14,6 +15,8 @@ export const BunshoError = Schema.Union([
   BookExists,
   NoBookOpen,
   NoSuchDocument,
+  NotInPlan,
+  VolumeNotEmpty,
   DatabaseFailed,
   ServerFailure,
 ]);
@@ -50,6 +53,27 @@ export class AppRpcs extends RpcGroup.make(
 
 /** Requests on the open book; each fails `NoBookOpen` when none is. */
 export class BookRpcs extends RpcGroup.make(
+  /** The whole plan now; then one chapter after its title or text changes, or the whole plan after any other change. */
+  Rpc.make("WatchPlan", { success: PlanUpdate, error: BunshoError, stream: true }),
+  /** Returns the new volume's id; `index` defaults to the end. Titles are renamed through ApplyChange on part `title`. */
+  rpc(
+    "CreateVolume",
+    { title: Schema.optional(Schema.String), extra: Schema.optional(Schema.Boolean), index: Schema.optional(Schema.Number) },
+    Schema.String,
+  ),
+  rpc("SetVolumeExtra", { id: Schema.String, extra: Schema.Boolean }, Schema.Void),
+  /** Moves an empty volume to the recycle bin. */
+  rpc("DeleteVolume", { id: Schema.String }, Schema.Void),
+  rpc("MoveVolume", { id: Schema.String, index: Schema.Number }, Schema.Void),
+  /** Returns the new chapter's id; it has no title yet. `index` defaults to the end of the volume. */
+  rpc("CreateChapter", { volume: Schema.String, index: Schema.optional(Schema.Number) }, Schema.String),
+  rpc("MoveChapter", { id: Schema.String, volume: Schema.String, index: Schema.Number }, Schema.Void),
+  /** Moves a chapter to the recycle bin. */
+  rpc("DeleteChapter", { id: Schema.String }, Schema.Void),
+  query("ListTrash", Trash),
+  /** Takes a volume or chapter out of the recycle bin, to the end of the book or of its volume (its volume comes back with it). */
+  rpc("RestoreDeleted", { id: Schema.String }, Schema.Void),
+
   /** A text now, and again after every write to it. */
   watch("WatchDocument", DocumentRef.fields, Schema.String),
   rpc("ApplyChange", ApplyChangeInput.fields, ApplyResult),
