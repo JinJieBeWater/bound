@@ -15,6 +15,7 @@ function App() {
   const creating = signal(false);
   const sidebar = signal(true);
   const palette = signal<string | undefined>(undefined);
+  const history = signal(false);
   let server: RunningServer | undefined;
 
   startServer((line) => console.log(`[server] ${line}`))
@@ -65,6 +66,7 @@ function App() {
         submenu: [
           { label: "搜索全书", shortcut: "cmd+k", disabled: book() === null, onSelect: () => palette.set("") },
           { label: sidebar() ? "隐藏侧栏" : "显示侧栏", shortcut: "cmd+b", disabled: book() === null, onSelect: () => sidebar.update((on) => !on) },
+          { label: "历史", shortcut: "alt+cmd+y", disabled: book() === null, onSelect: () => history.update((on) => !on) },
         ],
       },
       { label: "窗口", submenu: [{ role: "minimize" }] },
@@ -98,10 +100,13 @@ function App() {
               sidebar={sidebar}
               palette={palette}
               setPalette={palette.set}
+              history={history}
+              setHistory={history.set}
               commands={[
                 { id: "shelf", label: "书架", shortcut: "shift+mod+o", run: showShelf },
                 { id: "new-book", label: "新建书", shortcut: "mod+n", run: newBook },
                 { id: "sidebar", label: sidebar() ? "隐藏侧栏" : "显示侧栏", shortcut: "mod+b", run: () => sidebar.update((on) => !on) },
+                { id: "history", label: "历史版本", shortcut: "alt+mod+y", run: () => history.set(true) },
               ]}
             />
           </Window>

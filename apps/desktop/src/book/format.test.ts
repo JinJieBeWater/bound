@@ -1,5 +1,5 @@
 import { expect, test } from "nsh/test";
-import { chapterLabel, chapterRange, chineseNumber, numbersShift, volumeLabel } from "./format.ts";
+import { chapterLabel, chapterRange, chineseNumber, dayLabel, deltaLabel, numbersShift, timeLabel, volumeLabel } from "./format.ts";
 
 test("chapter numbers read as Chinese numerals", () => {
   const cases: Array<[number, string]> = [
@@ -25,4 +25,15 @@ test("how deleting a chapter moves the numbers after it", () => {
   expect(numbersShift([61, 62])).toBe("第六十一、六十二章会变成第六十、六十一章");
   expect(numbersShift([61, 62, 63, 64, 74])).toBe("第六十一至七十四章会变成第六十至七十三章");
   expect(numbersShift([])).toBe("");
+});
+
+test("a version's day, time and word change", () => {
+  const now = new Date(2026, 11, 15, 20, 5);
+  expect(dayLabel(new Date(2026, 11, 15, 0, 1), now)).toBe("今天");
+  expect(dayLabel(new Date(2026, 11, 14, 23, 10), now)).toBe("昨天");
+  expect(dayLabel(new Date(2026, 11, 10, 21, 40), now)).toBe("12 月 10 日");
+  expect(dayLabel(new Date(2025, 0, 2, 9, 0), now)).toBe("2025 年 1 月 2 日");
+  expect(timeLabel(new Date(2026, 11, 15, 7, 5))).toBe("07:05");
+  expect(deltaLabel(1042)).toBe("+1,042 字");
+  expect(deltaLabel(-37)).toBe("−37 字");
 });

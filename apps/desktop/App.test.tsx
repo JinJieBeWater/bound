@@ -203,3 +203,29 @@ test("搜索全书 from a selection: the palette finds every place, lists them i
   await app.press("text:宫里的画师只给活人画画像。");
   await app.waitUntil(() => (app.value("id:chapter-text") ?? "").startsWith("老周"), { timeout: 10000 });
 });
+
+test("history: the chapter's versions in place of its text, left with 回到正文", async () => {
+  if (!dataDir) throw new Error("set BUNSHO_DATA_DIR to a throwaway folder");
+  const app = await open("./App.tsx", { network: "live" });
+  await app.waitFor("id:new-book", { timeout: 20000 });
+  await app.press("id:new-book");
+  await app.type("id:new-title", "历史");
+  await app.clear("id:new-path");
+  await app.type("id:new-path", `${dataDir}/历史.bunsho`);
+  await app.press("id:create-book");
+  await app.waitFor("id:chapter-text", { timeout: 10000 });
+  await app.type("id:chapter-title", "夜雨入城");
+  await app.type("id:chapter-text", "雨是从黄昏开始下的。\n沈砚把斗笠压得更低些。");
+  await app.waitUntil(() => app.texts().includes("本章 19 字"), { timeout: 10000 });
+
+  await app.rightClick("label:第一章 夜雨入城");
+  await app.chooseMenuItem("历史版本");
+  // After a native context menu the test's window takes one press to become key again.
+  await app.press("id:tab-toc");
+  await app.waitFor("id:history", { timeout: 10000 });
+  await app.waitUntil(() => app.texts().includes("当前 · +19 字"), { timeout: 10000 });
+  await app.window("book").screenshot(`${dataDir}/history.png`);
+  if (app.enabled("id:history-restore")) throw new Error("the current version cannot be restored over itself");
+  await app.press("id:history-exit");
+  await app.waitFor("id:chapter-text", { timeout: 10000 });
+});

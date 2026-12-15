@@ -62,3 +62,21 @@ export function numbersShift(after: ReadonlyArray<number>): string {
   if (after.length > 3) return `第${cn(first)}至${cn(last)}章会变成第${cn(first - 1)}至${cn(last - 1)}章`;
   return `第${after.map(cn).join("、")}章会变成第${after.map((n) => cn(n - 1)).join("、")}章`;
 }
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** A version's day as the history groups it: 今天, 昨天, 12 月 10 日 (with the year when it is not this one). */
+export function dayLabel(at: Date, now: Date): string {
+  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diff = Math.round((day(now) - day(at)) / 86_400_000);
+  if (diff === 0) return "今天";
+  if (diff === 1) return "昨天";
+  const date = `${at.getMonth() + 1} 月 ${at.getDate()} 日`;
+  return at.getFullYear() === now.getFullYear() ? date : `${at.getFullYear()} 年 ${date}`;
+}
+
+/** 17:32. */
+export const timeLabel = (at: Date) => `${pad(at.getHours())}:${pad(at.getMinutes())}`;
+
+/** +1,042 字, −37 字. */
+export const deltaLabel = (delta: number) => `${delta < 0 ? "−" : "+"}${groupDigits(Math.abs(delta))} 字`;

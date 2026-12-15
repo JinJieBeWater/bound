@@ -4,6 +4,7 @@ import { Image, token } from "nsh";
 const PATHS = {
   "chevron-right": "M9 18l6-6-6-6",
   "chevron-down": "M6 9l6 6 6-6",
+  "chevron-left": "M15 18l-6-6 6-6",
   plus: "M5 12h14M12 5v14",
   "panel-left": "M3 3h18v18H3zM9 3v18",
   search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3",

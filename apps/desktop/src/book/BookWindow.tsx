@@ -10,6 +10,7 @@ import { chapterLabel, numbersShift, volumeLabel } from "./format.ts";
 import { Tabs } from "../ui/tabs.tsx";
 import { ChapterEditor } from "./ChapterEditor.tsx";
 import { readPlace, writePlace, type Place } from "./place.ts";
+import { HistoryView } from "./HistoryView.tsx";
 import { HomePage } from "./HomePage.tsx";
 import { LorePage } from "./LorePage.tsx";
 import { LoreTab } from "./LoreTab.tsx";
@@ -36,6 +37,9 @@ export interface BookWindowProps {
   setPalette: (query: string | undefined) => void;
   /** The app's commands ⌘K offers besides search. */
   commands: ReadonlyArray<PaletteCommand>;
+  /** The chapter's history shows in place of its text. */
+  history: () => boolean;
+  setHistory: (on: boolean) => void;
 }
 
 /** One book's window: the sidebar (目录 | 设定) and the chapter being written. */
@@ -81,6 +85,7 @@ export function BookWindow(props: BookWindowProps) {
   };
   const open = (chapter: string) => {
     view.set({ kind: "chapter" });
+    if (current()?.id !== chapter) props.setHistory(false);
     place.set({ chapter, caret: 0 });
     void writePlace(props.book.id, { chapter, caret: 0 });
   };
@@ -160,6 +165,14 @@ export function BookWindow(props: BookWindowProps) {
   const chapterMenu = (chapter: PlanChapter) =>
     void Menu.popup([
       { label: chapter.extra ? "改回正文" : "改成番外", onSelect: () => void call((c) => c.SetChapterExtra({ id: chapter.id, extra: !chapter.extra })) },
+      {
+        label: "历史版本",
+        shortcut: "alt+cmd+y",
+        onSelect: () => {
+          open(chapter.id);
+          props.setHistory(true);
+        },
+      },
       { type: "separator" },
       { label: "删除", shortcut: "cmd+backspace", onSelect: () => remove(chapter) },
     ]);
@@ -230,7 +243,14 @@ export function BookWindow(props: BookWindowProps) {
             </Each>
           )}
         </If>
-        <If when={loaded() && view().kind === "chapter" ? current() : undefined}>
+        <If when={props.history() && view().kind === "chapter" ? current() : undefined}>
+          {(chapter) => (
+            <Each of={[chapter().id]} key={(id) => id}>
+              {() => <HistoryView chapter={chapter()} onExit={() => props.setHistory(false)} toast={toast} />}
+            </Each>
+          )}
+        </If>
+        <If when={loaded() && !props.history() && view().kind === "chapter" ? current() : undefined}>
           {(chapter) => (
             <Each of={[`${chapter().id}:${jumps()}`]} key={(id) => id}>
               {() => <ChapterEditor
