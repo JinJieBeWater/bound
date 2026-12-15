@@ -41,6 +41,33 @@ export type MergeResult =
   | { readonly _tag: "Clean"; readonly text: string }
   | { readonly _tag: "Conflict"; readonly chunks: readonly MergeChunk[] };
 
+const atBoundary = (ch: string | undefined) => ch === undefined || ch === "\n" || SENTENCE_END.includes(ch) || CLOSERS.includes(ch);
+
+/**
+ * diff3 calls an edit a conflict when the other side only added sentences right before or after the edited ones;
+ * such a region merges as the edit plus the additions. Returns nothing for a real conflict.
+ */
+function besideAdditions(o: ReadonlyArray<string>, a: ReadonlyArray<string>, b: ReadonlyArray<string>) {
+  const base = o.join("");
+  if (base === "") return undefined;
+  /** What `side` added before and after the base, when that is all it did. */
+  const added = (side: string) => {
+    if (side.length > base.length && side.startsWith(base) && (atBoundary(base.at(-1)) || side[base.length] === "\n")) {
+      return { before: "", after: side.slice(base.length) };
+    }
+    if (side.length > base.length && side.endsWith(base) && atBoundary(side.at(-base.length - 1))) {
+      return { before: side.slice(0, -base.length), after: "" };
+    }
+    return undefined;
+  };
+  const [ours, theirs] = [a.join(""), b.join("")];
+  const fromOurs = added(ours);
+  const fromTheirs = added(theirs);
+  if ((fromOurs === undefined) === (fromTheirs === undefined)) return undefined;
+  const { before, after } = (fromOurs ?? fromTheirs)!;
+  return [before + (fromOurs ? theirs : ours) + after];
+}
+
 /** Three-way merge by sentence: edits to different sentences of one paragraph merge cleanly. */
 export function merge3(base: string, ours: string, theirs: string): MergeResult {
   const regions = diff3Merge(splitSentences(ours), splitSentences(base), splitSentences(theirs), {
@@ -48,8 +75,9 @@ export function merge3(base: string, ours: string, theirs: string): MergeResult 
   });
   const chunks: MergeChunk[] = [];
   for (const region of regions) {
-    if (region.ok) {
-      const text = region.ok.join("");
+    const resolved = region.conflict && besideAdditions(region.conflict.o, region.conflict.a, region.conflict.b);
+    if (region.ok || resolved) {
+      const text = (region.ok ?? resolved!).join("");
       const last = chunks.at(-1);
       if (last?._tag === "Ok") chunks[chunks.length - 1] = { _tag: "Ok", text: last.text + text };
       else chunks.push({ _tag: "Ok", text });

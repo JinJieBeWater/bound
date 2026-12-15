@@ -8,6 +8,7 @@ import * as Stream from "effect/Stream";
 import { HttpRouter } from "effect/http";
 import { RpcSerialization, RpcServer } from "effect/rpc";
 import { BunServices } from "@effect/platform-bun";
+import { Drafts } from "./Drafts.ts";
 import { History } from "./History.ts";
 import { Library } from "./Library.ts";
 import { Manuscript, Writer } from "./Manuscript.ts";
@@ -76,6 +77,12 @@ export const RpcHandlers = BunshoRpcs.toLayer(
       CreateLore: (input) => book(Lore.use((lore) => lore.create(input))),
       SetLoreInfo: (input) => book(Lore.use((lore) => lore.setInfo(input))),
       DeleteLore: (input) => book(Lore.use((lore) => lore.delete(input))),
+
+      WatchDrafts: () => watch(Drafts.useSync((drafts) => drafts.watch())),
+      OpenDraft: ({ id }) => book(Drafts.use((drafts) => drafts.review(id))),
+      AcceptChange: (input) => book(Drafts.use((drafts) => drafts.accept(input))),
+      RejectChange: (input) => book(Drafts.use((drafts) => drafts.reject(input))),
+      DiscardDraft: (input) => book(Drafts.use((drafts) => drafts.discard(input))),
 
       WatchVersions: (ref) => watch(History.useSync((history) => history.watchVersions(ref))),
       TextAt: (input) => book(History.use((history) => history.textAt(input))),

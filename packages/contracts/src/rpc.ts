@@ -3,6 +3,7 @@ import { Rpc, RpcGroup } from "effect/rpc";
 import { OpenedBook, RecentBook } from "./book.ts";
 import { BookExists, BookInUse, DatabaseFailed, NoBookOpen, NotABook, ServerFailure } from "./errors.ts";
 import { ApplyChangeInput, ApplyResult, DocumentRef, NoSuchDocument } from "./manuscript.ts";
+import { ChangeNotFound, Draft, DraftNotFound, DraftReview, DraftSubmitted, EditNotApplicable } from "./drafts.ts";
 import { DiffSegment, Version, VersionNotFound, VersionRef } from "./history.ts";
 import { LoreEntry } from "./lore.ts";
 import { NotInPlan, PlanUpdate, Trash, VolumeNotEmpty } from "./plan.ts";
@@ -21,6 +22,10 @@ export const BunshoError = Schema.Union([
   NotInPlan,
   VolumeNotEmpty,
   VersionNotFound,
+  DraftNotFound,
+  ChangeNotFound,
+  DraftSubmitted,
+  EditNotApplicable,
   DatabaseFailed,
   ServerFailure,
 ]);
@@ -100,6 +105,15 @@ export class BookRpcs extends RpcGroup.make(
   rpc("SetLoreInfo", { id: Schema.String, category: Schema.String, aliases: Schema.Array(Schema.String) }, Schema.Void),
   /** Moves a lore entry to the recycle bin. */
   rpc("DeleteLore", { id: Schema.String }, Schema.Void),
+
+  /** The submitted drafts not yet closed, now and after each change to one. */
+  Rpc.make("WatchDrafts", { success: Schema.Array(Draft), error: BunshoError, stream: true }),
+  rpc("OpenDraft", { id: Schema.String }, DraftReview),
+  /** Writes one change as the agent's save; a change whose sentences the writer rewrote since comes back `stale`. */
+  rpc("AcceptChange", { draft: Schema.String, change: Schema.String }, DraftReview),
+  rpc("RejectChange", { draft: Schema.String, change: Schema.String }, DraftReview),
+  /** Rejects every change still open. */
+  rpc("DiscardDraft", { id: Schema.String }, DraftReview),
 
   /** Puts a version's text back as the writer's save; the text it replaces is kept as a version first. */
   rpc("RestoreVersion", { ...DocumentRef.fields, version: Schema.Number }, ApplyResult),

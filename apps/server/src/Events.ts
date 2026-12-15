@@ -16,6 +16,8 @@ export type BookEvent =
   | { readonly _tag: "StructureChanged" }
   /** A lore entry was added, deleted, restored, or its category or aliases changed. */
   | { readonly _tag: "LoreChanged" }
+  /** A draft was submitted, or a change in one accepted or rejected. */
+  | { readonly _tag: "DraftsChanged" }
   /** A text got a new version. */
   | { readonly _tag: "Versioned"; readonly doc: string; readonly part: TextPart };
 

@@ -49,6 +49,27 @@ const migrations = Migrator.fromRecord({
       body BLOB NOT NULL
     )`;
     yield* sql`CREATE INDEX versions_by_text ON versions (doc, part, id)`;
+    yield* sql`CREATE TABLE drafts (
+      id TEXT PRIMARY KEY,
+      agent TEXT NOT NULL,
+      task TEXT NOT NULL,
+      note TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      submitted_at TEXT,
+      closed_at TEXT
+    )`;
+    yield* sql`CREATE TABLE draft_items (
+      id INTEGER PRIMARY KEY,
+      draft TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      doc TEXT,
+      part TEXT,
+      base TEXT,
+      proposed TEXT,
+      payload TEXT
+    )`;
+    yield* sql`CREATE UNIQUE INDEX draft_edits ON draft_items (draft, doc, part) WHERE kind = 'edit'`;
+    yield* sql`CREATE TABLE draft_decisions (draft TEXT NOT NULL, change TEXT NOT NULL, state TEXT NOT NULL, PRIMARY KEY (draft, change))`;
   }),
 });
 

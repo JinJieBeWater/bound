@@ -31,6 +31,23 @@ describe("merge3", () => {
     expect(Prose.merge3(base, both, both)).toEqual({ _tag: "Clean", text: both });
   });
 
+  it("merges an edit to a sentence with words the other side only added right before or after it", () => {
+    const ours = "雨下得很急。他走进城门。守卫没有抬头。\n\n第二段，改了。";
+    const appended = `${base}\n\n第三段。`;
+    expect(Prose.merge3(base, ours, appended)).toEqual({ _tag: "Clean", text: `${ours}\n\n第三段。` });
+    expect(Prose.merge3(base, appended, ours)).toEqual({ _tag: "Clean", text: `${ours}\n\n第三段。` });
+    const first = "夜里。雨下得很大。他走进城门。守卫没有抬头。\n\n第二段。";
+    expect(Prose.merge3(base, first, "雨下得很急。他走进城门。守卫没有抬头。\n\n第二段。")._tag).toBe("Clean");
+    expect(Prose.merge3(base, "雨下得很大。他走进城门。守卫没有抬头。\n\n第二段。", "夜里。雨下得很急。他走进城门。守卫没有抬头。\n\n第二段。")).toEqual({
+      _tag: "Clean",
+      text: "夜里。雨下得很大。他走进城门。守卫没有抬头。\n\n第二段。",
+    });
+  });
+
+  it("still reports a conflict when the other side went on writing the edited sentence", () => {
+    expect(Prose.merge3("雨", "雪", "雨停了。")._tag).toBe("Conflict");
+  });
+
   it("reports a conflict on the same sentence with both sides", () => {
     const ours = "雨下得很急。他冲进城门。守卫没有抬头。\n\n第二段。";
     const theirs = "雨下得很急。他溜进城门。守卫没有抬头。\n\n第二段。";
