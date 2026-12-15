@@ -1,16 +1,16 @@
 # bunsho
 
-A macOS desktop editor for writing web serial novels, built for one writer. The book is a plain Markdown folder with git history; coding agents read it and propose edits on draft branches that the writer accepts piece by piece. Design: [docs/artideck/specs/2026-12-13-bunsho-design.md](docs/artideck/specs/2026-12-13-bunsho-design.md).
+A macOS desktop editor for writing web serial novels, built for one writer. A book is one SQLite file; coding agents read it through `bunsho mcp` and propose edits in drafts that the writer accepts piece by piece. Design: [docs/artideck/specs/2026-12-13-bunsho-design.md](docs/artideck/specs/2026-12-13-bunsho-design.md), storage and drafts in [docs/artideck/specs/2026-12-15-book-sqlite-design.md](docs/artideck/specs/2026-12-15-book-sqlite-design.md).
 
 ## What we never compromise on
 
-### The book is plain files
+### A book is one file the writer owns
 
-A book is a Markdown folder plus a git repository that reads fine without bunsho: chapter text, outlines in chapter frontmatter, `book.json` for order, and commit messages that name chapters by number and title (files are named by id). App state that is not the book lives in `.novel/` (git-ignored) or the app's settings, never inside chapter files.
+A book is one `.bunsho` SQLite file, complete whenever no write is running (no `-wal` beside it), so copying it is a backup. What belongs to the app and not to one book lives in the root database `bunsho.sqlite` in the app's data folder, never in a book. The tables stay portable to Cloudflare Durable Objects: every query goes through Effect's `SqlClient`, transactions only through `sql.withTransaction`, and driver-specific settings stay in `BookDb.ts`.
 
 ### The writer accepts every word
 
-Agent edits reach the manuscript only through drafts (`draft/*` branches in worktrees) that the writer merges change by change. Every write to the book goes through the server's one apply-change path, which merges against the base version and commits with the right author.
+Agent edits reach the manuscript only through drafts that the writer accepts change by change; no agent tool writes the book. Every write of a text goes through the server's one apply-change path, which merges against the text the edit started from and records who wrote it.
 
 ## How we work
 
@@ -28,18 +28,20 @@ We need to be on the same page with terminology. When communicating, use this la
 - **we, us, and maintainers** mean the people building this project. These are who you are talking to now.
 - **user** means the person using what this project ships.
 
-- **book** is one novel's folder: `book.json` (volume and chapter order by id), `synopsis.md` (总纲), `volumes/<id>.md` (a volume's `title` in frontmatter, its outline below), `chapters/<id>.md` (`title` and `outline` in frontmatter, the text below), `lore/` (设定: one file per entry, sub-folders are the writer's categories), `AGENTS.md`.
-- **chapter number** is a chapter's place among the chapters of non-extra volumes; it is computed, never stored. Files are named by id so numbers and titles can change freely.
-- **outline** without a qualifier means a chapter outline (章纲), the `outline` frontmatter field of a chapter file.
-- **draft** is an agent's proposal: a `draft/<agent>-<task>` branch with its worktree under `.novel/worktrees/`. Not a chapter the writer has not finished.
-- **apply change** is the single server method that writes manuscript text: editor saves, draft merges and, later, direct AI edits all use it.
-- **external change** is a write to the book folder that did not come through the server.
+- **book** is one novel's `.bunsho` file: volumes and chapters (ordered by integer position), lore entries (设定, filed under the writer's own category paths), and their texts.
+- **text** is one part of one document, addressed as `{ doc, part }`: a chapter's `title`, `outline` and `text`, a volume's `title` and `outline`, a lore entry's `title` (its name) and `text`, and the book's `synopsis` (总纲) and `agent-notes` (what the writer tells agents).
+- **chapter number** is a chapter's place among the chapters of non-extra volumes; it is computed, never stored.
+- **outline** without a qualifier means a chapter outline (章纲).
+- **version** is a saved state of one text, kept automatically (the newest 20); **backup** is a copy of the whole book file in `<name>.backups/` beside it.
+- **recycle bin** holds deleted volumes, chapters and lore entries; nothing the writer deletes is gone.
+- **draft** is an agent's proposal, stored in the book: edits to texts, new chapters and new lore entries, reviewed once the agent submits it. Not a chapter the writer has not finished.
+- **apply change** is the single server method that writes a text: editor saves, accepted draft changes and restores all use it.
 
 ## Ways to hurt yourself
 
 1. **Killing by pattern.** Never `pkill -f`, `pgrep | kill`, or `kill` a PID you found by matching a name, path, or worktree string. Your own agent process has this worktree's path in its argv, and this machine runs several other dev servers at once. Kill only a PID you captured at spawn, or the owner of your port after confirming its cwd is your worktree.
 
-2. **Writing to a real book.** Tests and spikes work on a copy of a book in a temp directory. A real book is a git repository of someone's manuscript.
+2. **Writing to a real book.** Tests and spikes work on a copy of a book in a temp directory. A real book is a `.bunsho` file holding someone's manuscript.
 3. **Upgrading pinned beta versions casually.** NSH 0.9, `effect` 4, and `vite-plus` are young; check NSH QuickJS compatibility before bumping any of them.
 
 ## Hit every surface
@@ -52,7 +54,7 @@ The most common defect is a change that works on the path you tested and is miss
 - **Reverse states.** If you added a way in, add the way out and the way to see it. Snooze needs unsnooze. Close needs reopen. A one-way door is a bug.
 - **Docs.** Check whether the change makes existing guidance inaccurate. Apply the [documentation rules](#documentation) before adding anything.
 
-Surfaces here: the NSH desktop app, the Effect server, and the book folder as an agent sees it (the book's `AGENTS.md` template and the worktree convention). A change to the book layout touches all three.
+Surfaces here: the NSH desktop app, the Effect server, and the agent tools of `bunsho mcp` (`Mcp.ts`). A change to what a book holds touches all three.
 
 ## Dev servers
 
@@ -116,13 +118,13 @@ Most code changes do not need an internal documentation change. Agents can read 
 
 ## How it works
 
-The Effect 4 server (Bun, compiled to one binary) is the only process that writes a book. The NSH desktop app spawns it at launch, stops it on quit, and talks to it with `effect/rpc` over a localhost WebSocket; schemas live in `packages/contracts`. Agents never call the server: they work in git worktrees, and the server watches `draft/*` refs to list drafts. Diffs and three-way merges split text into sentences, because a whole paragraph is one line.
+The Effect 4 server (Bun, compiled to one binary) is the only process that writes a book; it holds the book file's lock while the book is open. The NSH desktop app spawns it at launch, stops it on quit, and talks to it with `effect/rpc` over a localhost WebSocket; schemas live in `packages/contracts`. Agents run `bunsho mcp` (the same binary with the `mcp` argument), an MCP server on stdio whose tools call the running server through the port and token it writes to `server.json` in the data folder. Diffs and three-way merges split text into sentences, because a whole paragraph is one line.
 
 ## Where code lives
 
 - `apps/desktop` - NSH (TSX on QuickJS). No `Intl`, no file watching, no listening sockets: anything that needs them belongs in the server. For now only a verification client; the screens wait for the frontend design.
-- `apps/server` - the Effect services; `Rpc.ts` maps each rpc to one service method and turns git and disk failures into contract errors. Services that work on a book belong in `BookLayer` (`Library.ts`): built when the book opens, released when it closes. Tests make books in temp folders (`BookTestLayer`).
-- `packages/contracts` - the rpc group and every schema that crosses the websocket.
+- `apps/server` - the Effect services; `Rpc.ts` maps each rpc to one service method and turns database failures into contract errors. Services that work on a book belong in `BookLayer` (`Library.ts`): built when the book opens, released in reverse when it closes, so pending versions are written before the closing backup and the backup before the file is let go. The book's tables are the one migration in `BookDb.ts`; with no real users yet, change it in place. Tests make books in temp folders (`BookTestLayer`).
+- `packages/contracts` - the rpc groups (`AppRpcs` for the app, `BookRpcs` for the open book) and every schema that crosses the websocket.
 
 - `.repos/` - vendored read-only references. Prefer their patterns over invented ones. Never edit or import from them. Refresh one when you bump the dependency it mirrors.
 

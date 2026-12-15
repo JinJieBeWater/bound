@@ -12,7 +12,7 @@ export interface RunningServer {
   readonly port: number;
   /** The secret part of the rpc path. */
   readonly token: string;
-  /** Ends the server; it commits pending words first. It also exits by itself when the app dies (stdin closes). */
+  /** Ends the server; it closes the open book first (last versions, a backup). It also exits by itself when the app dies (stdin closes). */
   readonly stop: () => void;
 }
 
