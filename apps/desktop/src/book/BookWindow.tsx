@@ -29,6 +29,8 @@ export function applyUpdate(plan: Plan | undefined, update: PlanUpdate): Plan | 
 export interface BookWindowProps {
   book: OpenedBook;
   sidebar: () => boolean;
+  /** Search the whole book for `text` (⌘K with it typed). */
+  onSearch: (text: string) => void;
 }
 
 /** One book's window: the sidebar (目录 | 设定) and the chapter being written. */
@@ -199,7 +201,17 @@ export function BookWindow(props: BookWindowProps) {
         <If when={loaded() && view().kind === "chapter" ? current() : undefined}>
           {(chapter) => (
             <Each of={[chapter().id]} key={(id) => id}>
-              {() => <ChapterEditor chapter={chapter()} caret={place()?.chapter === chapter().id ? place()?.caret : undefined} onCaret={caretMoved} />}
+              {() => <ChapterEditor
+                  chapter={chapter()}
+                  caret={place()?.chapter === chapter().id ? place()?.caret : undefined}
+                  onCaret={caretMoved}
+                  lore={lore() ?? []}
+                  onSearch={props.onSearch}
+                  onOpenLore={(id) => {
+                    tab.set("lore");
+                    openLore(id);
+                  }}
+                />}
             </Each>
           )}
         </If>

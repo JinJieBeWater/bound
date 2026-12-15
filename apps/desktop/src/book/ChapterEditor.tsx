@@ -1,8 +1,9 @@
-import type { PlanChapter, TextPart } from "@bunsho/contracts";
-import { cleanup, effect, Scroll, signal, Text, View } from "nsh";
+import type { LoreEntry, PlanChapter, TextPart } from "@bunsho/contracts";
+import { cleanup, effect, Scroll, signal, Text, View, type Bounds } from "nsh";
 import { Input } from "nsh/base";
 import { call, watch } from "../client.ts";
 import { chineseNumber, groupDigits } from "./format.ts";
+import { SelectionBar } from "./SelectionBar.tsx";
 import { TextSync } from "./textSync.ts";
 
 /** A text of a document, shown and saved: the value to show, and what to call as the writer types. */
@@ -34,6 +35,9 @@ export function useText(doc: string, part: TextPart) {
 
 export interface ChapterEditorProps {
   chapter: PlanChapter;
+  lore: ReadonlyArray<LoreEntry>;
+  onSearch: (text: string) => void;
+  onOpenLore: (entry: string) => void;
   /** Where the caret was when the writer left this chapter, to put it back. */
   caret: number | undefined;
   onCaret: (at: number) => void;
@@ -45,6 +49,14 @@ export function ChapterEditor(props: ChapterEditorProps) {
   const outline = useText(props.chapter.id, "outline");
   const text = useText(props.chapter.id, "text");
   const height = signal(400);
+  // The selection in the text and where its caret is, for the bar over it; typing hides the bar.
+  const selection = signal({ start: 0, end: 0 });
+  const caretAt = signal<Bounds | undefined>(undefined);
+  const barHidden = signal(false);
+  const selected = () => {
+    const { start, end } = selection();
+    return end > start ? (text.value() ?? "").slice(start, end) : "";
+  };
 
   return (
     <View class="flex-1">
@@ -79,8 +91,16 @@ export function ChapterEditor(props: ChapterEditorProps) {
               scrollbar={false}
               value={text.value() ?? ""}
               selectedRange={props.caret === undefined ? undefined : { start: props.caret }}
-              onChange={(e) => text.edit(e.value)}
-              onSelectionChange={(e) => props.onCaret(e.end)}
+              onChange={(e) => {
+                barHidden.set(true);
+                text.edit(e.value);
+              }}
+              onSelectionChange={(e) => {
+                selection.set({ start: Math.min(e.start, e.end), end: Math.max(e.start, e.end) });
+                barHidden.set(false);
+                props.onCaret(e.end);
+              }}
+              onCaretMove={(e) => caretAt.set(e.pageBounds)}
               onContentSizeChange={(e) => height.set(Math.max(400, e.size.height))}
               style={{ height: height() }}
               class="border-0 bg-transparent p-0 text-base leading-[30px] text-foreground"
@@ -88,6 +108,18 @@ export function ChapterEditor(props: ChapterEditorProps) {
           </If>
         </View>
       </Scroll>
+      <If when={!barHidden() && selected() !== "" ? caretAt() : undefined}>
+        {(anchor) => (
+          <SelectionBar
+            selected={selected()}
+            anchor={anchor()}
+            lore={props.lore}
+            onSearch={props.onSearch}
+            onOpenLore={props.onOpenLore}
+            onClose={() => barHidden.set(true)}
+          />
+        )}
+      </If>
       <Text testID="chapter-words" class="absolute bottom-3.5 right-5 text-xs tabular-nums text-muted-foreground">
         本章 {groupDigits(props.chapter.words)} 字
       </Text>

@@ -134,3 +134,36 @@ test("设定: a lore entry under its category; the home page renames the book an
   await shows("照夜传");
   await app.window("book").screenshot(`${dataDir}/home.png`);
 });
+
+test("selecting a lore name in the text: the bar names it, and its card shows the entry", async () => {
+  if (!dataDir) throw new Error("set BUNSHO_DATA_DIR to a throwaway folder");
+  const app = await open("./App.tsx", { network: "live" });
+  await app.waitFor("id:new-book", { timeout: 20000 });
+  await app.press("id:new-book");
+  await app.type("id:new-title", "选中");
+  await app.clear("id:new-path");
+  await app.type("id:new-path", `${dataDir}/选中.bunsho`);
+  await app.press("id:create-book");
+  await app.waitFor("id:chapter-text", { timeout: 10000 });
+
+  await app.press("id:tab-lore");
+  await app.press("id:new-lore");
+  await app.waitFor("id:lore-name", { timeout: 10000 });
+  await app.type("id:lore-name", "陆衡");
+  await app.type("id:lore-category", "人物");
+  await app.type("id:lore-aliases", "陆三");
+  await app.type("id:lore-text", "府衙通判，四十出头。沈砚师父当年的引荐人，表面温和，说话爱绕圈子。");
+  await app.press("id:tab-toc");
+  await app.press("text:第一章");
+  await app.waitFor("id:chapter-text", { timeout: 10000 });
+
+  // The whole text is the name: a drag from below it back to its start selects it.
+  await app.type("id:chapter-text", "陆衡");
+  await app.drag("id:chapter-text", { x: -400, y: -300 });
+  await app.waitFor("id:selection-lore", { timeout: 10000 });
+  await app.press("id:selection-lore");
+  await app.waitFor("id:lore-card", { timeout: 10000 });
+  await app.window("book").screenshot(`${dataDir}/selection.png`);
+  await app.press("id:lore-card-open");
+  await app.waitFor("id:lore-name", { timeout: 10000 });
+});

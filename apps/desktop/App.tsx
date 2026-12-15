@@ -88,7 +88,7 @@ function App() {
               showShelf();
             }}
           >
-            <BookWindow book={open()} sidebar={sidebar} />
+            <BookWindow book={open()} sidebar={sidebar} onSearch={() => {}} />
           </Window>
         )}
       </If>
