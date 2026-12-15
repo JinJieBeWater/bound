@@ -93,7 +93,7 @@ describe("Library", () => {
     }).pipe(Effect.provide(TestLayer), Effect.scoped),
   );
 
-  it.effect("opening the open book again returns it; opening another closes the first", () =>
+  it.effect("opening the open book again returns it; opening another closes the first, unless it fails to open", () =>
     Effect.gen(function* () {
       const library = yield* Library;
       const dir = yield* tempDir;
@@ -102,6 +102,8 @@ describe("Library", () => {
       yield* library.create({ path: `${dir}/二.bunsho`, title: "二" });
       expect((yield* library.use(Book)).file).toBe(`${dir}/二.bunsho`);
       expect((yield* Effect.promise(() => readElsewhere(`${dir}/一.bunsho`))).code).toBe(0);
+      expect((yield* Effect.flip(library.open(`${dir}/没有.bunsho`)))._tag).toBe("NotABook");
+      expect((yield* library.use(Book)).file).toBe(`${dir}/二.bunsho`);
     }).pipe(Effect.provide(TestLayer), Effect.scoped),
   );
 

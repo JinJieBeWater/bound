@@ -48,8 +48,7 @@ const make = Effect.gen(function* () {
     const file = path.resolve(input);
     const now = Option.getOrUndefined(yield* ScopedRef.get(opened));
     if (now?.book.path === file) return now.book;
-    // The open book goes first: the same file opened again would find its own lock still held.
-    yield* close();
+    // The new book opens before the old one closes, so a failed open leaves the old one open.
     yield* ScopedRef.set(
       opened,
       Effect.gen(function* () {
