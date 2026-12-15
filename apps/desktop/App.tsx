@@ -3,6 +3,7 @@ import { effect, mount, signal, Text, View } from "nsh";
 import { Application, Menu, Window } from "nsh/desktop";
 import { call, connect } from "./src/client.ts";
 import { startServer, type RunningServer } from "./src/server.ts";
+import { BookWindow } from "./src/book/BookWindow.tsx";
 import { Shelf } from "./src/shelf/Shelf.tsx";
 
 /** The app: the shelf window, and the window of the one open book. */
@@ -12,6 +13,7 @@ function App() {
   const book = signal<OpenedBook | null>(null);
   const shelfOpen = signal(true);
   const creating = signal(false);
+  const sidebar = signal(true);
   let server: RunningServer | undefined;
 
   startServer((line) => console.log(`[server] ${line}`))
@@ -56,6 +58,10 @@ function App() {
         label: "编辑",
         submenu: [{ role: "undo" }, { role: "redo" }, { type: "separator" }, { role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" }],
       },
+      {
+        label: "显示",
+        submenu: [{ label: sidebar() ? "隐藏侧栏" : "显示侧栏", shortcut: "cmd+b", disabled: book() === null, onSelect: () => sidebar.update((on) => !on) }],
+      },
       { label: "窗口", submenu: [{ role: "minimize" }] },
     ]),
   );
@@ -73,6 +79,7 @@ function App() {
             id="book"
             title={open().title || "未命名"}
             defaultSize={{ width: 1280, height: 820 }}
+            titleBar={{ style: "hidden" }}
             restoreBounds
             onOpenChange={(e) => {
               if (e.open) return;
@@ -81,9 +88,7 @@ function App() {
               showShelf();
             }}
           >
-            <View testID="book-window" class="flex-1 items-center justify-center bg-background">
-              <Text class="text-sm text-muted-foreground">{open().title}</Text>
-            </View>
+            <BookWindow book={open()} sidebar={sidebar} />
           </Window>
         )}
       </If>
