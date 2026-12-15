@@ -1,27 +1,101 @@
-import { mount, signal, Text, View } from "nsh";
-import { Application } from "nsh/desktop";
-import { serverInfo, startServer, type RunningServer } from "./src/server.ts";
+import type { OpenedBook } from "@bunsho/contracts";
+import { effect, mount, signal, Text, View } from "nsh";
+import { Application, Menu, Window } from "nsh/desktop";
+import { call, connect } from "./src/client.ts";
+import { startServer, type RunningServer } from "./src/server.ts";
+import { Shelf } from "./src/shelf/Shelf.tsx";
 
-// A verification client only: it starts the server, talks to it once, and stops it on quit.
-// The real screens wait for the frontend design.
+/** The app: the shelf window, and the window of the one open book. */
 function App() {
-  const status = signal("正在启动服务…");
+  const ready = signal(false);
+  const failure = signal("");
+  const book = signal<OpenedBook | null>(null);
+  const shelfOpen = signal(true);
+  const creating = signal(false);
   let server: RunningServer | undefined;
 
   startServer((line) => console.log(`[server] ${line}`))
-    .then(async (running) => {
+    .then((running) => {
       server = running;
-      const info = await serverInfo(running);
-      status.set(`服务已连接：bunsho-server ${info.version}，端口 ${running.port}`);
+      connect(running);
+      ready.set(true);
     })
-    .catch((error: unknown) => status.set(`服务启动失败：${String(error)}`));
-
+    .catch((error: unknown) => failure.set(`服务启动失败：${String(error)}`));
   Application.on("quit", () => server?.stop());
 
+  const openBook = (path: string) =>
+    void call((c) => c.OpenBook({ path })).then((opened) => {
+      book.set(opened);
+      shelfOpen.set(false);
+    });
+  const showShelf = () => shelfOpen.set(true);
+
+  effect(() =>
+    Menu.setApplicationMenu([
+      {
+        label: "bunsho",
+        submenu: [{ role: "about" }, { type: "separator" }, { role: "hide" }, { role: "hideOthers" }, { role: "showAll" }, { type: "separator" }, { role: "quit" }],
+      },
+      {
+        label: "文件",
+        submenu: [
+          {
+            label: "新建书",
+            shortcut: "cmd+n",
+            onSelect: () => {
+              showShelf();
+              creating.set(true);
+            },
+          },
+          { label: "书架", shortcut: "shift+cmd+o", onSelect: showShelf },
+          { type: "separator" },
+          { role: "close" },
+        ],
+      },
+      {
+        label: "编辑",
+        submenu: [{ role: "undo" }, { role: "redo" }, { type: "separator" }, { role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" }],
+      },
+      { label: "窗口", submenu: [{ role: "minimize" }] },
+    ]),
+  );
+
+  return (
+    <>
+      <Window id="shelf" title="书架" open={shelfOpen()} onOpenChange={(e) => shelfOpen.set(e.open)} defaultSize={{ width: 1040, height: 720 }} restoreBounds>
+        <If when={ready()} else={<Status text={failure() || "正在启动…"} />}>
+          <Shelf onOpen={openBook} creating={creating} setCreating={creating.set} />
+        </If>
+      </Window>
+      <If when={book()}>
+        {(open) => (
+          <Window
+            id="book"
+            title={open().title || "未命名"}
+            defaultSize={{ width: 1280, height: 820 }}
+            restoreBounds
+            onOpenChange={(e) => {
+              if (e.open) return;
+              book.set(null);
+              void call((c) => c.CloseBook());
+              showShelf();
+            }}
+          >
+            <View testID="book-window" class="flex-1 items-center justify-center bg-background">
+              <Text class="text-sm text-muted-foreground">{open().title}</Text>
+            </View>
+          </Window>
+        )}
+      </If>
+    </>
+  );
+}
+
+function Status(props: { text: string }) {
   return (
     <View class="flex-1 items-center justify-center bg-background">
       <Text testID="status" class="text-sm text-muted-foreground">
-        {status()}
+        {props.text}
       </Text>
     </View>
   );
