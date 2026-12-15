@@ -1,5 +1,5 @@
 import { expect, test } from "nsh/test";
-import { chapterLabel, chapterRange, chineseNumber, volumeLabel } from "./format.ts";
+import { chapterLabel, chapterRange, chineseNumber, numbersShift, volumeLabel } from "./format.ts";
 
 test("chapter numbers read as Chinese numerals", () => {
   const cases: Array<[number, string]> = [
@@ -19,4 +19,10 @@ test("labels for chapters, extras and volumes, and a volume's range", () => {
   const chapter = (number: number | null) => ({ id: "", number, title: "", extra: number === null, words: 0 });
   expect(chapterRange({ chapters: [chapter(49), chapter(null), chapter(64)] })).toBe("49–64");
   expect(chapterRange({ chapters: [] })).toBe("未开始");
+});
+
+test("how deleting a chapter moves the numbers after it", () => {
+  expect(numbersShift([61, 62])).toBe("第六十一、六十二章会变成第六十、六十一章");
+  expect(numbersShift([61, 62, 63, 64, 74])).toBe("第六十一至七十四章会变成第六十至七十三章");
+  expect(numbersShift([])).toBe("");
 });

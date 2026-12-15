@@ -51,3 +51,55 @@ test("the book window: write a chapter's title, outline and text, and find them 
   await app.waitUntil(() => app.value("id:chapter-text") === "陆衡的宅子在城东，门口两盏灯笼。\n沈砚进门时，席已经摆好了。", { timeout: 10000 });
   if (app.value("id:chapter-title") !== "夜宴") throw new Error(`title: ${app.value("id:chapter-title")}`);
 });
+
+test("the table of contents: new chapters and volumes, deleting with 撤销 or a confirmation, extras", async () => {
+  if (!dataDir) throw new Error("set BUNSHO_DATA_DIR to a throwaway folder");
+  const app = await open("./App.tsx", { network: "live" });
+  await app.waitFor("id:new-book", { timeout: 20000 });
+  await app.press("id:new-book");
+  await app.type("id:new-title", "目录");
+  await app.clear("id:new-path");
+  await app.type("id:new-path", `${dataDir}/目录.bunsho`);
+  await app.press("id:create-book");
+  await app.waitFor("id:chapter-text", { timeout: 10000 });
+  const shows = (text: string) => app.waitUntil(() => app.texts().includes(text), { timeout: 10000 });
+  const gone = (text: string) => app.waitUntil(() => !app.texts().includes(text), { timeout: 10000 });
+  // After a native context menu the test's window takes one press to become key again: spend it on a harmless one.
+  const choose = async (label: string) => {
+    await app.chooseMenuItem(label);
+    await app.press("id:tab-toc");
+  };
+
+  await app.press("id:new-chapter");
+  await shows("第二章");
+  await app.press("id:new-chapter");
+  await shows("第三章");
+
+  // The last chapter goes at once, with 撤销.
+  await app.rightClick("text:第三章 >> nth=0");
+  await choose("删除");
+  await shows("已删除「第三章」");
+  await gone("第三章");
+  await app.press("id:toast-action");
+  await shows("第三章");
+
+  // A chapter before others asks first, saying how the numbers move.
+  await app.rightClick("text:第一章 >> nth=0");
+  await choose("删除");
+  await shows("后面的章号会往前挪一位：第二、三章会变成第一、二章。删掉的章可以在回收站里恢复。");
+  await app.window("book").screenshot(`${dataDir}/delete-confirm.png`);
+  await app.press("id:confirm-delete");
+  await gone("第三章");
+
+  // An extra takes no number.
+  await app.rightClick("text:第二章 >> nth=0");
+  await choose("改成番外");
+  await shows("番外");
+
+  // A second volume brings the volume headers, its title typed in place.
+  await app.press("id:new-volume");
+  await app.waitFor("id:volume-name", { timeout: 10000 });
+  await app.type("id:volume-name", "京华\n");
+  await shows("第二卷 · 京华");
+  await app.window("book").screenshot(`${dataDir}/toc.png`);
+});

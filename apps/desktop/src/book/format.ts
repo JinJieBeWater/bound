@@ -52,3 +52,13 @@ export function chapterRange(volume: Pick<PlanVolume, "chapters">): string {
 
 /** 1206 → 1,206. */
 export const groupDigits = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+
+/** How deleting a chapter moves the numbers after it: 第六十一、六十二章会变成第六十、六十一章; a long run as 第六十一至七十四章. */
+export function numbersShift(after: ReadonlyArray<number>): string {
+  const cn = (n: number) => chineseNumber(n);
+  if (after.length === 0) return "";
+  const first = after[0]!;
+  const last = after.at(-1)!;
+  if (after.length > 3) return `第${cn(first)}至${cn(last)}章会变成第${cn(first - 1)}至${cn(last - 1)}章`;
+  return `第${after.map(cn).join("、")}章会变成第${after.map((n) => cn(n - 1)).join("、")}章`;
+}

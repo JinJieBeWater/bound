@@ -1,6 +1,6 @@
-import type { Plan, PlanVolume } from "@bunsho/contracts";
+import type { Plan, PlanChapter, PlanVolume } from "@bunsho/contracts";
 import { computed, signal, Text, View } from "nsh";
-import { Button as Press } from "nsh/base";
+import { Button as Press, Input } from "nsh/base";
 import { watch } from "../client.ts";
 import { Icon } from "../ui/icon.tsx";
 import { chapterLabel, chapterRange, volumeLabel } from "./format.ts";
@@ -9,18 +9,37 @@ export interface TocProps {
   plan: Plan;
   current: string | undefined;
   onOpen: (chapter: string) => void;
+  onNewChapter: (volume: string) => void;
+  onNewVolume: () => void;
+  onChapterMenu: (chapter: PlanChapter) => void;
+  onVolumeMenu: (volume: PlanVolume) => void;
+  /** The volume just made, whose title is typed in place. */
+  naming: string | undefined;
+  onNamed: (volume: string, title: string) => void;
+}
+
+/** A row that adds something: + 新章, + 新卷. */
+function AddRow(props: { label: string; testID: string; onPress: () => void }) {
+  return (
+    <Press testID={props.testID} onPress={props.onPress} class="h-8 flex-row items-center gap-1.5 rounded-md px-2.5 hover:bg-sidebar-accent/60">
+      <Icon name="plus" size={14} />
+      <Text class="text-[13px] text-muted-foreground">{props.label}</Text>
+    </Press>
+  );
 }
 
 /** One volume's chapters: each its label and two grey lines of its outline; a chapter without text is grey. */
-function Chapters(props: { volume: PlanVolume; current: string | undefined; onOpen: (chapter: string) => void }) {
+function Chapters(props: { volume: PlanVolume; current: string | undefined; onOpen: (chapter: string) => void; onMenu: (chapter: PlanChapter) => void; onNew: () => void }) {
   const outlines = watch((c) => c.WatchOutlines({ volume: props.volume.id }));
   const outlineOf = (id: string) => outlines()?.find((o) => o.id === id)?.outline ?? "";
   return (
+    <>
     <Each of={props.volume.chapters} key={(c) => c.id}>
       {(chapter) => (
         <Press
           testID={`toc-${chapter().id}`}
           onPress={() => props.onOpen(chapter().id)}
+          onContextMenu={() => props.onMenu(chapter())}
           class={`mb-0.5 rounded-md px-2.5 py-2 hover:bg-sidebar-accent/60 ${props.current === chapter().id ? "bg-sidebar-accent" : ""}`}
         >
           <Text class={`text-[13px] font-medium ${chapter().words === 0 ? "text-muted-foreground" : "text-sidebar-foreground"}`}>
@@ -32,6 +51,8 @@ function Chapters(props: { volume: PlanVolume; current: string | undefined; onOp
         </Press>
       )}
     </Each>
+    <AddRow label="新章" testID="new-chapter" onPress={props.onNew} />
+    </>
   );
 }
 
@@ -45,32 +66,63 @@ export function Toc(props: TocProps) {
   const toggled = signal<ReadonlyMap<string, boolean>>(new Map());
   const isOpen = (id: string) => toggled().get(id) ?? id === currentVolume();
   const toggle = (id: string) => toggled.update((m) => new Map(m).set(id, !isOpen(id)));
+  const name = signal("");
+  const chapters = (volume: PlanVolume) => (
+    <Chapters volume={volume} current={props.current} onOpen={props.onOpen} onMenu={props.onChapterMenu} onNew={() => props.onNewChapter(volume.id)} />
+  );
 
   return (
     <View class="px-2">
-      <If when={props.plan.volumes.length === 1} else={null}>
-        <Chapters volume={props.plan.volumes[0]!} current={props.current} onOpen={props.onOpen} />
-      </If>
-      <If when={props.plan.volumes.length > 1}>
+      <If when={props.plan.volumes.length === 1 && props.naming === undefined}>{chapters(props.plan.volumes[0]!)}</If>
+      <If when={props.plan.volumes.length > 1 || props.naming !== undefined}>
         <Each of={props.plan.volumes} key={(v) => v.id}>
           {(volume) => (
             <View>
-              <Press testID={`volume-${volume().id}`} onPress={() => toggle(volume().id)} class="h-8 flex-row items-center gap-1 rounded-md px-1.5 hover:bg-sidebar-accent/60">
-                <Icon name={isOpen(volume().id) ? "chevron-down" : "chevron-right"} size={14} />
-                <Text class={`flex-1 text-[13px] ${volume().chapters.length === 0 ? "text-muted-foreground" : "font-medium text-sidebar-foreground"}`}>
-                  {volumeLabel(volume())}
-                </Text>
-                <Text class="text-xs tabular-nums text-muted-foreground">{chapterRange(volume())}</Text>
-              </Press>
-              <If when={isOpen(volume().id)}>
-                <View class="pl-3">
-                  <Chapters volume={volume()} current={props.current} onOpen={props.onOpen} />
+              <If
+                when={props.naming === volume().id}
+                else={
+                  <Press
+                    testID={`volume-${volume().id}`}
+                    onPress={() => toggle(volume().id)}
+                    onContextMenu={() => props.onVolumeMenu(volume())}
+                    class="h-8 flex-row items-center gap-1 rounded-md px-1.5 hover:bg-sidebar-accent/60"
+                  >
+                    <Icon name={isOpen(volume().id) ? "chevron-down" : "chevron-right"} size={14} />
+                    <Text class={`flex-1 text-[13px] ${volume().chapters.length === 0 ? "text-muted-foreground" : "font-medium text-sidebar-foreground"}`}>
+                      {volumeLabel(volume())}
+                    </Text>
+                    <Text class="text-xs tabular-nums text-muted-foreground">{chapterRange(volume())}</Text>
+                  </Press>
+                }
+              >
+                <View class="h-8 flex-row items-center gap-1 px-1.5">
+                  <Icon name="chevron-down" size={14} />
+                  <Text class="text-[13px] font-medium text-sidebar-foreground">{volumeLabel({ ...volume(), title: "" })} · </Text>
+                  <Input
+                    testID="volume-name"
+                    autoFocus
+                    value={name()}
+                    onChange={(e) => name.set(e.value)}
+                    onSubmit={() => {
+                      props.onNamed(volume().id, name());
+                      name.set("");
+                    }}
+                    onBlur={() => {
+                      props.onNamed(volume().id, name());
+                      name.set("");
+                    }}
+                    class="flex-1 border-0 bg-transparent p-0 text-[13px] font-medium text-sidebar-foreground"
+                  />
                 </View>
+              </If>
+              <If when={isOpen(volume().id) || props.naming === volume().id}>
+                <View class="pl-3">{chapters(volume())}</View>
               </If>
             </View>
           )}
         </Each>
       </If>
+      <AddRow label="新卷" testID="new-volume" onPress={props.onNewVolume} />
     </View>
   );
 }
