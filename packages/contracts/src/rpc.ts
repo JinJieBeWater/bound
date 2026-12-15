@@ -60,12 +60,10 @@ export class AppRpcs extends RpcGroup.make(
   rpc("CreateBook", { path: Schema.String, title: Schema.String }, OpenedBook),
   rpc("OpenBook", { path: Schema.String }, OpenedBook),
   query("CloseBook", Schema.Void),
-  /** Where a new book titled so would go: `~/Documents/<title>.bunsho`, numbered when that file exists. */
+  /** Where a new book titled so goes: `~/Documents/bunsho/<title>.bunsho`, numbered when that file exists. */
   rpc("SuggestBookPath", { title: Schema.String }, Schema.String),
   /** Asks the writer for a `.bunsho` file with the system's open dialog; null when they cancel. */
   query("ChooseBook", Schema.NullOr(Schema.String)),
-  /** Asks the writer where a new book goes with the system's save dialog, starting at `path`; null when they cancel. */
-  rpc("ChooseBookLocation", { path: Schema.String }, Schema.NullOr(Schema.String)),
   /** Shows the book's file in Finder. */
   rpc("RevealBook", { path: Schema.String }, Schema.Void),
   /** Moves the book's file to the Trash (closing it first if it is open) and forgets it. */

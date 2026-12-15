@@ -62,7 +62,6 @@ export const RpcHandlers = BunshoRpcs.toLayer(
       RevealBook: ({ path }) => serve(library.reveal(path)),
       SuggestBookPath: (input) => serve(library.suggestPath(input)),
       ChooseBook: () => serve(library.choose()),
-      ChooseBookLocation: (input) => serve(library.chooseLocation(input.path)),
       TrashBook: ({ path }) => serve(library.trash(path)),
       RenameBook: (input) => serve(library.rename(input)),
 

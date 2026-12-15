@@ -13,7 +13,6 @@ test("the shelf makes a book, opens it in the book window, and shows it on the s
 
   await app.press("id:new-book");
   await app.type("id:new-title", "夜行");
-  await app.waitUntil(() => app.texts().includes(`存为 ${dataDir}/夜行.bunsho`), { timeout: 10000 });
   await app.window("shelf").screenshot(`${dataDir}/shelf-new.png`);
   await app.press("id:create-book");
   await app.waitFor("id:book-window", { timeout: 10000 });
@@ -96,7 +95,7 @@ test("the table of contents: new chapters and volumes, deleting with 撤销 or a
   // The confirmation takes the next press itself: no harmless press first, which would land outside it and close it.
   await app.rightClick("text:第一章 >> nth=0");
   await app.chooseMenuItem("删除");
-  await shows("后面的章号会往前挪一位：第二、三章会变成第一、二章。删掉的章可以在回收站里恢复。");
+  await shows("后面的章号会往前挪一位。可以在回收站恢复。");
   await app.window("book").screenshot(`${dataDir}/delete-confirm.png`);
   await app.press("id:confirm-delete");
   await gone("第三章");

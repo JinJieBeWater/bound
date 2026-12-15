@@ -211,7 +211,6 @@ export function SearchResults(props: {
         <View>
           <View class="flex-row items-center justify-between px-2.5 pb-1 pt-3">
             <Text class="text-xs text-muted-foreground">{group.label}</Text>
-            <Text class="text-xs tabular-nums text-muted-foreground">{group.hits.length}</Text>
           </View>
           {group.hits.map((hit) => (
             <Press

@@ -6,7 +6,7 @@ import { call, watch } from "../client.ts";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { createToaster } from "@/components/ui/toast";
-import { chapterLabel, numbersShift, volumeLabel } from "./format.ts";
+import { chapterLabel, volumeLabel } from "./format.ts";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ChapterEditor } from "./ChapterEditor.tsx";
 import { readPlace, writePlace, type Place } from "./place.ts";
@@ -201,13 +201,13 @@ export function BookWindow(props: BookWindowProps) {
       toast(`已删除「${chapterLabel(chapter)}」`, { label: "撤销", run: () => restore(chapter.id, wasCurrent) });
     });
   };
-  const confirming = signal<{ chapter: PlanChapter; after: ReadonlyArray<number> } | undefined>(undefined);
+  const confirming = signal<{ chapter: PlanChapter } | undefined>(undefined);
   /** Deleting moves the numbers of the chapters after it: ask first. Otherwise delete, with 撤销. */
   const remove = (chapter: PlanChapter) => {
     const all = chapters();
-    const after = chapter.number === null ? [] : all.slice(all.findIndex((c) => c.id === chapter.id) + 1).flatMap((c) => (c.number === null ? [] : [c.number]));
-    if (after.length === 0) deleteNow(chapter);
-    else confirming.set({ chapter, after });
+    const numberedAfter = chapter.number !== null && all.slice(all.findIndex((c) => c.id === chapter.id) + 1).some((c) => c.number !== null);
+    if (numberedAfter) confirming.set({ chapter });
+    else deleteNow(chapter);
   };
   const chapterMenu = (chapter: PlanChapter) =>
     void Menu.popup([
@@ -346,7 +346,7 @@ export function BookWindow(props: BookWindowProps) {
             <DialogContent width={440}>
               <DialogHeader>
                 <DialogTitle>{`删除「${chapterLabel(ask().chapter)}」？`}</DialogTitle>
-                <DialogDescription>{`后面的章号会往前挪一位：${numbersShift(ask().after)}。删掉的章可以在回收站里恢复。`}</DialogDescription>
+                <DialogDescription>后面的章号会往前挪一位。可以在回收站恢复。</DialogDescription>
               </DialogHeader>
               <DialogFooter>
                 <Button variant="outline" size="sm" onPress={() => confirming.set(undefined)}>

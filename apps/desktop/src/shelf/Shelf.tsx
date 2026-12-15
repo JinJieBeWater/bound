@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { createToaster } from "@/components/ui/toast";
-import { FolderOpen } from "@/lib/ui/icons";
 
 export interface ShelfProps {
   /** Open the book at `path` in the book window. */
@@ -17,6 +16,9 @@ export interface ShelfProps {
   /** Set by the app's ⌘N: show the new-book dialog. */
   creating: () => boolean;
   setCreating: (open: boolean) => void;
+  /** Set by the app's ⌘O: ask for a book file with the system's open dialog. */
+  choosing: () => boolean;
+  setChoosing: (on: boolean) => void;
 }
 
 /** A cover: grey, the title set top to bottom, as shadcn's Avatar fallback is a muted square with text. */
@@ -53,81 +55,42 @@ function Cover(props: { book: RecentBook; onOpen: () => void; onTrash: () => voi
   );
 }
 
-/** A path as Finder people read it: the home folder as ~. */
-const shortPath = (file: string) => file.replace(/^\/Users\/[^/]+/, "~");
-
-/** The new-book dialog: a title, where its file goes (the system's save dialog to change it), and opening one. */
+/** The new-book dialog: only the title. The book goes to ~/Documents/bunsho/, numbered past a name taken. */
 function NewBook(props: { open: boolean; onClose: () => void; onOpen: (path: string) => void }) {
   const title = signal("");
-  // The suggested file follows the title until the writer picks a place.
-  const chosen = signal<string | undefined>(undefined);
-  const suggested = signal("");
   const error = signal("");
   effect(() => {
     if (!props.open) return;
     untracked(() => {
       title.set("");
-      chosen.set(undefined);
       error.set("");
-      suggest("");
     });
   });
-  const suggest = (value: string) =>
-    void call((c) => c.SuggestBookPath({ title: value })).then((file) => title() === value && suggested.set(file));
-  const titleChanged = (value: string) => {
-    title.set(value);
-    suggest(value);
-  };
-  const create = () => {
-    const name = title().trim() || "未命名";
-    const place = chosen();
-    // Asked again at the moment of creating, so a suggestion still on its way cannot be the one used.
-    void (place === undefined ? call((c) => c.SuggestBookPath({ title: title() })) : Promise.resolve(place))
-      .then((file) => call((c) => c.CreateBook({ path: file, title: name })))
+  const create = () =>
+    void call((c) => c.SuggestBookPath({ title: title() }))
+      .then((file) => call((c) => c.CreateBook({ path: file, title: title().trim() || "未命名" })))
       .then((book) => {
         props.onClose();
         props.onOpen(book.path);
       })
-      .catch((e: { _tag?: string }) => error.set(e._tag === "BookExists" ? "这个文件已经存在，换一个位置。" : "建不了这本书。"));
-  };
-  const changePlace = () =>
-    void call((c) => c.ChooseBookLocation({ path: chosen() ?? suggested() }))
-      .then((file) => file !== null && chosen.set(file))
-      .catch(() => error.set("打不开选择位置的窗口。"));
-  const openExisting = () =>
-    void call((c) => c.ChooseBook())
-      .then((file) => {
-        if (file === null) return;
-        props.onClose();
-        props.onOpen(file);
-      })
-      .catch(() => error.set("打不开选择文件的窗口。"));
+      .catch((e: unknown) => {
+        console.error("建书失败", e);
+        error.set("建不了这本书，再试一次。");
+      });
 
   return (
     <Dialog open={props.open} onOpenChange={(open) => !open && props.onClose()}>
-      <DialogContent width={440}>
+      <DialogContent width={400}>
         <DialogHeader>
           <DialogTitle>新建书</DialogTitle>
         </DialogHeader>
         <View class="gap-3">
-          <Input value={title()} placeholder="书名" onValueChange={titleChanged} onSubmit={create} autoFocus testID="new-title" />
-          <View class="flex-row items-center gap-2">
-            <Text testID="new-path" class="line-clamp-1 flex-1 text-[13px] text-muted-foreground">
-              存为 {shortPath(chosen() ?? suggested())}
-            </Text>
-            <Button variant="ghost" size="sm" onPress={changePlace} testID="change-path">
-              更改…
-            </Button>
-          </View>
+          <Input value={title()} placeholder="书名" onValueChange={title.set} onSubmit={create} autoFocus testID="new-title" />
           <If when={error()}>
             <Text class="text-sm text-destructive">{error()}</Text>
           </If>
         </View>
         <DialogFooter>
-          <Button variant="ghost" size="sm" icon={FolderOpen} onPress={openExisting} testID="open-existing">
-            打开已有的书…
-          </Button>
-          <View class="flex-1" />
           <Button variant="outline" size="sm" onPress={props.onClose}>
             取消
           </Button>
@@ -158,6 +121,16 @@ export function Shelf(props: ShelfProps) {
       .then(() => props.onTrashed(path))
       .catch(() => show("移不到废纸篓。"))
       .finally(books.refetch);
+  effect(() => {
+    if (!props.choosing()) return;
+    untracked(() => props.setChoosing(false));
+    void call((c) => c.ChooseBook())
+      .then((file) => file !== null && open(file))
+      .catch((e: unknown) => {
+        console.error("打开对话框失败", e);
+        show("打不开这本书。");
+      });
+  });
   return (
     <View class="flex-1 bg-background">
       <Scroll class="flex-1" contentClass="items-center">

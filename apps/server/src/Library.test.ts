@@ -175,24 +175,27 @@ describe("Library", () => {
     }).pipe(Effect.provide(TestLayer), Effect.scoped),
   );
 
-  it.effect("suggests ~/Documents/<title>.bunsho for a new book, numbered past files that exist", () =>
+  it.effect("puts new books in ~/Documents/bunsho/, numbered past files that exist, making the folder", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const library = yield* Library;
       const home = yield* tempDir;
-      yield* fs.makeDirectory(`${home}/Documents`);
-      yield* fs.writeFileString(`${home}/Documents/夜行.bunsho`, "");
+      yield* fs.makeDirectory(`${home}/Documents/bunsho`, { recursive: true });
+      yield* fs.writeFileString(`${home}/Documents/bunsho/夜行.bunsho`, "");
       const suggest = (title: string) =>
         library.suggestPath({ title }).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord({ HOME: home }))));
-      expect(yield* suggest("夜行")).toBe(`${home}/Documents/夜行 2.bunsho`);
-      expect(yield* suggest("上/下")).toBe(`${home}/Documents/上／下.bunsho`);
-      expect(yield* suggest(" ")).toBe(`${home}/Documents/未命名.bunsho`);
-      // BUNSHO_BOOKS_DIR (the tests' throwaway folder) takes the place of ~/Documents.
-      const elsewhere = yield* tempDir;
+      expect(yield* suggest("夜行")).toBe(`${home}/Documents/bunsho/夜行 2.bunsho`);
+      expect(yield* suggest("上/下")).toBe(`${home}/Documents/bunsho/上／下.bunsho`);
+      expect(yield* suggest(" ")).toBe(`${home}/Documents/bunsho/未命名.bunsho`);
+      // BUNSHO_BOOKS_DIR (the tests' throwaway folder) takes its place; a folder not there yet is made.
+      const elsewhere = `${yield* tempDir}/书`;
       const suggestIn = library.suggestPath({ title: "夜行" }).pipe(
         Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord({ HOME: home, BUNSHO_BOOKS_DIR: elsewhere }))),
       );
-      expect(yield* suggestIn).toBe(`${elsewhere}/夜行.bunsho`);
+      const file = yield* suggestIn;
+      expect(file).toBe(`${elsewhere}/夜行.bunsho`);
+      yield* library.create({ path: file, title: "夜行" });
+      expect(yield* fs.exists(file)).toBe(true);
     }).pipe(Effect.provide(TestLayer), Effect.scoped),
   );
 });

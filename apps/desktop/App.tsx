@@ -2,7 +2,7 @@ import type { OpenedBook } from "@bunsho/contracts";
 import { effect, mount, signal, Text, View } from "nsh";
 import { Application, Menu, Window } from "nsh/desktop";
 import { FilePlus, History, Library, Trash2 } from "@/components/icons";
-import { PanelLeft } from "@/lib/ui/icons";
+import { FolderOpen, PanelLeft } from "@/lib/ui/icons";
 import { call, connect } from "./src/client.ts";
 import { finishSaves } from "./src/book/textSync.ts";
 import { startServer, type RunningServer } from "./src/server.ts";
@@ -13,9 +13,13 @@ import { Shelf } from "./src/shelf/Shelf.tsx";
 function App() {
   const ready = signal(false);
   const failure = signal("");
+  // A quick start shows nothing; only a slow one says it is starting.
+  const slow = signal(false);
+  setTimeout(() => slow.set(true), 500);
   const book = signal<OpenedBook | null>(null);
   const shelfOpen = signal(true);
   const creating = signal(false);
+  const choosing = signal(false);
   const sidebar = signal(true);
   const palette = signal<string | undefined>(undefined);
   const history = signal(false);
@@ -28,7 +32,10 @@ function App() {
       connect(running);
       ready.set(true);
     })
-    .catch((error: unknown) => failure.set(`服务启动失败：${String(error)}`));
+    .catch((error: unknown) => {
+      console.error("服务启动失败", error);
+      failure.set("bunsho 没能启动，请重新打开。");
+    });
   Application.on("quitRequest", () => void finishSaves().finally(() => Application.quit()));
   Application.on("quit", () => server?.stop());
 
@@ -55,6 +62,10 @@ function App() {
     showShelf();
     creating.set(true);
   };
+  const openFromDisk = () => {
+    showShelf();
+    choosing.set(true);
+  };
 
   effect(() =>
     Menu.setApplicationMenu([
@@ -70,6 +81,7 @@ function App() {
             shortcut: "cmd+n",
             onSelect: newBook,
           },
+          { label: "打开…", shortcut: "cmd+o", onSelect: openFromDisk },
           { label: "书架", shortcut: "shift+cmd+o", onSelect: showShelf },
           { label: "回收站…", disabled: book() === null, onSelect: () => trash.set(true) },
           { type: "separator" },
@@ -95,8 +107,8 @@ function App() {
   return (
     <>
       <Window id="shelf" title="书架" open={shelfOpen()} onOpenChange={(e) => shelfOpen.set(e.open)} defaultSize={{ width: 1040, height: 720 }} restoreBounds>
-        <If when={ready()} else={<Status text={failure() || "正在启动…"} />}>
-          <Shelf onOpen={openBook} onTrashed={trashed} creating={creating} setCreating={creating.set} />
+        <If when={ready()} else={<Status text={failure() || (slow() ? "正在启动…" : "")} />}>
+          <Shelf onOpen={openBook} onTrashed={trashed} creating={creating} setCreating={creating.set} choosing={choosing} setChoosing={choosing.set} />
         </If>
       </Window>
       <If when={book()}>
@@ -125,6 +137,7 @@ function App() {
               commands={[
                 { id: "shelf", label: "书架", shortcut: "shift+mod+o", icon: Library, run: showShelf },
                 { id: "new-book", label: "新建书", shortcut: "mod+n", icon: FilePlus, run: newBook },
+                { id: "open", label: "打开书…", shortcut: "mod+o", icon: FolderOpen, run: openFromDisk },
                 { id: "sidebar", label: sidebar() ? "隐藏侧栏" : "显示侧栏", shortcut: "mod+b", icon: PanelLeft, run: () => sidebar.update((on) => !on) },
                 { id: "history", label: "历史版本", shortcut: "alt+mod+y", icon: History, run: () => history.set(true) },
                 { id: "trash", label: "回收站", icon: Trash2, run: () => trash.set(true) },
