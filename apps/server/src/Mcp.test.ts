@@ -1,8 +1,10 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as TestClock from "effect/testing/TestClock";
 import { McpTest } from "effect/ai";
 import { HttpServer } from "effect/http";
 import { RpcClient, RpcSerialization } from "effect/rpc";
@@ -98,6 +100,23 @@ describe("bunsho mcp", () => {
       expect(yield* call("toc")).toEqual({ error: true, text: "bunsho is not running; ask the writer to start it." });
       yield* fs.remove(file);
       expect(yield* call("toc")).toEqual({ error: true, text: "bunsho is not running; ask the writer to start it." });
+    }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
+  );
+
+  it.effect("gives up on a server file whose process does not answer", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const dataDir = yield* fs.makeTempDirectoryScoped({ prefix: "bunsho-home-" });
+      // This process is alive but serves nothing on port 9.
+      yield* fs.writeFileString(`${dataDir}/server.json`, JSON.stringify({ port: 9, token: "t", pid: process.pid }));
+      const mcp = yield* McpTest.makeClient(Registrations(dataDir), { protocols: PROTOCOLS });
+      const result = yield* Effect.forkScoped(mcp.callTool({ name: "toc", arguments: {} }));
+      yield* TestClock.adjust("30 seconds");
+      const { isError, content } = yield* Fiber.join(result);
+      expect({ isError, content }).toEqual({
+        isError: true,
+        content: [{ type: "text", text: JSON.stringify("bunsho did not answer; ask the writer whether it is running.") }],
+      });
     }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
   );
 });

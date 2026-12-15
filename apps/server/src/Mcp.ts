@@ -119,7 +119,12 @@ const withServer = <A, E>(dataDir: string, use: (client: Client) => Effect.Effec
     );
     // The socket lives as long as `use` runs, not just while the client is made.
     return yield* Effect.flatMap(makeClient, use).pipe(Effect.provide(protocol));
-  }).pipe(Effect.scoped, Effect.mapError(describe));
+  }).pipe(
+    // A pid reused by another program passes the check above, and nothing answers on the port.
+    Effect.timeoutOrElse({ duration: "30 seconds", orElse: () => Effect.fail("bunsho did not answer; ask the writer whether it is running.") }),
+    Effect.scoped,
+    Effect.mapError(describe),
+  );
 
 /** The tools' handlers: each is one request to the running server. */
 export const ToolHandlers = (dataDir: string) =>
