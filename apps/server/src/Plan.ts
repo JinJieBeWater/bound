@@ -1,12 +1,14 @@
 import { type ChapterOutline, NotInPlan, type Plan as PlanView, type PlanChapter, type PlanUpdate, type PlanVolume, type Trash, VolumeNotEmpty } from "@bunsho/contracts";
-import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 import { type BookEvent, Events } from "./Events.ts";
 import { Manuscript } from "./Manuscript.ts";
+import * as Rows from "./Rows.ts";
 
 const clampIndex = (index: number | undefined, length: number) =>
   index === undefined ? length : Math.max(0, Math.min(length, Math.trunc(index)));
@@ -16,40 +18,83 @@ const make = Effect.gen(function* () {
   const manuscript = yield* Manuscript;
   const events = yield* Events;
 
-  const now = Effect.map(Clock.currentTimeMillis, (ms) => new Date(ms).toISOString());
+  const now = Effect.map(DateTime.now, DateTime.formatIso);
+
+  const query = Rows.all;
+  const queryBy = Rows.by;
+  const Title = Rows.Text;
+
+  const bookTitle = Effect.map(
+    query(Schema.Struct({ value: Schema.String }), () => sql`SELECT value FROM meta WHERE key = 'title'`),
+    (rows) => rows[0]?.value ?? "",
+  );
 
   /** Volumes in the book, in order. */
-  const liveVolumes = sql<{ id: string; title: string | null }>`
-    SELECT v.id, t.body AS title FROM volumes v
-    LEFT JOIN texts t ON t.doc = v.id AND t.part = 'title'
-    WHERE v.deleted_at IS NULL ORDER BY v.position, v.id`;
+  const liveVolumes = query(
+    Schema.Struct({ id: Schema.String, title: Title }),
+    () => sql`
+      SELECT v.id, t.body AS title FROM volumes v
+      LEFT JOIN texts t ON t.doc = v.id AND t.part = 'title'
+      WHERE v.deleted_at IS NULL ORDER BY v.position, v.id`,
+  );
 
   /** Chapters in the book's volumes, in order within each volume. */
-  const liveChapters = sql<{ id: string; volume: string; extra: number; words: number; title: string | null }>`
-    SELECT c.id, c.volume, c.extra, c.words, t.body AS title FROM chapters c
-    JOIN volumes v ON v.id = c.volume AND v.deleted_at IS NULL
-    LEFT JOIN texts t ON t.doc = c.id AND t.part = 'title'
-    WHERE c.deleted_at IS NULL ORDER BY c.position, c.id`;
+  const liveChapters = query(
+    Schema.Struct({ id: Schema.String, volume: Schema.String, extra: Schema.BooleanFromBit, words: Schema.Number, title: Title }),
+    () => sql`
+      SELECT c.id, c.volume, c.extra, c.words, t.body AS title FROM chapters c
+      JOIN volumes v ON v.id = c.volume AND v.deleted_at IS NULL
+      LEFT JOIN texts t ON t.doc = c.id AND t.part = 'title'
+      WHERE c.deleted_at IS NULL ORDER BY c.position, c.id`,
+  );
+
+  const IdRow = Schema.Struct({ id: Schema.String });
+  const liveVolume = queryBy(IdRow, (id) => sql`SELECT id FROM volumes WHERE id = ${id} AND deleted_at IS NULL`);
+  const liveChapterVolume = queryBy(
+    Schema.Struct({ volume: Schema.String }),
+    (id) => sql`
+      SELECT c.volume FROM chapters c JOIN volumes v ON v.id = c.volume AND v.deleted_at IS NULL
+      WHERE c.id = ${id} AND c.deleted_at IS NULL`,
+  );
+  const SlotRow = Schema.Struct({ id: Schema.String, deleted: Schema.BooleanFromBit });
+  const extrasIn = queryBy(
+    Schema.Struct({ n: Schema.Number, extra: Schema.BooleanFromBit }),
+    (volume) => sql`SELECT count(*) AS n, coalesce(min(extra), 0) AS extra FROM chapters WHERE volume = ${volume} AND deleted_at IS NULL`,
+  );
+  const DeletedRow = Schema.Struct({ deleted: Schema.BooleanFromBit });
+  const volumeDeleted = queryBy(DeletedRow, (id) => sql`SELECT deleted_at IS NOT NULL AS deleted FROM volumes WHERE id = ${id}`);
+  const chapterDeleted = queryBy(
+    Schema.Struct({ volume: Schema.String, deleted: Schema.BooleanFromBit, volume_deleted: Schema.BooleanFromBit }),
+    (id) => sql`
+      SELECT c.volume, c.deleted_at IS NOT NULL AS deleted, v.deleted_at IS NOT NULL AS volume_deleted
+      FROM chapters c JOIN volumes v ON v.id = c.volume WHERE c.id = ${id}`,
+  );
+  const restoreLore = queryBy(IdRow, (id) => sql`UPDATE lore SET deleted_at = NULL WHERE id = ${id} AND deleted_at IS NOT NULL RETURNING id`);
+  const outlineRows = queryBy(
+    Schema.Struct({ id: Schema.String, outline: Title }),
+    (volume) => sql`
+      SELECT c.id, t.body AS outline FROM chapters c LEFT JOIN texts t ON t.doc = c.id AND t.part = 'outline'
+      WHERE c.volume = ${volume} AND c.deleted_at IS NULL ORDER BY c.position, c.id`,
+  );
 
   const get = Effect.fn("Plan.get")(function* () {
-    const [titleRows, volumes, chapters] = yield* Effect.all([sql<{ value: string }>`SELECT value FROM meta WHERE key = 'title'`, liveVolumes, liveChapters]);
+    const [title, volumes, chapters] = yield* Effect.all([bookTitle, liveVolumes, liveChapters]);
     let words = 0;
     let volumeNumber = 0;
     let chapterNumber = 0;
     const byVolume = Map.groupBy(chapters, (c) => c.volume);
     const plan: PlanView = {
-      title: titleRows[0]?.value ?? "",
+      title,
       volumes: volumes.map((volume): PlanVolume => {
         const rows = byVolume.get(volume.id) ?? [];
-        const onlyExtras = rows.length > 0 && rows.every((c) => c.extra === 1);
+        const onlyExtras = rows.length > 0 && rows.every((c) => c.extra);
         return {
           id: volume.id,
           number: onlyExtras ? null : ++volumeNumber,
-          title: volume.title ?? "",
+          title: volume.title,
           chapters: rows.map((chapter): PlanChapter => {
             words += chapter.words;
-            const extra = chapter.extra === 1;
-            return { id: chapter.id, number: extra ? null : ++chapterNumber, title: chapter.title ?? "", extra, words: chapter.words };
+            return { id: chapter.id, number: chapter.extra ? null : ++chapterNumber, title: chapter.title, extra: chapter.extra, words: chapter.words };
           }),
         };
       }),
@@ -63,27 +108,22 @@ const make = Effect.gen(function* () {
     manuscript.locked(sql.withTransaction(effect)).pipe(Effect.tap(() => events.publish({ _tag: "StructureChanged" })));
 
   const findVolume = Effect.fnUntraced(function* (id: string) {
-    const rows = yield* sql<{ id: string }>`SELECT id FROM volumes WHERE id = ${id} AND deleted_at IS NULL`;
-    if (rows.length === 0) return yield* new NotInPlan({ id });
+    if ((yield* liveVolume(id)).length === 0) return yield* new NotInPlan({ id });
   });
 
   const findChapter = Effect.fnUntraced(function* (id: string) {
-    const rows = yield* sql<{ volume: string }>`
-      SELECT c.volume FROM chapters c JOIN volumes v ON v.id = c.volume AND v.deleted_at IS NULL
-      WHERE c.id = ${id} AND c.deleted_at IS NULL`;
-    const row = rows[0];
+    const row = (yield* liveChapterVolume(id))[0];
     if (row === undefined) return yield* new NotInPlan({ id });
     return row.volume;
   });
 
-  type Slot = { readonly id: string; readonly deleted: number };
+  type Slot = typeof SlotRow.Type;
 
   /** Every volume in order, the deleted ones in the places they had. */
-  const volumeSlots = sql<Slot>`SELECT id, deleted_at IS NOT NULL AS deleted FROM volumes ORDER BY position, id`;
+  const volumeSlots = query(SlotRow, () => sql`SELECT id, deleted_at IS NOT NULL AS deleted FROM volumes ORDER BY position, id`);
   /** Every chapter of a volume in order, the deleted ones in the places they had. */
-  const chapterSlots = (volume: string) =>
-    sql<Slot>`SELECT id, deleted_at IS NOT NULL AS deleted FROM chapters WHERE volume = ${volume} ORDER BY position, id`;
-  const live = (slots: ReadonlyArray<Slot>) => slots.filter((s) => s.deleted === 0).map((s) => s.id);
+  const chapterSlots = queryBy(SlotRow, (volume) => sql`SELECT id, deleted_at IS NOT NULL AS deleted FROM chapters WHERE volume = ${volume} ORDER BY position, id`);
+  const live = (slots: ReadonlyArray<Slot>) => slots.filter((s) => !s.deleted).map((s) => s.id);
   const chapterOrder = (volume: string) => Effect.map(chapterSlots(volume), live);
 
   /**
@@ -92,7 +132,7 @@ const make = Effect.gen(function* () {
    */
   const insertAt = (slots: ReadonlyArray<Slot>, id: string, index: number | undefined) => {
     const rest = slots.filter((s) => s.id !== id);
-    const alive = rest.filter((s) => s.deleted === 0);
+    const alive = rest.filter((s) => !s.deleted);
     const at = clampIndex(index, alive.length);
     const before = alive[at];
     const where = before === undefined ? (alive.length === 0 ? rest.length : rest.indexOf(alive.at(-1)!) + 1) : rest.indexOf(before);
@@ -152,10 +192,9 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         yield* findVolume(input.volume);
         const id = crypto.randomUUID();
-        const extras = yield* sql<{ n: number; extra: number }>`
-          SELECT count(*) AS n, coalesce(min(extra), 0) AS extra FROM chapters WHERE volume = ${input.volume} AND deleted_at IS NULL`;
+        const extras = (yield* extrasIn(input.volume))[0]!;
         // A volume of only extras is where extras go: its new chapter is one too.
-        const extra = extras[0]!.n > 0 && extras[0]!.extra === 1 ? 1 : 0;
+        const extra = extras.n > 0 && extras.extra ? 1 : 0;
         const order = insertAt(yield* chapterSlots(input.volume), id, input.index);
         yield* sql`INSERT INTO chapters ${sql.insert({ id, volume: input.volume, position: 0, extra })}`;
         yield* placeChapters(input.volume, order);
@@ -184,24 +223,29 @@ const make = Effect.gen(function* () {
   });
 
   const trash = Effect.fn("Plan.trash")(function* () {
-    const volumes = yield* sql<{ id: string; title: string | null; deleted_at: string }>`
-      SELECT v.id, t.body AS title, v.deleted_at FROM volumes v
-      LEFT JOIN texts t ON t.doc = v.id AND t.part = 'title'
-      WHERE v.deleted_at IS NOT NULL ORDER BY v.deleted_at DESC, v.id`;
-    const chapters = yield* sql<{ id: string; title: string | null; volume: string; deleted_at: string }>`
-      SELECT c.id, t.body AS title, c.volume, coalesce(c.deleted_at, v.deleted_at) AS deleted_at FROM chapters c
-      JOIN volumes v ON v.id = c.volume
-      LEFT JOIN texts t ON t.doc = c.id AND t.part = 'title'
-      WHERE c.deleted_at IS NOT NULL OR v.deleted_at IS NOT NULL ORDER BY 4 DESC, c.id`;
-    const lore = yield* sql<{ id: string; name: string | null; category: string; deleted_at: string }>`
-      SELECT l.id, t.body AS name, l.category, l.deleted_at FROM lore l
-      LEFT JOIN texts t ON t.doc = l.id AND t.part = 'title'
-      WHERE l.deleted_at IS NOT NULL ORDER BY l.deleted_at DESC, l.id`;
-    const result: Trash = {
-      volumes: volumes.map((v) => ({ id: v.id, title: v.title ?? "", deletedAt: v.deleted_at })),
-      chapters: chapters.map((c) => ({ id: c.id, title: c.title ?? "", volume: c.volume, deletedAt: c.deleted_at })),
-      lore: lore.map((l) => ({ id: l.id, name: l.name ?? "", category: l.category, deletedAt: l.deleted_at })),
-    };
+    const volumes = yield* query(
+      Schema.Struct({ id: Schema.String, title: Title, deletedAt: Schema.String }),
+      () => sql`
+        SELECT v.id, t.body AS title, v.deleted_at AS deletedAt FROM volumes v
+        LEFT JOIN texts t ON t.doc = v.id AND t.part = 'title'
+        WHERE v.deleted_at IS NOT NULL ORDER BY v.deleted_at DESC, v.id`,
+    );
+    const chapters = yield* query(
+      Schema.Struct({ id: Schema.String, title: Title, volume: Schema.String, deletedAt: Schema.String }),
+      () => sql`
+        SELECT c.id, t.body AS title, c.volume, coalesce(c.deleted_at, v.deleted_at) AS deletedAt FROM chapters c
+        JOIN volumes v ON v.id = c.volume
+        LEFT JOIN texts t ON t.doc = c.id AND t.part = 'title'
+        WHERE c.deleted_at IS NOT NULL OR v.deleted_at IS NOT NULL ORDER BY 4 DESC, c.id`,
+    );
+    const lore = yield* query(
+      Schema.Struct({ id: Schema.String, name: Title, category: Schema.String, deletedAt: Schema.String }),
+      () => sql`
+        SELECT l.id, t.body AS name, l.category, l.deleted_at AS deletedAt FROM lore l
+        LEFT JOIN texts t ON t.doc = l.id AND t.part = 'title'
+        WHERE l.deleted_at IS NOT NULL ORDER BY l.deleted_at DESC, l.id`,
+    );
+    const result: Trash = { volumes, chapters, lore };
     return result;
   });
 
@@ -211,20 +255,18 @@ const make = Effect.gen(function* () {
   const restore = Effect.fn("Plan.restore")(function* (input: { id: string }) {
     const lore = yield* manuscript.locked(
       sql.withTransaction(
-        Effect.map(sql<{ id: string }>`UPDATE lore SET deleted_at = NULL WHERE id = ${input.id} AND deleted_at IS NOT NULL RETURNING id`, (rows) => rows.length > 0),
+        Effect.map(restoreLore(input.id), (rows) => rows.length > 0),
       ),
     );
     if (lore) return yield* events.publish({ _tag: "LoreChanged" });
     yield* edit(
       Effect.gen(function* () {
-        const volume = (yield* sql<{ deleted: number }>`SELECT deleted_at IS NOT NULL AS deleted FROM volumes WHERE id = ${input.id}`)[0];
-        if (volume?.deleted === 1) return yield* restoreVolume(input.id);
-        const chapter = (yield* sql<{ volume: string; deleted: number; volume_deleted: number }>`
-          SELECT c.volume, c.deleted_at IS NOT NULL AS deleted, v.deleted_at IS NOT NULL AS volume_deleted
-          FROM chapters c JOIN volumes v ON v.id = c.volume WHERE c.id = ${input.id}`)[0];
-        if (chapter === undefined || (chapter.deleted === 0 && chapter.volume_deleted === 0)) return yield* new NotInPlan({ id: input.id });
-        if (chapter.volume_deleted === 1) yield* restoreVolume(chapter.volume);
-        if (chapter.deleted === 1) yield* sql`UPDATE chapters SET deleted_at = NULL WHERE id = ${input.id}`;
+        const volume = (yield* volumeDeleted(input.id))[0];
+        if (volume?.deleted) return yield* restoreVolume(input.id);
+        const chapter = (yield* chapterDeleted(input.id))[0];
+        if (chapter === undefined || (!chapter.deleted && !chapter.volume_deleted)) return yield* new NotInPlan({ id: input.id });
+        if (chapter.volume_deleted) yield* restoreVolume(chapter.volume);
+        if (chapter.deleted) yield* sql`UPDATE chapters SET deleted_at = NULL WHERE id = ${input.id}`;
       }),
     );
   });
@@ -262,10 +304,8 @@ const make = Effect.gen(function* () {
   /** The outlines of a volume's chapters, in order. */
   const outlines = Effect.fn("Plan.outlines")(function* (input: { volume: string }) {
     yield* findVolume(input.volume);
-    const rows = yield* sql<{ id: string; outline: string | null }>`
-      SELECT c.id, t.body AS outline FROM chapters c LEFT JOIN texts t ON t.doc = c.id AND t.part = 'outline'
-      WHERE c.volume = ${input.volume} AND c.deleted_at IS NULL ORDER BY c.position, c.id`;
-    return rows.map((row): ChapterOutline => ({ id: row.id, outline: row.outline ?? "" }));
+    const rows: ReadonlyArray<ChapterOutline> = yield* outlineRows(input.volume);
+    return rows;
   });
 
   return {

@@ -1,11 +1,14 @@
-import { AGENT_NOTES, type ApplyResult, type DocumentRef, NoBookOpen, NoSuchDocument, SYNOPSIS, type TextPart } from "@bunsho/contracts";
+import { AGENT_NOTES, type ApplyResult, type DocumentRef, DocumentRef as DocumentRefSchema, NoBookOpen, NoSuchDocument, SYNOPSIS, TextPart } from "@bunsho/contracts";
 import { gunzipSync, gzipSync } from "node:zlib";
-import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Ref from "effect/Ref";
+import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as SqlSchema from "effect/sql/SqlSchema";
 import { Events } from "./Events.ts";
 import * as Prose from "./Prose.ts";
 
@@ -19,7 +22,6 @@ const VERSION_WINDOW = 10 * 60 * 1000;
 /** Versions older than this thin out to the last one of each (local) day. */
 const KEEP_ALL = 24 * 60 * 60 * 1000;
 
-const localDay = (ms: number) => new Date(ms).toDateString();
 
 export type DocKind = "chapter" | "volume" | "lore" | "book";
 
@@ -43,9 +45,29 @@ export interface Stale {
 }
 
 /** A document as one version holds it: each of its parts. */
-export type Snapshot = { readonly [P in TextPart]?: string };
+export const Snapshot = Schema.Struct({
+  title: Schema.optional(Schema.String),
+  outline: Schema.optional(Schema.String),
+  text: Schema.optional(Schema.String),
+});
+export type Snapshot = typeof Snapshot.Type;
 
-export const unzip = (body: Uint8Array): Snapshot => JSON.parse(gunzipSync(body).toString("utf8"));
+/** A version's stored body: the snapshot as gzipped JSON. */
+const SnapshotJson = Schema.fromJsonString(Snapshot);
+export const unzip = (body: Uint8Array) => Schema.decodeUnknownEffect(SnapshotJson)(gunzipSync(body).toString("utf8"));
+const zip = (snapshot: Snapshot) => Effect.map(Schema.encodeEffect(SnapshotJson)(snapshot), (json) => gzipSync(json));
+
+const DocKindRow = Schema.Struct({ kind: Schema.Literals(["chapter", "volume", "lore"]), deleted: Schema.BooleanFromBit });
+const BodyRow = Schema.Struct({ body: Schema.String });
+const PartRow = Schema.Struct({ part: TextPart, body: Schema.String });
+const LatestVersionRow = Schema.Struct({
+  id: Schema.Number,
+  author: Schema.NullOr(Schema.String),
+  started_at: Schema.Number,
+  words: Schema.Number,
+  delta: Schema.Number,
+});
+const VersionStartRow = Schema.Struct({ id: Schema.Number, started_at: Schema.Number });
 
 /** What a version's word count counts: the text, or the outline of a document without one (a volume). */
 const wordsOf = (snapshot: Snapshot) => Prose.countWords(snapshot.text ?? snapshot.outline ?? "");
@@ -54,21 +76,46 @@ const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const events = yield* Events;
   const lock = yield* Semaphore.make(1);
+  const zone = yield* DateTime.CurrentTimeZone;
   // Set once the book closes: a write that arrives later must not land.
-  let closed = false;
+  const closed = yield* Ref.make(false);
 
   /** Runs `effect` with no other write in progress; refuses once the book is closed. */
   const locked = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-    lock.withPermits(1)(Effect.suspend((): Effect.Effect<A, E | NoBookOpen, R> => (closed ? Effect.fail(new NoBookOpen()) : effect)));
+    lock.withPermits(1)(Effect.flatMap(Ref.get(closed), (isClosed): Effect.Effect<A, E | NoBookOpen, R> => (isClosed ? Effect.fail(new NoBookOpen()) : effect)));
+
+  const docKinds = SqlSchema.findAll({
+    Request: Schema.String,
+    Result: DocKindRow,
+    execute: (doc) => sql`
+      SELECT 'chapter' AS kind, deleted_at IS NOT NULL AS deleted FROM chapters WHERE id = ${doc}
+      UNION ALL SELECT 'volume', deleted_at IS NOT NULL FROM volumes WHERE id = ${doc}
+      UNION ALL SELECT 'lore', deleted_at IS NOT NULL FROM lore WHERE id = ${doc}`,
+  });
+  const bodies = SqlSchema.findAll({
+    Request: DocumentRefSchema,
+    Result: BodyRow,
+    execute: (ref) => sql`SELECT body FROM texts WHERE doc = ${ref.doc} AND part = ${ref.part}`,
+  });
+  const parts = SqlSchema.findAll({ Request: Schema.String, Result: PartRow, execute: (doc) => sql`SELECT part, body FROM texts WHERE doc = ${doc}` });
+  const latestVersion = SqlSchema.findAll({
+    Request: Schema.String,
+    Result: LatestVersionRow,
+    execute: (doc) => sql`SELECT id, author, started_at, words, delta FROM versions WHERE doc = ${doc} ORDER BY id DESC LIMIT 1`,
+  });
+  const versionStarts = SqlSchema.findAll({
+    Request: Schema.String,
+    Result: VersionStartRow,
+    execute: (doc) => sql`SELECT id, started_at FROM versions WHERE doc = ${doc} ORDER BY id`,
+  });
+
+  /** The writer's own calendar day of an instant. */
+  const dayOf = (ms: number) => DateTime.formatIsoDate(DateTime.setZone(DateTime.makeUnsafe(ms), zone));
 
   /** What kind of document `doc` is; none for an unknown one, or one in the recycle bin without `trashed`. */
   const kindOfDoc = Effect.fnUntraced(function* (doc: string, trashed: boolean) {
     if (doc === SYNOPSIS || doc === AGENT_NOTES) return "book" as DocKind;
-    const rows = yield* sql<{ kind: DocKind; deleted: number }>`
-      SELECT 'chapter' AS kind, deleted_at IS NOT NULL AS deleted FROM chapters WHERE id = ${doc}
-      UNION ALL SELECT 'volume', deleted_at IS NOT NULL FROM volumes WHERE id = ${doc}
-      UNION ALL SELECT 'lore', deleted_at IS NOT NULL FROM lore WHERE id = ${doc}`;
-    return rows.find((row) => trashed || row.deleted === 0)?.kind;
+    return (yield* docKinds(doc)).find((row) => trashed || !row.deleted)?.kind;
   });
 
   /** What kind of document `ref` names, if it has that part; a document in the recycle bin only with `trashed`. */
@@ -78,8 +125,7 @@ const make = Effect.gen(function* () {
     return kind;
   });
 
-  const body = (ref: DocumentRef) =>
-    Effect.map(sql<{ body: string }>`SELECT body FROM texts WHERE doc = ${ref.doc} AND part = ${ref.part}`, (rows) => rows[0]?.body ?? "");
+  const body = (ref: DocumentRef) => Effect.map(bodies(ref), (rows) => rows[0]?.body ?? "");
 
   /** Writes a text and what is derived from it, inside the caller's transaction. */
   const writeText = Effect.fn("Manuscript.writeText")(function* (ref: DocumentRef, kind: DocKind, text: string) {
@@ -89,9 +135,7 @@ const make = Effect.gen(function* () {
   });
 
   const snapshotOf = (doc: string) =>
-    Effect.map(sql<{ part: TextPart; body: string }>`SELECT part, body FROM texts WHERE doc = ${doc}`, (rows): Snapshot =>
-      Object.fromEntries(rows.map((r) => [r.part, r.body])),
-    );
+    Effect.map(parts(doc), (rows): Snapshot => Object.fromEntries(rows.map((r) => [r.part, r.body])));
 
   /**
    * Records the document as it is now, inside the caller's transaction: into its newest version when the same person
@@ -99,24 +143,23 @@ const make = Effect.gen(function* () {
    * to the last of each day. The newest version is always the document as it is.
    */
   const recordVersion = Effect.fnUntraced(function* (doc: string, author: Author, fresh = false) {
-    const now = yield* Clock.currentTimeMillis;
+    const instant = yield* DateTime.now;
+    const now = DateTime.toEpochMillis(instant);
     const snapshot = yield* snapshotOf(doc);
     const words = wordsOf(snapshot);
     const who = author._tag === "Agent" ? author.agent : null;
-    const rows = yield* sql<{ id: number; author: string | null; started_at: number; words: number; delta: number }>`
-      SELECT id, author, started_at, words, delta FROM versions WHERE doc = ${doc} ORDER BY id DESC LIMIT 1`;
-    const latest = rows[0];
-    const body = gzipSync(JSON.stringify(snapshot));
-    const at = new Date(now).toISOString();
+    const latest = (yield* latestVersion(doc))[0];
+    const body = yield* zip(snapshot);
+    const at = DateTime.formatIso(instant);
     if (!fresh && latest !== undefined && latest.author === who && now - latest.started_at < VERSION_WINDOW) {
       const before = latest.words - latest.delta;
       yield* sql`UPDATE versions SET at = ${at}, words = ${words}, delta = ${words - before}, body = ${body} WHERE id = ${latest.id}`;
       return;
     }
     yield* sql`INSERT INTO versions ${sql.insert({ doc, author: who, started_at: now, at, words, delta: words - (latest?.words ?? 0), body })}`;
-    const all = yield* sql<{ id: number; started_at: number }>`SELECT id, started_at FROM versions WHERE doc = ${doc} ORDER BY id`;
-    const lastOfDay = new Map(all.map((v) => [localDay(v.started_at), v.id]));
-    const thinned = all.filter((v) => now - v.started_at > KEEP_ALL && lastOfDay.get(localDay(v.started_at)) !== v.id).map((v) => v.id);
+    const all = yield* versionStarts(doc);
+    const lastOfDay = new Map(all.map((v) => [dayOf(v.started_at), v.id]));
+    const thinned = all.filter((v) => now - v.started_at > KEEP_ALL && lastOfDay.get(dayOf(v.started_at)) !== v.id).map((v) => v.id);
     if (thinned.length > 0) yield* sql`DELETE FROM versions WHERE ${sql.in("id", thinned)}`;
   });
 
@@ -168,7 +211,7 @@ const make = Effect.gen(function* () {
     return yield* body(ref);
   });
 
-  yield* Effect.addFinalizer(() => lock.withPermits(1)(Effect.sync(() => (closed = true))));
+  yield* Effect.addFinalizer(() => lock.withPermits(1)(Ref.set(closed, true)));
 
   /** Puts a version's parts back as the writer's save, as a version of its own (the one it replaces is the newest before it). */
   const restore = Effect.fn("Manuscript.restore")(function* (doc: string, snapshot: Snapshot) {

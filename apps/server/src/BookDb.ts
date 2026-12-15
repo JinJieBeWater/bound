@@ -4,13 +4,15 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Reactivity from "effect/reactivity/Reactivity";
+import * as Schema from "effect/Schema";
 import * as Migrator from "effect/sql/Migrator";
 import * as SqlClient from "effect/sql/SqlClient";
 import type { SqlError } from "effect/sql/SqlError";
 import { SqliteClient } from "@effect/sql-sqlite-bun";
+import * as Rows from "./Rows.ts";
 
-/** The open book: its file and the id stored inside it. Every service built for one book reads it from here. */
-export class Book extends Context.Service<Book, { readonly file: string; readonly id: string }>()("bunsho/Book") {}
+/** The open book: its file, and the id and title stored inside it. Every service built for one book reads it from here. */
+export class Book extends Context.Service<Book, { readonly file: string; readonly id: string; readonly title: string }>()("bunsho/Book") {}
 
 /** The book's tables. No real users yet: change this migration in place instead of adding another. */
 const migrations = Migrator.fromRecord({
@@ -108,10 +110,16 @@ const exists = (fs: FileSystem.FileSystem, file: string) => Effect.orElseSucceed
 const oneFile = (client: SqlClient.SqlClient) => client`PRAGMA journal_mode = DELETE`;
 
 const isBook = (client: SqlClient.SqlClient) =>
-  Effect.map(client<{ n: number }>`SELECT count(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'meta'`, (rows) => rows[0]?.n === 1);
+  Effect.map(
+    Rows.all(Schema.Struct({ n: Schema.Number }), () => client`SELECT count(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'meta'`),
+    (rows) => rows[0]?.n === 1,
+  );
 
 const readMeta = (client: SqlClient.SqlClient) =>
-  Effect.map(client<{ key: string; value: string }>`SELECT key, value FROM meta`, (rows) => new Map(rows.map((r) => [r.key, r.value])));
+  Effect.map(
+    Rows.all(Schema.Struct({ key: Schema.String, value: Schema.String }), () => client`SELECT key, value FROM meta`),
+    (rows) => new Map(rows.map((r) => [r.key, r.value])),
+  );
 
 /** Creates the book file with its tables, id, title and first volume; `file` must not exist. */
 export const create = Effect.fn("BookDb.create")(function* (file: string, title: string) {
@@ -142,8 +150,9 @@ export const layer = (file: string) =>
       if (!(yield* isBook(client))) return yield* new NotABook({ path: file, reason: "不是 bunsho 的书" });
       yield* oneFile(client);
       yield* migrate.pipe(Effect.provideService(SqlClient.SqlClient, client));
-      const id = (yield* readMeta(client)).get("id");
+      const meta = yield* readMeta(client);
+      const id = meta.get("id");
       if (id === undefined) return yield* new NotABook({ path: file, reason: "书里没有 id" });
-      return Context.make(SqlClient.SqlClient, client as SqlClient.SqlClient).pipe(Context.add(Book, { file, id }));
+      return Context.make(SqlClient.SqlClient, client as SqlClient.SqlClient).pipe(Context.add(Book, { file, id, title: meta.get("title") ?? "" }));
     }),
   );

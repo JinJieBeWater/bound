@@ -1,6 +1,6 @@
 import {
   ChangeNotFound,
-  type ChangeState,
+  ChangeState,
   type Draft,
   type DraftChange,
   DraftNotFound,
@@ -9,54 +9,56 @@ import {
   EditNotApplicable,
   type DocumentRef,
   NotInPlan,
+  TextPart,
 } from "@bunsho/contracts";
-import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Semaphore from "effect/Semaphore";
+import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as SqlSchema from "effect/sql/SqlSchema";
 import { Events } from "./Events.ts";
 import { Lore } from "./Lore.ts";
 import { type Author, Manuscript } from "./Manuscript.ts";
 import { Plan } from "./Plan.ts";
 import * as Prose from "./Prose.ts";
+import * as Rows from "./Rows.ts";
 
-interface DraftRow {
-  readonly id: string;
-  readonly agent: string;
-  readonly task: string;
-  readonly note: string;
-  readonly created_at: string;
-  readonly submitted_at: string | null;
-  readonly closed_at: string | null;
-}
+const DraftRow = Schema.Struct({
+  id: Schema.String,
+  agent: Schema.String,
+  task: Schema.String,
+  note: Schema.String,
+  created_at: Schema.String,
+  submitted_at: Schema.NullOr(Schema.String),
+  closed_at: Schema.NullOr(Schema.String),
+});
+type DraftRow = typeof DraftRow.Type;
 
-interface ItemRow {
-  readonly id: number;
-  readonly kind: "edit" | "chapter" | "lore";
-  readonly doc: string | null;
-  readonly part: DocumentRef["part"] | null;
-  readonly base: string | null;
-  readonly proposed: string | null;
-  readonly payload: string | null;
-}
-
-interface NewChapter {
-  readonly after: string;
+const NewChapter = Schema.Struct({
+  after: Schema.String,
   /** The volume `after` was in, for when it is gone by the time the chapter is accepted. */
-  readonly volume: string;
-  readonly title: string;
-  readonly outline: string;
-  readonly text: string;
-}
+  volume: Schema.String,
+  title: Schema.String,
+  outline: Schema.String,
+  text: Schema.String,
+});
+type NewChapter = typeof NewChapter.Type;
+const NewChapterJson = Schema.fromJsonString(NewChapter);
 
-interface NewLore {
-  readonly name: string;
-  readonly category: string;
-  readonly aliases: ReadonlyArray<string>;
-  readonly text: string;
-}
+const NewLore = Schema.Struct({ name: Schema.String, category: Schema.String, aliases: Schema.Array(Schema.String), text: Schema.String });
+type NewLore = typeof NewLore.Type;
+const NewLoreJson = Schema.fromJsonString(NewLore);
+
+/** One proposal of a draft: an edit to a text (the text as the agent found it and as it left it), or a new chapter or lore entry. */
+const ItemRow = Schema.Union([
+  Schema.Struct({ id: Schema.Number, kind: Schema.Literal("edit"), doc: Schema.String, part: TextPart, base: Schema.String, proposed: Schema.String }),
+  Schema.Struct({ id: Schema.Number, kind: Schema.Literal("chapter"), payload: NewChapterJson }),
+  Schema.Struct({ id: Schema.Number, kind: Schema.Literal("lore"), payload: NewLoreJson }),
+]);
+type ItemRow = typeof ItemRow.Type;
 
 const toDraft = (row: DraftRow): Draft => ({
   id: row.id,
@@ -82,10 +84,26 @@ const make = Effect.gen(function* () {
   const events = yield* Events;
   const lock = yield* Semaphore.make(1);
 
-  const now = Effect.map(Clock.currentTimeMillis, (ms) => new Date(ms).toISOString());
+  const now = Effect.map(DateTime.now, DateTime.formatIso);
+
+  const draftRow = Rows.by(DraftRow, (id) => sql`SELECT * FROM drafts WHERE id = ${id}`);
+  const submittedDrafts = Rows.all(DraftRow, () => sql`SELECT * FROM drafts WHERE submitted_at IS NOT NULL AND closed_at IS NULL ORDER BY submitted_at, id`);
+  const itemsOf = Rows.by(ItemRow, (draft) => sql`SELECT * FROM draft_items WHERE draft = ${draft} ORDER BY id`);
+  const editItem = SqlSchema.findAll({
+    Request: Schema.Struct({ draft: Schema.String, doc: Schema.String, part: TextPart }),
+    Result: ItemRow,
+    execute: (ref) => sql`SELECT * FROM draft_items WHERE draft = ${ref.draft} AND kind = 'edit' AND doc = ${ref.doc} AND part = ${ref.part}`,
+  });
+  const decisionsOf = Rows.by(Schema.Struct({ change: Schema.String, state: ChangeState }), (draft) => sql`SELECT change, state FROM draft_decisions WHERE draft = ${draft}`);
+  const acceptedChapters = Rows.by(
+    Schema.Struct({ item: Schema.Number, created: Schema.String, payload: NewChapterJson }),
+    (draft) => sql`
+      SELECT i.id AS item, d.created, i.payload FROM draft_decisions d JOIN draft_items i ON i.draft = d.draft AND CAST(i.id AS TEXT) = d.change
+      WHERE d.draft = ${draft} AND i.kind = 'chapter' AND d.created IS NOT NULL ORDER BY i.id`,
+  );
 
   const findDraft = Effect.fnUntraced(function* (id: string) {
-    const row = (yield* sql<DraftRow>`SELECT * FROM drafts WHERE id = ${id}`)[0];
+    const row = (yield* draftRow(id))[0];
     if (row === undefined) return yield* new DraftNotFound({ id });
     return row;
   });
@@ -110,8 +128,8 @@ const make = Effect.gen(function* () {
         yield* writable(input.draft);
         const ref = { doc: input.doc, part: input.part };
         yield* manuscript.kindOf(ref);
-        const item = (yield* sql<ItemRow>`
-          SELECT * FROM draft_items WHERE draft = ${input.draft} AND kind = 'edit' AND doc = ${ref.doc} AND part = ${ref.part}`)[0];
+        const found = (yield* editItem({ draft: input.draft, ...ref }))[0];
+        const item = found?.kind === "edit" ? found : undefined;
         const base = item?.base ?? (yield* manuscript.read(ref));
         const current = item?.proposed ?? base;
         if (input.old === "" ? current !== "" : occurrences(current, input.old) !== 1) {
@@ -141,38 +159,33 @@ const make = Effect.gen(function* () {
     const volume = (yield* plan.get()).volumes.find((v) => v.chapters.some((c) => c.id === input.after));
     if (volume === undefined) return yield* new NotInPlan({ id: input.after });
     const payload: NewChapter = { after: input.after, volume: volume.id, title: input.title, outline: input.outline, text: input.text };
-    yield* sql`INSERT INTO draft_items ${sql.insert({ draft: input.draft, kind: "chapter", payload: JSON.stringify(payload) })}`;
+    yield* sql`INSERT INTO draft_items ${sql.insert({ draft: input.draft, kind: "chapter", payload: yield* Schema.encodeEffect(NewChapterJson)(payload) })}`;
   });
 
   const proposeLore = Effect.fn("Drafts.proposeLore")(function* (input: NewLore & { draft: string }) {
     yield* writable(input.draft);
     const payload: NewLore = { name: input.name, category: input.category, aliases: input.aliases, text: input.text };
-    yield* sql`INSERT INTO draft_items ${sql.insert({ draft: input.draft, kind: "lore", payload: JSON.stringify(payload) })}`;
+    yield* sql`INSERT INTO draft_items ${sql.insert({ draft: input.draft, kind: "lore", payload: yield* Schema.encodeEffect(NewLoreJson)(payload) })}`;
   });
 
   /** Every change of a draft, as the writer reviews them. */
   const changesOf = Effect.fnUntraced(function* (draft: string) {
-    const items = yield* sql<ItemRow>`SELECT * FROM draft_items WHERE draft = ${draft} ORDER BY id`;
-    const decided = new Map(
-      (yield* sql<{ change: string; state: ChangeState }>`SELECT change, state FROM draft_decisions WHERE draft = ${draft}`).map((d) => [
-        d.change,
-        d.state,
-      ]),
-    );
+    const items = yield* itemsOf(draft);
+    const decided = new Map((yield* decisionsOf(draft)).map((d) => [d.change, d.state]));
     const stateOf = (id: string) => decided.get(id) ?? "open";
     return items.flatMap((item): Array<DraftChange> => {
       if (item.kind === "edit") {
-        return Prose.paragraphHunks(item.base ?? "", item.proposed ?? "").map((hunk, i) => {
+        return Prose.paragraphHunks(item.base, item.proposed).map((hunk, i) => {
           const id = `${item.id}#${i}`;
-          return { _tag: "Edit", id, doc: item.doc!, part: item.part!, hunk, diff: Prose.diffChars(hunk.fromText, hunk.toText), state: stateOf(id) };
+          return { _tag: "Edit", id, doc: item.doc, part: item.part, hunk, diff: Prose.diffChars(hunk.fromText, hunk.toText), state: stateOf(id) };
         });
       }
       const id = String(item.id);
       if (item.kind === "chapter") {
-        const { after, title, outline, text } = JSON.parse(item.payload!) as NewChapter;
+        const { after, title, outline, text } = item.payload;
         return [{ _tag: "NewChapter", id, after, title, outline, text, state: stateOf(id) }];
       }
-      const { name, category, aliases, text } = JSON.parse(item.payload!) as NewLore;
+      const { name, category, aliases, text } = item.payload;
       return [{ _tag: "NewLore", id, name, category, aliases, text, state: stateOf(id) }];
     });
   });
@@ -205,8 +218,7 @@ const make = Effect.gen(function* () {
   });
 
   const list = Effect.fn("Drafts.list")(function* () {
-    const rows = yield* sql<DraftRow>`SELECT * FROM drafts WHERE submitted_at IS NOT NULL AND closed_at IS NULL ORDER BY submitted_at, id`;
-    return rows.map(toDraft);
+    return (yield* submittedDrafts).map(toDraft);
   });
 
   /** A submitted draft the writer is still reviewing, and one of its open changes. */
@@ -221,7 +233,7 @@ const make = Effect.gen(function* () {
         const change = (yield* changesOf(input.draft)).find((c) => c.id === input.change);
         if (change === undefined) return yield* new ChangeNotFound({ id: input.change });
         if (change.state === "open") {
-          const item = (yield* sql<ItemRow>`SELECT * FROM draft_items WHERE id = ${Number.parseInt(input.change, 10)}`)[0]!;
+          const item = (yield* itemsOf(input.draft)).find((i) => i.id === Number.parseInt(input.change, 10))!;
           const { state, created } = yield* act(change, item, { _tag: "Agent", agent: draft.agent });
           yield* sql`INSERT INTO draft_decisions ${sql.insert({ draft: input.draft, change: input.change, state, created: created ?? null })}`;
         }
@@ -235,10 +247,9 @@ const make = Effect.gen(function* () {
    */
   const placeFor = Effect.fnUntraced(function* (draft: string, itemId: number, chapter: NewChapter) {
     const { volumes } = yield* plan.get();
-    const earlier = yield* sql<{ created: string; payload: string }>`
-      SELECT d.created, i.payload FROM draft_decisions d JOIN draft_items i ON i.draft = d.draft AND CAST(i.id AS TEXT) = d.change
-      WHERE d.draft = ${draft} AND i.kind = 'chapter' AND d.created IS NOT NULL AND i.id < ${itemId} ORDER BY i.id`;
-    const siblings = earlier.filter((row) => (JSON.parse(row.payload) as NewChapter).after === chapter.after).map((row) => row.created);
+    const siblings = (yield* acceptedChapters(draft))
+      .filter((row) => row.item < itemId && row.payload.after === chapter.after)
+      .map((row) => row.created);
     for (const anchor of [...siblings.reverse(), chapter.after]) {
       for (const volume of volumes) {
         const at = volume.chapters.findIndex((c) => c.id === anchor);
@@ -252,25 +263,30 @@ const make = Effect.gen(function* () {
   const accept = Effect.fn("Drafts.accept")(function* (input: { draft: string; change: string }) {
     return yield* decide(input, (change, item, author) =>
       Effect.gen(function* () {
-        if (change._tag === "Edit") {
-          const base = item.base ?? "";
+        if (change._tag === "Edit" && item.kind === "edit") {
+          const base = item.base;
           const result = yield* manuscript
             .applyChange({ doc: change.doc, part: change.part, base, text: Prose.applyHunk(base, change.hunk), author })
             .pipe(Effect.catchTag("NoSuchDocument", () => Effect.succeed({ _tag: "Stale" } as const)));
           return { state: result._tag === "Saved" ? "accepted" : "stale" } satisfies Decision;
         }
-        if (change._tag === "NewChapter") {
-          const place = yield* placeFor(input.draft, item.id, JSON.parse(item.payload!) as NewChapter);
+        if (item.kind === "chapter") {
+          const place = yield* placeFor(input.draft, item.id, item.payload);
           if (place === undefined) return { state: "stale" } satisfies Decision;
           const id = yield* plan.createChapter(place);
           for (const part of ["title", "outline", "text"] as const) {
-            if (change[part] !== "") yield* manuscript.applyChange({ doc: id, part, base: "", text: change[part], author });
+            const text = item.payload[part];
+            if (text !== "") yield* manuscript.applyChange({ doc: id, part, base: "", text, author });
           }
           return { state: "accepted", created: id } satisfies Decision;
         }
-        const id = yield* lore.create({ name: change.name, category: change.category, aliases: change.aliases });
-        if (change.text !== "") yield* manuscript.applyChange({ doc: id, part: "text", base: "", text: change.text, author });
-        return { state: "accepted", created: id } satisfies Decision;
+        if (item.kind === "lore") {
+          const { name, category, aliases, text } = item.payload;
+          const id = yield* lore.create({ name, category, aliases });
+          if (text !== "") yield* manuscript.applyChange({ doc: id, part: "text", base: "", text, author });
+          return { state: "accepted", created: id } satisfies Decision;
+        }
+        return { state: "stale" } satisfies Decision;
       }),
     );
   });

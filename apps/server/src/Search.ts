@@ -1,10 +1,12 @@
-import { SYNOPSIS, type SearchHit, type TextPart } from "@bunsho/contracts";
+import { SYNOPSIS, type SearchHit, TextPart } from "@bunsho/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import { Lore } from "./Lore.ts";
 import { Plan } from "./Plan.ts";
+import * as Rows from "./Rows.ts";
 
 const MAX_HITS = 500;
 const SNIPPET_AROUND = 30;
@@ -34,6 +36,11 @@ const make = Effect.gen(function* () {
   const plan = yield* Plan;
   const lore = yield* Lore;
 
+  const containing = Rows.by(
+    Schema.Struct({ doc: Schema.String, part: TextPart, body: Schema.String }),
+    (pattern) => sql`SELECT doc, part, body FROM texts WHERE body LIKE ${pattern} ESCAPE '\\'`,
+  );
+
   /** Searches the synopsis, every volume and chapter (title, outline, text) and the lore, in that order. Not the recycle bin. */
   const search = Effect.fn("Search.search")(function* (query: string) {
     const hits: SearchHit[] = [];
@@ -41,8 +48,7 @@ const make = Effect.gen(function* () {
     const { volumes } = yield* plan.get();
     const order = [SYNOPSIS, ...volumes.flatMap((v) => [v.id, ...v.chapters.map((c) => c.id)]), ...(yield* lore.list()).map((e) => e.id)];
     const rank = new Map(order.map((doc, i) => [doc, i]));
-    const rows = yield* sql<{ doc: string; part: TextPart; body: string }>`
-      SELECT doc, part, body FROM texts WHERE body LIKE ${`%${likeLiteral(query)}%`} ESCAPE '\\'`;
+    const rows = yield* containing(`%${likeLiteral(query)}%`);
     const found = rows
       .filter((row) => rank.has(row.doc))
       .sort((a, b) => rank.get(a.doc)! - rank.get(b.doc)! || PART_ORDER.indexOf(a.part) - PART_ORDER.indexOf(b.part));

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as SqlClient from "effect/sql/SqlClient";
 import { Lore } from "./Lore.ts";
 import { Manuscript, Writer } from "./Manuscript.ts";
 import { Plan } from "./Plan.ts";
@@ -61,6 +62,15 @@ describe("Lore", () => {
       yield* plan.restore({ id });
       expect((yield* next).map((e) => e.name)).toEqual(["陆沉舟"]);
       expect((yield* Effect.flip(service.setInfo({ id: "没有", category: "", aliases: [] })))._tag).toBe("NotInPlan");
+    }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
+  );
+
+  it.effect("refuses to read entries whose stored aliases are not a list of names", () =>
+    Effect.gen(function* () {
+      const service = yield* Lore;
+      const id = yield* service.create({ name: "陆沉", category: "人物" });
+      yield* (yield* SqlClient.SqlClient)`UPDATE lore SET aliases = '{"broken"' WHERE id = ${id}`;
+      expect((yield* Effect.flip(service.list()))._tag).toBe("SchemaError");
     }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
 });

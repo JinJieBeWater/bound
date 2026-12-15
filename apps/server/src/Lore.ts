@@ -1,11 +1,13 @@
 import { type LoreEntry, NotInPlan } from "@bunsho/contracts";
-import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import { Events } from "./Events.ts";
 import { Manuscript } from "./Manuscript.ts";
+import * as Rows from "./Rows.ts";
 
 /** Which entries `text` names: by name or alias, longest first; a name seen only inside a longer one's match is left out (林 in 林夜). */
 export function findIn(entries: ReadonlyArray<LoreEntry>, text: string): Array<LoreEntry> {
@@ -32,13 +34,20 @@ const make = Effect.gen(function* () {
   const manuscript = yield* Manuscript;
   const events = yield* Events;
 
-  /** Every entry not in the recycle bin, by category, then name. */
-  const list = Effect.fn("Lore.list")(function* () {
-    const rows = yield* sql<{ id: string; name: string | null; category: string; aliases: string }>`
+  const encodeAliases = Schema.encodeEffect(Rows.StringList);
+  const liveEntries = Rows.all(
+    Schema.Struct({ id: Schema.String, name: Rows.Text, category: Schema.String, aliases: Rows.StringList }),
+    () => sql`
       SELECT l.id, t.body AS name, l.category, l.aliases FROM lore l
       LEFT JOIN texts t ON t.doc = l.id AND t.part = 'title'
-      WHERE l.deleted_at IS NULL ORDER BY l.category, name, l.id`;
-    return rows.map((row): LoreEntry => ({ id: row.id, name: row.name ?? "", category: row.category, aliases: JSON.parse(row.aliases) }));
+      WHERE l.deleted_at IS NULL ORDER BY l.category, name, l.id`,
+  );
+  const liveEntry = Rows.by(Schema.Struct({ id: Schema.String }), (id) => sql`SELECT id FROM lore WHERE id = ${id} AND deleted_at IS NULL`);
+
+  /** Every entry not in the recycle bin, by category, then name. */
+  const list = Effect.fn("Lore.list")(function* () {
+    const entries: ReadonlyArray<LoreEntry> = yield* liveEntries;
+    return entries;
   });
 
   const find = Effect.fn("Lore.find")(function* (text: string) {
@@ -49,15 +58,15 @@ const make = Effect.gen(function* () {
     manuscript.locked(sql.withTransaction(effect)).pipe(Effect.tap(() => events.publish({ _tag: "LoreChanged" })));
 
   const findEntry = Effect.fnUntraced(function* (id: string) {
-    const rows = yield* sql<{ id: string }>`SELECT id FROM lore WHERE id = ${id} AND deleted_at IS NULL`;
-    if (rows.length === 0) return yield* new NotInPlan({ id });
+    if ((yield* liveEntry(id)).length === 0) return yield* new NotInPlan({ id });
   });
 
   const create = Effect.fn("Lore.create")(function* (input: { name: string; category: string; aliases?: ReadonlyArray<string> }) {
     return yield* edit(
       Effect.gen(function* () {
         const id = crypto.randomUUID();
-        yield* sql`INSERT INTO lore ${sql.insert({ id, category: input.category, aliases: JSON.stringify(input.aliases ?? []) })}`;
+        const aliases = yield* encodeAliases(input.aliases ?? []);
+        yield* sql`INSERT INTO lore ${sql.insert({ id, category: input.category, aliases })}`;
         yield* manuscript.writeText({ doc: id, part: "title" }, "lore", input.name);
         return id;
       }),
@@ -68,7 +77,7 @@ const make = Effect.gen(function* () {
     yield* edit(
       Effect.gen(function* () {
         yield* findEntry(input.id);
-        yield* sql`UPDATE lore SET category = ${input.category}, aliases = ${JSON.stringify(input.aliases)} WHERE id = ${input.id}`;
+        yield* sql`UPDATE lore SET category = ${input.category}, aliases = ${yield* encodeAliases(input.aliases)} WHERE id = ${input.id}`;
       }),
     );
   });
@@ -77,7 +86,7 @@ const make = Effect.gen(function* () {
     yield* edit(
       Effect.gen(function* () {
         yield* findEntry(input.id);
-        yield* sql`UPDATE lore SET deleted_at = ${new Date(yield* Clock.currentTimeMillis).toISOString()} WHERE id = ${input.id}`;
+        yield* sql`UPDATE lore SET deleted_at = ${DateTime.formatIso(yield* DateTime.now)} WHERE id = ${input.id}`;
       }),
     );
   });

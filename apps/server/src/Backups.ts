@@ -1,4 +1,4 @@
-import * as Clock from "effect/Clock";
+import * as DateTime from "effect/DateTime";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -25,7 +25,7 @@ const make = Effect.gen(function* () {
 
   /** Copies the whole book into a new backup file, then drops the oldest beyond `KEPT_BACKUPS`. */
   const backup = Effect.fn("Backups.backup")(function* () {
-    const at = new Date(yield* Clock.currentTimeMillis).toISOString().replaceAll(":", "-");
+    const at = DateTime.formatIso(yield* DateTime.now).replaceAll(":", "-");
     yield* fs.makeDirectory(dir, { recursive: true });
     let target = path.join(dir, `${at}.bunsho`);
     for (let n = 1; yield* fs.exists(target); n++) target = path.join(dir, `${at}~${n}.bunsho`);

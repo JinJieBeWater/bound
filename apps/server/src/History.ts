@@ -1,8 +1,10 @@
-import { type TextPart, type Version, NoSuchDocument, VersionNotFound } from "@bunsho/contracts";
+import { NoSuchDocument, type TextPart, Version, VersionNotFound } from "@bunsho/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as SqlSchema from "effect/sql/SqlSchema";
 import { Events } from "./Events.ts";
 import { Manuscript, unzip } from "./Manuscript.ts";
 import * as Prose from "./Prose.ts";
@@ -12,18 +14,27 @@ const make = Effect.gen(function* () {
   const manuscript = yield* Manuscript;
   const events = yield* Events;
 
+  const listVersions = SqlSchema.findAll({
+    Request: Schema.String,
+    Result: Version,
+    execute: (doc) => sql`SELECT id, at, author, words, delta FROM versions WHERE doc = ${doc} ORDER BY id DESC`,
+  });
+  const versionBody = SqlSchema.findAll({
+    Request: Schema.Struct({ doc: Schema.String, version: Schema.Number }),
+    Result: Schema.Struct({ body: Schema.Uint8Array }),
+    execute: ({ doc, version }) => sql`SELECT body FROM versions WHERE id = ${version} AND doc = ${doc}`,
+  });
+
   /** A document's versions, newest first; the newest is the document as it is now. */
   const versions = Effect.fn("History.versions")(function* (input: { doc: string }) {
     if ((yield* manuscript.kindOfDoc(input.doc)) === undefined) return yield* new NoSuchDocument({ doc: input.doc, part: "text" });
-    const rows = yield* sql<{ id: number; at: string; author: string | null; words: number; delta: number }>`
-      SELECT id, at, author, words, delta FROM versions WHERE doc = ${input.doc} ORDER BY id DESC`;
-    return rows.map((row): Version => ({ ...row }));
+    return yield* listVersions(input.doc);
   });
 
   const snapshotAt = Effect.fnUntraced(function* (doc: string, version: number) {
-    const row = (yield* sql<{ body: Uint8Array }>`SELECT body FROM versions WHERE id = ${version} AND doc = ${doc}`)[0];
+    const row = (yield* versionBody({ doc, version }))[0];
     if (row === undefined) return yield* new VersionNotFound({ doc, version });
-    return unzip(row.body);
+    return yield* unzip(row.body);
   });
 
   const textAt = Effect.fn("History.textAt")(function* (input: { doc: string; part: TextPart; version: number }) {

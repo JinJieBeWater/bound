@@ -1,7 +1,9 @@
 import { BunshoRpcs, DatabaseFailed, ServerFailure } from "@bunsho/contracts";
 import * as Cause from "effect/Cause";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
 import { MigrationError } from "effect/sql/Migrator";
 import { SqlError } from "effect/sql/SqlError";
 import * as Stream from "effect/Stream";
@@ -20,12 +22,13 @@ import { Shelf } from "./Shelf.ts";
 
 export const VERSION = "0.1.0";
 
-type Translated<E> = Exclude<E, SqlError | MigrationError> | DatabaseFailed;
+type Translated<E> = Exclude<E, SqlError | MigrationError | Schema.SchemaError> | DatabaseFailed;
 
-/** Database failures become the contract's error; the rest already are contract errors. */
+/** Database failures, and rows the book's tables should never hold, become the contract's error; the rest already are contract errors. */
 const translate = <E>(error: E): Translated<E> => {
   if (error instanceof SqlError || error instanceof MigrationError) return new DatabaseFailed({ detail: error.message });
-  return error as Exclude<E, SqlError | MigrationError>;
+  if (Schema.isSchemaError(error)) return new DatabaseFailed({ detail: `书里的数据不对：${error.message}` });
+  return error as Exclude<E, SqlError | MigrationError | Schema.SchemaError>;
 };
 
 /** A defect is a bug: logged here, and the client gets a `ServerFailure` instead of a dropped request. */
@@ -104,7 +107,12 @@ export const RpcHandlers = BunshoRpcs.toLayer(
 
 /** The services of one server process, with its root database in `dataDir`. Each book's own services are built when it opens. */
 export const ServicesLayer = (dataDir: string) =>
-  Library.layer.pipe(Layer.provideMerge(Shelf.layer(dataDir)), Layer.provideMerge(BunServices.layer));
+  Library.layer.pipe(
+    Layer.provideMerge(Shelf.layer(dataDir)),
+    // Versions thin out by the writer's own calendar days: the zone of this Mac.
+    Layer.provideMerge(DateTime.layerCurrentZoneLocal),
+    Layer.provideMerge(BunServices.layer),
+  );
 
 /** The rpc websocket route at `/rpc/<token>` with every handler; needs an `HttpServer`. */
 export const RpcRoute = (options: { dataDir: string; token: string }) =>

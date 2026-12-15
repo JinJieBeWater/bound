@@ -1,12 +1,12 @@
 import { NoBookOpen, NotABook, type OpenedBook } from "@bunsho/contracts";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as ScopedRef from "effect/ScopedRef";
-import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 import { Agents } from "./Agents.ts";
 import { Backups } from "./Backups.ts";
@@ -46,7 +46,9 @@ const make = Effect.gen(function* () {
   const path = yield* Path.Path;
   const shelf = yield* Shelf;
   // Only these: the whole context would carry this layer's own Scope and keep every book open until the app quits.
-  const app = Context.pick(FileSystem.FileSystem, Path.Path)(yield* Effect.context<FileSystem.FileSystem | Path.Path>());
+  const app = Context.pick(FileSystem.FileSystem, Path.Path, DateTime.CurrentTimeZone)(
+    yield* Effect.context<FileSystem.FileSystem | Path.Path | DateTime.CurrentTimeZone>(),
+  );
   // Holds the open book's services; setting it to none closes the book.
   const opened = yield* ScopedRef.make(() => Option.none<Opened>());
 
@@ -87,9 +89,8 @@ const make = Effect.gen(function* () {
       opened,
       Effect.gen(function* () {
         const context = yield* Layer.build(BookLayer(file)).pipe(Effect.provideContext(app));
-        const sql = Context.get(context, SqlClient.SqlClient);
-        const rows = yield* sql<{ value: string }>`SELECT value FROM meta WHERE key = 'title'`;
-        const book: OpenedBook = { path: file, id: Context.get(context, Book).id, title: rows[0]?.value ?? "" };
+        const { id, title } = Context.get(context, Book);
+        const book: OpenedBook = { path: file, id, title };
         return Option.some({ book, context });
       }),
     );

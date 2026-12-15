@@ -11,14 +11,18 @@ import { BunStdio } from "@effect/platform-bun";
 /** Where a running server says how to reach it, for `bunsho mcp`. */
 export const serverFile = (dataDir: string) => `${dataDir}/server.json`;
 
-const ServerFile = Schema.Struct({ port: Schema.Number, token: Schema.String, pid: Schema.Number });
-const decodeServerFile = Schema.decodeUnknownEffect(Schema.fromJsonString(ServerFile));
+const ServerFile = Schema.fromJsonString(Schema.Struct({ port: Schema.Number, token: Schema.String, pid: Schema.Number }));
+
+/** No bunsho server is running for this data folder (no server file, or the process that wrote it is gone). */
+class NotRunning extends Schema.TaggedError<NotRunning>()("NotRunning", {}) {}
+/** The server file names a live process, but nothing answered on its port. */
+class NoAnswer extends Schema.TaggedError<NoAnswer>()("NoAnswer", {}) {}
 
 /** Writes the server file for this process; it goes when the scope closes, unless another server replaced it. */
 export const announce = (dataDir: string, server: { port: number; token: string }) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    const content = JSON.stringify({ ...server, pid: process.pid });
+    const content = yield* Schema.encodeEffect(ServerFile)({ ...server, pid: process.pid });
     yield* fs.writeFileString(serverFile(dataDir), content, { mode: 0o600 });
     yield* Effect.addFinalizer(() =>
       fs.readFileString(serverFile(dataDir)).pipe(
@@ -83,9 +87,12 @@ export const Tools = Toolkit.make(
 
 /** A failure as the agent reads it. */
 const describe = (error: unknown): string => {
-  if (typeof error === "string") return error;
   const tagged = error as { _tag?: string; message?: string };
   switch (tagged._tag) {
+    case "NotRunning":
+      return "bunsho is not running; ask the writer to start it.";
+    case "NoAnswer":
+      return "bunsho did not answer; ask the writer whether it is running.";
     case "NoBookOpen":
       return "bunsho has no book open; ask the writer to open one.";
     case "EditNotApplicable":
@@ -106,12 +113,11 @@ type Client = Effect.Success<typeof makeClient>;
 const withServer = <A, E>(dataDir: string, use: (client: Client) => Effect.Effect<A, E>) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    const notRunning = "bunsho is not running; ask the writer to start it.";
-    const raw = yield* fs.readFileString(serverFile(dataDir)).pipe(Effect.mapError(() => notRunning));
-    const server = yield* decodeServerFile(raw).pipe(Effect.mapError(() => notRunning));
+    const raw = yield* fs.readFileString(serverFile(dataDir)).pipe(Effect.mapError(() => new NotRunning()));
+    const server = yield* Schema.decodeUnknownEffect(ServerFile)(raw).pipe(Effect.mapError(() => new NotRunning()));
     // A server that crashed left its file behind; a dead pid means nobody listens on that port.
     const alive = yield* Effect.try(() => process.kill(server.pid, 0)).pipe(Effect.as(true), Effect.orElseSucceed(() => false));
-    if (!alive) return yield* Effect.fail(notRunning);
+    if (!alive) return yield* new NotRunning();
     const protocol = RpcClient.layerProtocolSocket().pipe(
       Layer.provide(Socket.layerWebSocket(`ws://127.0.0.1:${server.port}/rpc/${server.token}`)),
       Layer.provide(Socket.layerWebSocketConstructorGlobal),
@@ -121,7 +127,7 @@ const withServer = <A, E>(dataDir: string, use: (client: Client) => Effect.Effec
     return yield* Effect.flatMap(makeClient, use).pipe(Effect.provide(protocol));
   }).pipe(
     // A pid reused by another program passes the check above, and nothing answers on the port.
-    Effect.timeoutOrElse({ duration: "30 seconds", orElse: () => Effect.fail("bunsho did not answer; ask the writer whether it is running.") }),
+    Effect.timeoutOrElse({ duration: "30 seconds", orElse: () => Effect.fail(new NoAnswer()) }),
     Effect.scoped,
     Effect.mapError(describe),
   );
