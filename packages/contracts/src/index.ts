@@ -7,3 +7,4 @@ export * from "./history.ts";
 export * from "./lore.ts";
 export * from "./search.ts";
 export * from "./drafts.ts";
+export * from "./agents.ts";

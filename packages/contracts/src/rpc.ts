@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
 import { Rpc, RpcGroup } from "effect/rpc";
+import { AgentToc, DocumentTexts } from "./agents.ts";
 import { OpenedBook, RecentBook } from "./book.ts";
 import { BookExists, BookInUse, DatabaseFailed, NoBookOpen, NotABook, ServerFailure } from "./errors.ts";
 import { ApplyChangeInput, ApplyResult, DocumentRef, NoSuchDocument } from "./manuscript.ts";
@@ -114,6 +115,24 @@ export class BookRpcs extends RpcGroup.make(
   rpc("RejectChange", { draft: Schema.String, change: Schema.String }, DraftReview),
   /** Rejects every change still open. */
   rpc("DiscardDraft", { id: Schema.String }, DraftReview),
+
+  /** For agents, through `bunsho mcp`: nothing here writes the book; drafts wait for the writer. */
+  query("AgentToc", AgentToc),
+  rpc("ReadDocuments", { docs: Schema.Array(Schema.String) }, Schema.Array(DocumentTexts)),
+  /** Returns the new draft's id. */
+  rpc("CreateDraft", { agent: Schema.String, task: Schema.String, note: Schema.optional(Schema.String) }, Schema.String),
+  rpc("EditDraft", { draft: Schema.String, ...DocumentRef.fields, old: Schema.String, new: Schema.String }, Schema.Void),
+  rpc(
+    "ProposeChapter",
+    { draft: Schema.String, after: Schema.String, title: Schema.String, outline: Schema.String, text: Schema.String },
+    Schema.Void,
+  ),
+  rpc(
+    "ProposeLore",
+    { draft: Schema.String, name: Schema.String, category: Schema.String, aliases: Schema.Array(Schema.String), text: Schema.String },
+    Schema.Void,
+  ),
+  rpc("SubmitDraft", { draft: Schema.String, note: Schema.optional(Schema.String) }, Schema.Void),
 
   /** Puts a version's text back as the writer's save; the text it replaces is kept as a version first. */
   rpc("RestoreVersion", { ...DocumentRef.fields, version: Schema.Number }, ApplyResult),

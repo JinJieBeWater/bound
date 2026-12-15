@@ -8,6 +8,7 @@ import * as Stream from "effect/Stream";
 import { HttpRouter } from "effect/http";
 import { RpcSerialization, RpcServer } from "effect/rpc";
 import { BunServices } from "@effect/platform-bun";
+import { Agents } from "./Agents.ts";
 import { Drafts } from "./Drafts.ts";
 import { History } from "./History.ts";
 import { Library } from "./Library.ts";
@@ -83,6 +84,14 @@ export const RpcHandlers = BunshoRpcs.toLayer(
       AcceptChange: (input) => book(Drafts.use((drafts) => drafts.accept(input))),
       RejectChange: (input) => book(Drafts.use((drafts) => drafts.reject(input))),
       DiscardDraft: (input) => book(Drafts.use((drafts) => drafts.discard(input))),
+
+      AgentToc: () => book(Agents.use((agents) => agents.toc())),
+      ReadDocuments: ({ docs }) => book(Agents.use((agents) => agents.read(docs))),
+      CreateDraft: (input) => book(Drafts.use((drafts) => drafts.create(input))),
+      EditDraft: (input) => book(Drafts.use((drafts) => drafts.edit(input))),
+      ProposeChapter: (input) => book(Drafts.use((drafts) => drafts.proposeChapter(input))),
+      ProposeLore: (input) => book(Drafts.use((drafts) => drafts.proposeLore(input))),
+      SubmitDraft: (input) => book(Drafts.use((drafts) => drafts.submit(input))),
 
       WatchVersions: (ref) => watch(History.useSync((history) => history.watchVersions(ref))),
       TextAt: (input) => book(History.use((history) => history.textAt(input))),

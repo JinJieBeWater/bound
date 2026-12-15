@@ -8,6 +8,7 @@ import * as Path from "effect/Path";
 import * as ScopedRef from "effect/ScopedRef";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
+import { Agents } from "./Agents.ts";
 import { Backups } from "./Backups.ts";
 import * as BookDb from "./BookDb.ts";
 import { Drafts } from "./Drafts.ts";
@@ -26,7 +27,7 @@ import { Shelf } from "./Shelf.ts";
  * closes and lets go of the file.
  */
 export const BookLayer = (file: string) =>
-  Layer.mergeAll(Search.layer, History.layer, Drafts.layer).pipe(
+  Layer.mergeAll(Search.layer, History.layer, Drafts.layer, Agents.layer).pipe(
     Layer.provideMerge(Layer.mergeAll(Plan.layer, Lore.layer)),
     Layer.provideMerge(Manuscript.layer),
     Layer.provideMerge(Events.layer),

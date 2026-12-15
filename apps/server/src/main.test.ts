@@ -33,7 +33,7 @@ const opens = (url: string) =>
   });
 
 describe("server process", () => {
-  it("serves rpc over a localhost websocket only at its secret path, and exits when stdin closes", async () => {
+  it("serves rpc over a localhost websocket only at its secret path, tells `bunsho mcp` where, and exits when stdin closes", async () => {
     const home = await fs.mkdtemp(path.join(os.tmpdir(), "bunsho-home-"));
     onTestFinished(() => fs.rm(home, { recursive: true, force: true }));
     const child = Bun.spawn(["bun", entry], {
@@ -45,6 +45,7 @@ describe("server process", () => {
     onTestFinished(() => child.kill());
     const { port, token } = await readAnnouncement(child.stdout);
     expect(await opens(`ws://127.0.0.1:${port}/rpc`)).toBe(false);
+    expect(JSON.parse(await fs.readFile(path.join(home, "server.json"), "utf8"))).toEqual({ port, token, pid: child.pid });
 
     const info = await Effect.runPromise(
       Effect.gen(function* () {
@@ -66,5 +67,6 @@ describe("server process", () => {
     child.stdin.end();
     expect(await child.exited).toBe(0);
     expect(await fs.readdir(home)).toContain("server.log");
+    expect(await fs.readdir(home)).not.toContain("server.json");
   });
 });
