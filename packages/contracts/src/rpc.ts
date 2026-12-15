@@ -2,7 +2,7 @@ import * as Schema from "effect/Schema";
 import { Rpc, RpcGroup } from "effect/rpc";
 import { AgentToc, DocumentTexts } from "./agents.ts";
 import { OpenedBook, RecentBook } from "./book.ts";
-import { BookExists, BookInUse, DatabaseFailed, NoBookOpen, NotABook, ServerFailure } from "./errors.ts";
+import { BookExists, BookInUse, DatabaseFailed, FileFailed, NoBookOpen, NotABook, ServerFailure } from "./errors.ts";
 import { ApplyChangeInput, ApplyResult, DocumentRef, NoSuchDocument } from "./manuscript.ts";
 import { ChangeNotFound, Draft, DraftNotFound, DraftReview, DraftSubmitted, EditNotApplicable } from "./drafts.ts";
 import { DiffSegment, Version, VersionNotFound, VersionRef } from "./history.ts";
@@ -27,6 +27,7 @@ export const BunshoError = Schema.Union([
   ChangeNotFound,
   DraftSubmitted,
   EditNotApplicable,
+  FileFailed,
   DatabaseFailed,
   ServerFailure,
 ]);
@@ -59,10 +60,16 @@ export class AppRpcs extends RpcGroup.make(
   rpc("CreateBook", { path: Schema.String, title: Schema.String }, OpenedBook),
   rpc("OpenBook", { path: Schema.String }, OpenedBook),
   query("CloseBook", Schema.Void),
+  /** Shows the book's file in Finder. */
+  rpc("RevealBook", { path: Schema.String }, Schema.Void),
+  /** Moves the book's file to the Trash (closing it first if it is open) and forgets it. */
+  rpc("TrashBook", { path: Schema.String }, Schema.Void),
 ) {}
 
 /** Requests on the open book; each fails `NoBookOpen` when none is. */
 export class BookRpcs extends RpcGroup.make(
+  /** Renames the open book. */
+  rpc("RenameBook", { title: Schema.String }, Schema.Void),
   /** The whole plan now; then one chapter after its title or text changes, or the whole plan after any other change. */
   Rpc.make("WatchPlan", { success: PlanUpdate, error: BunshoError, stream: true }),
   /** The outlines of a volume's chapters, in order, now and after one changes. */

@@ -23,3 +23,9 @@ export class ServerFailure extends Schema.TaggedError<ServerFailure>()("ServerFa
 export class DatabaseFailed extends Schema.TaggedError<DatabaseFailed>()("DatabaseFailed", {
   detail: Schema.String,
 }) {}
+
+/** Moving or showing a book's file failed (it is gone, or the folder refuses). */
+export class FileFailed extends Schema.TaggedError<FileFailed>()("FileFailed", {
+  path: Schema.String,
+  detail: Schema.String,
+}) {}

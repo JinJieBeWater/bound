@@ -146,6 +146,10 @@ const make = Effect.gen(function* () {
       discard: true,
     });
 
+  const rename = Effect.fn("Plan.rename")(function* (input: { title: string }) {
+    yield* edit(sql`UPDATE meta SET value = ${input.title} WHERE key = 'title'`);
+  });
+
   const createVolume = Effect.fn("Plan.createVolume")(function* (input: { title?: string; index?: number }) {
     return yield* edit(
       Effect.gen(function* () {
@@ -311,6 +315,7 @@ const make = Effect.gen(function* () {
   return {
     get,
     watch,
+    rename,
     outlines,
     /** A volume's outlines now, and after a chapter's outline or the structure changes. */
     watchOutlines: (input: { volume: string }) =>

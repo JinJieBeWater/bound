@@ -121,7 +121,7 @@ const readMeta = (client: SqlClient.SqlClient) =>
     (rows) => new Map(rows.map((r) => [r.key, r.value])),
   );
 
-/** Creates the book file with its tables, id, title and first volume; `file` must not exist. */
+/** Creates the book file with its tables, id, title, first volume and first chapter; `file` must not exist. */
 export const create = Effect.fn("BookDb.create")(function* (file: string, title: string) {
   const fs = yield* FileSystem.FileSystem;
   if (yield* exists(fs, file)) return yield* new BookExists({ path: file });
@@ -135,7 +135,10 @@ export const create = Effect.fn("BookDb.create")(function* (file: string, title:
         { key: "title", value: title },
       ])}`;
       // Most web serials start without volumes: one untitled volume holds the chapters until the writer adds another.
-      yield* client`INSERT INTO volumes ${client.insert({ id: crypto.randomUUID(), position: 0 })}`;
+      const volume = crypto.randomUUID();
+      yield* client`INSERT INTO volumes ${client.insert({ id: volume, position: 0 })}`;
+      // …and its first chapter, so a new book opens straight into writing.
+      yield* client`INSERT INTO chapters ${client.insert({ id: crypto.randomUUID(), volume, position: 0 })}`;
     }),
   );
 });

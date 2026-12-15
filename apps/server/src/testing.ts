@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 import { BunServices } from "@effect/platform-bun";
 import { type BookServices, Library } from "./Library.ts";
@@ -16,12 +17,14 @@ export const tempDir = Effect.flatMap(Effect.service(FileSystem.FileSystem), (fs
 /** The server's own services, over a fresh temp data folder; tests make their books in temp folders. */
 export const AppTestLayer = Effect.map(tempDir, ServicesLayer).pipe(Layer.unwrap, Layer.provideMerge(BunServices.layer));
 
-/** A new book 夜行 in a temp folder, open, with every service on it (`Book` holds its file). */
+/** A new book 夜行 in a temp folder with one empty volume, open, with every service on it (`Book` holds its file). */
 export const BookTestLayer = Layer.effectContext(
   Effect.gen(function* () {
     const library = yield* Library;
     const root = yield* tempDir;
     yield* library.create({ path: `${root}/夜行.bunsho`, title: "夜行" });
+    // Tests build their own chapters: start from the new book's volume, without the chapter it comes with.
+    yield* library.use(Effect.flatMap(SqlClient.SqlClient, (sql) => sql`DELETE FROM chapters`));
     // Close the book before its temp folder goes.
     yield* Effect.addFinalizer(() => Effect.ignore(library.close()));
     return yield* library.use(Effect.context<BookServices>());

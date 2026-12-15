@@ -2,11 +2,13 @@ import { describe, expect, it } from "@effect/vitest";
 import { Database } from "bun:sqlite";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
 import * as BookDb from "./BookDb.ts";
 import { Book } from "./BookDb.ts";
 import { Library } from "./Library.ts";
+import { Plan } from "./Plan.ts";
 import { AppTestLayer as TestLayer, tempDir } from "./testing.ts";
 
 const meta = (file: string) => {
@@ -126,6 +128,50 @@ describe("Library", () => {
       ]);
       yield* library.forget(`${dir}/一.bunsho`);
       expect((yield* library.recent()).map((b) => b.title)).toEqual(["二"]);
+    }).pipe(Effect.provide(TestLayer), Effect.scoped),
+  );
+
+  it.effect("a new book comes with one untitled volume holding its first chapter", () =>
+    Effect.gen(function* () {
+      const library = yield* Library;
+      yield* library.create({ path: `${yield* tempDir}/夜行.bunsho`, title: "夜行" });
+      const plan = yield* library.use(Effect.flatMap(Plan, (p) => p.get()));
+      expect(plan.volumes.map((v) => [v.title, v.chapters.map((c) => [c.number, c.title])])).toEqual([["", [[1, ""]]]]);
+    }).pipe(Effect.provide(TestLayer), Effect.scoped),
+  );
+
+  it.effect("renames the open book, in the book and on the shelf", () =>
+    Effect.gen(function* () {
+      const library = yield* Library;
+      const path = `${yield* tempDir}/夜行.bunsho`;
+      yield* library.create({ path, title: "夜行" });
+      yield* library.rename({ title: "夜雨行" });
+      expect((yield* library.use(Effect.flatMap(Plan, (p) => p.get()))).title).toBe("夜雨行");
+      expect((yield* library.recent()).map((b) => b.title)).toEqual(["夜雨行"]);
+      expect((yield* library.open(path)).title).toBe("夜雨行");
+      yield* library.close();
+      expect(meta(path).title).toBe("夜雨行");
+    }).pipe(Effect.provide(TestLayer), Effect.scoped),
+  );
+
+  it.effect("moves a book to the user's Trash, closing it first, and forgets it", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const library = yield* Library;
+      const dir = yield* tempDir;
+      const home = yield* tempDir;
+      const path = `${dir}/夜行.bunsho`;
+      yield* fs.makeDirectory(`${home}/.Trash`, { recursive: true });
+      yield* fs.writeFileString(`${home}/.Trash/夜行.bunsho`, "an older one");
+      yield* library.create({ path, title: "夜行" });
+
+      yield* library.trash(path).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord({ HOME: home }))));
+
+      expect(yield* fs.exists(path)).toBe(false);
+      expect((yield* fs.readDirectory(`${home}/.Trash`)).sort()).toEqual(["夜行 2.bunsho", "夜行.bunsho"]);
+      expect(meta(`${home}/.Trash/夜行 2.bunsho`).title).toBe("夜行");
+      expect((yield* Effect.flip(library.use(Book)))._tag).toBe("NoBookOpen");
+      expect(yield* library.recent()).toEqual([]);
     }).pipe(Effect.provide(TestLayer), Effect.scoped),
   );
 });

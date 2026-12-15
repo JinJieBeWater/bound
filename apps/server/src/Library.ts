@@ -1,4 +1,5 @@
-import { NoBookOpen, NotABook, type OpenedBook } from "@bunsho/contracts";
+import { FileFailed, NoBookOpen, NotABook, type OpenedBook } from "@bunsho/contracts";
+import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -8,6 +9,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as ScopedRef from "effect/ScopedRef";
 import * as Stream from "effect/Stream";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { Agents } from "./Agents.ts";
 import { Backups } from "./Backups.ts";
 import * as BookDb from "./BookDb.ts";
@@ -44,6 +46,8 @@ interface Opened {
 
 const make = Effect.gen(function* () {
   const path = yield* Path.Path;
+  const fs = yield* FileSystem.FileSystem;
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const shelf = yield* Shelf;
   // Only these: the whole context would carry this layer's own Scope and keep every book open until the app quits.
   const app = Context.pick(FileSystem.FileSystem, Path.Path, DateTime.CurrentTimeZone)(
@@ -83,7 +87,7 @@ const make = Effect.gen(function* () {
       );
     }
     const now = Option.getOrUndefined(yield* ScopedRef.get(opened));
-    if (now?.book.path === file) return now.book;
+    if (now?.book.path === file) return { ...now.book, title: (yield* Effect.provideContext(Plan.use((plan) => plan.get()), now.context)).title };
     // The new book opens before the old one closes, so a failed open leaves the old one open.
     yield* ScopedRef.set(
       opened,
@@ -106,10 +110,42 @@ const make = Effect.gen(function* () {
     return yield* open(file);
   });
 
+  /** Renames the open book, in it and on the shelf. */
+  const rename = Effect.fn("Library.rename")(function* (input: { title: string }) {
+    const book = yield* current;
+    yield* Effect.provideContext(Plan.use((plan) => plan.rename(input)), book.context);
+    yield* shelf.opened(book.book.path, input.title);
+  });
+
+  /** Moves a book's file to the user's Trash (closing it first when it is open) and forgets it. */
+  const trash = Effect.fn("Library.trash")(function* (input: string) {
+    const file = path.resolve(input);
+    if (Option.getOrUndefined(yield* ScopedRef.get(opened))?.book.path === file) yield* close();
+    const fail = (e: { message: string }) => new FileFailed({ path: file, detail: e.message });
+    const home = yield* Config.String("HOME").pipe(Effect.mapError(fail));
+    const bin = path.join(home, ".Trash");
+    yield* fs.makeDirectory(bin, { recursive: true }).pipe(Effect.mapError(fail));
+    const name = path.basename(file, ".bunsho");
+    let target = path.join(bin, `${name}.bunsho`);
+    for (let n = 2; yield* Effect.orElseSucceed(fs.exists(target), () => false); n++) target = path.join(bin, `${name} ${n}.bunsho`);
+    yield* fs.rename(file, target).pipe(Effect.mapError(fail));
+    yield* shelf.forget(file);
+  });
+
+  /** Shows a book's file in Finder. */
+  const reveal = Effect.fn("Library.reveal")(function* (input: string) {
+    const file = path.resolve(input);
+    const code = yield* spawner.exitCode(ChildProcess.make("open", ["-R", file])).pipe(Effect.mapError((e) => new FileFailed({ path: file, detail: e.message })));
+    if (code !== 0) return yield* new FileFailed({ path: file, detail: "Finder 找不到这个文件" });
+  });
+
   return {
     create,
     open,
     close,
+    rename,
+    trash,
+    reveal,
     recent: () => shelf.recent(),
     forget: (path: string) => shelf.forget(path),
     /** Runs `effect` on the open book's services. */
