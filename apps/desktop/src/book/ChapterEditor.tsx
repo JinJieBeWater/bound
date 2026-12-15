@@ -64,23 +64,32 @@ export function ChapterEditor(props: ChapterEditorProps) {
   // The text grows inside the page's scroll, not its own: the page scrolls so the caret stays in sight.
   let page: ScrollRef | undefined;
   let offset = 0;
-  const follow = (caret: Bounds) =>
+  // Where the scroll area is in the window, measured when its layout changes, not on every caret move.
+  let area = { top: 0, height: 0 };
+  const measureArea = () =>
     void page?.measure().then((m) => {
-      if (m === null || page === undefined) return;
-      const top = m.pagePosition.y;
-      const bottom = top + m.bounds.size.height - 80;
-      const { y } = caret.origin;
-      const end = y + caret.size.height;
-      const by = end > bottom ? end - bottom : y < top ? y - top : 0;
-      if (by === 0) return;
-      offset = Math.max(0, offset + by);
-      page.scrollTo({ y: offset, animated: false });
+      if (m !== null) area = { top: m.pagePosition.y, height: m.bounds.size.height };
     });
-
+  const follow = (caret: Bounds) => {
+    // A caret not laid out yet has an empty box.
+    if (page === undefined || area.height === 0 || caret.size.height === 0) return;
+    const bottom = area.top + area.height - 80;
+    const { y } = caret.origin;
+    const end = y + caret.size.height;
+    const by = end > bottom ? end - bottom : y < area.top ? y - area.top : 0;
+    const next = Math.max(0, offset + by);
+    if (next === offset) return;
+    offset = next;
+    page.scrollTo({ y: offset, animated: false });
+  };
   return (
     <View class="flex-1">
       <View desktop={{ windowDrag: true }} class="h-11" />
-      <Scroll ref={(node: ScrollRef) => (page = node)} onScroll={(e) => (offset = e.offset.y)} class="flex-1" contentClass="items-center">
+      <Scroll
+        ref={(node: ScrollRef) => (page = node)}
+        onLayout={measureArea}
+        onScroll={(e) => (offset = e.offset.y)}
+        class="flex-1" contentClass="items-center">
         <View class="w-[600px] pb-24 pt-11">
           <View class="mb-2 flex-row items-baseline gap-2">
             <Text class="text-2xl font-semibold text-foreground">
