@@ -90,8 +90,11 @@ export class BookRpcs extends RpcGroup.make(
   watch("WatchDocument", DocumentRef.fields, Schema.String),
   rpc("ApplyChange", ApplyChangeInput.fields, ApplyResult),
 
-  /** A text's versions, newest first, now and after each new one. */
-  watch("WatchVersions", DocumentRef.fields, Schema.Array(Version)),
+  /**
+   * A document's versions, newest first, now and after each save. One person's saves within ten minutes are one
+   * version; versions over a day old thin to the last of each day. The newest is the document as it is.
+   */
+  watch("WatchVersions", { doc: Schema.String }, Schema.Array(Version)),
   rpc("TextAt", { ...DocumentRef.fields, version: Schema.Number }, Schema.String),
   rpc("Compare", { ...DocumentRef.fields, from: VersionRef, to: VersionRef }, Schema.Array(DiffSegment)),
   rpc("Search", { query: Schema.String }, Schema.Array(SearchHit)),
@@ -133,8 +136,8 @@ export class BookRpcs extends RpcGroup.make(
   ),
   rpc("SubmitDraft", { draft: Schema.String, note: Schema.optional(Schema.String) }, Schema.Void),
 
-  /** Puts a version's text back as the writer's save; the text it replaces is kept as a version first. */
-  rpc("RestoreVersion", { ...DocumentRef.fields, version: Schema.Number }, ApplyResult),
+  /** Puts the whole document back as the version had it, as a new version; the one it replaces stays. */
+  rpc("RestoreVersion", { doc: Schema.String, version: Schema.Number }, Schema.Void),
 ) {}
 
 export const BunshoRpcs = AppRpcs.merge(BookRpcs);

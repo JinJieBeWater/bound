@@ -1,5 +1,4 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as TestClock from "effect/testing/TestClock";
@@ -10,7 +9,7 @@ import { Library } from "./Library.ts";
 import { Manuscript, Writer } from "./Manuscript.ts";
 import { addChapter, BookTestLayer } from "./testing.ts";
 
-const backups = Effect.flatMap(Backups, (b) => Effect.andThen(b.settled, b.list()));
+const backups = Effect.flatMap(Backups, (b) => b.list());
 
 describe("Backups", () => {
   it.effect("closing the book copies it, last version included, into a backup that opens as a book", () =>
@@ -34,34 +33,10 @@ describe("Backups", () => {
     }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
 
-  it.effect("opening a book backs it up only when the newest backup is a day old", () =>
-    Effect.gen(function* () {
-      const library = yield* Library;
-      const { file } = yield* Book;
-      const fs = yield* FileSystem.FileSystem;
-      const count = Effect.map(fs.readDirectory(file.replace(/\.bunsho$/, ".backups")), (names) => names.length);
-      /** Closes the book, waits `gap`, opens it: how many backups the close left, and how many after opening. */
-      const reopenAfter = (gap: Duration.Input) =>
-        Effect.gen(function* () {
-          yield* library.close();
-          yield* TestClock.adjust(gap);
-          const closed = yield* count;
-          yield* library.open(file);
-          return { closed, opened: (yield* library.use(backups)).length };
-        });
-
-      const soon = yield* reopenAfter("1 hour");
-      expect(soon.opened).toBe(soon.closed);
-      const late = yield* reopenAfter("25 hours");
-      expect(late.opened).toBe(late.closed + 1);
-    }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
-  );
-
   it.effect(`keeps the newest ${KEPT_BACKUPS} backups`, () =>
     Effect.gen(function* () {
       const made: Array<string> = [];
       const service = yield* Backups;
-      yield* service.settled;
       for (let i = 0; i <= KEPT_BACKUPS; i++) {
         made.push(yield* service.backup());
         yield* TestClock.adjust("1 minute");
@@ -80,7 +55,6 @@ describe("Backups", () => {
       const { file } = yield* Book;
       const doc = yield* addChapter("夜雨");
       const service = yield* Backups;
-      yield* service.settled;
       for (let i = 0; i < KEPT_BACKUPS; i++) {
         yield* service.backup();
         yield* TestClock.adjust("1 minute");

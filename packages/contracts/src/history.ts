@@ -1,7 +1,6 @@
 import * as Schema from "effect/Schema";
-import { TextPart } from "./manuscript.ts";
 
-/** A saved state of one text. */
+/** A saved state of one document (all its texts). */
 export const Version = Schema.Struct({
   id: Schema.Number,
   at: Schema.String,
@@ -24,6 +23,5 @@ export type DiffSegment = typeof DiffSegment.Type;
 
 export class VersionNotFound extends Schema.TaggedError<VersionNotFound>()("VersionNotFound", {
   doc: Schema.String,
-  part: TextPart,
   version: Schema.Number,
 }) {}

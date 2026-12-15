@@ -18,8 +18,8 @@ export type BookEvent =
   | { readonly _tag: "LoreChanged" }
   /** A draft was submitted, or a change in one accepted or rejected. */
   | { readonly _tag: "DraftsChanged" }
-  /** A text got a new version. */
-  | { readonly _tag: "Versioned"; readonly doc: string; readonly part: TextPart };
+  /** A document's versions changed (every save changes its newest). */
+  | { readonly _tag: "Versioned"; readonly doc: string };
 
 const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 

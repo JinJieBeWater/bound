@@ -3,7 +3,6 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
-import * as FiberHandle from "effect/FiberHandle";
 import * as Layer from "effect/Layer";
 import * as Semaphore from "effect/Semaphore";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -15,14 +14,12 @@ export type Author = { readonly _tag: "Writer" } | { readonly _tag: "Agent"; rea
 
 export const Writer = { _tag: "Writer" } as const satisfies Author;
 
-const sameAuthor = (a: Author, b: Author) => a._tag === b._tag && (a._tag === "Writer" || (b._tag === "Agent" && a.agent === b.agent));
+/** One person's saves to a document within this long of a version's first save are that version. */
+const VERSION_WINDOW = 10 * 60 * 1000;
+/** Versions older than this thin out to the last one of each (local) day. */
+const KEEP_ALL = 24 * 60 * 60 * 1000;
 
-/** A text saved this long ago, with nothing saved since, gets a version. */
-export const IDLE_VERSION = "5 minutes";
-/** Versions kept per text; taking one more drops the oldest. */
-export const KEPT_VERSIONS = 20;
-
-const textKey = (ref: DocumentRef) => `${ref.doc}\u0000${ref.part}`;
+const localDay = (ms: number) => new Date(ms).toDateString();
 
 export type DocKind = "chapter" | "volume" | "lore" | "book";
 
@@ -45,16 +42,18 @@ export interface Stale {
   readonly _tag: "Stale";
 }
 
-/** A version's text. */
-export const unzip = (body: Uint8Array) => gunzipSync(body).toString("utf8");
+/** A document as one version holds it: each of its parts. */
+export type Snapshot = { readonly [P in TextPart]?: string };
+
+export const unzip = (body: Uint8Array): Snapshot => JSON.parse(gunzipSync(body).toString("utf8"));
+
+/** What a version's word count counts: the text, or the outline of a document without one (a volume). */
+const wordsOf = (snapshot: Snapshot) => Prose.countWords(snapshot.text ?? snapshot.outline ?? "");
 
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const events = yield* Events;
   const lock = yield* Semaphore.make(1);
-  const idle = yield* FiberHandle.make();
-  /** Texts saved since their last version, and who saved them. */
-  const pending = new Map<string, { readonly ref: DocumentRef; readonly author: Author }>();
   // Set once the book closes: a write that arrives later must not land.
   let closed = false;
 
@@ -62,19 +61,20 @@ const make = Effect.gen(function* () {
   const locked = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     lock.withPermits(1)(Effect.suspend((): Effect.Effect<A, E | NoBookOpen, R> => (closed ? Effect.fail(new NoBookOpen()) : effect)));
 
+  /** What kind of document `doc` is; none for an unknown one, or one in the recycle bin without `trashed`. */
+  const kindOfDoc = Effect.fnUntraced(function* (doc: string, trashed: boolean) {
+    if (doc === SYNOPSIS || doc === AGENT_NOTES) return "book" as DocKind;
+    const rows = yield* sql<{ kind: DocKind; deleted: number }>`
+      SELECT 'chapter' AS kind, deleted_at IS NOT NULL AS deleted FROM chapters WHERE id = ${doc}
+      UNION ALL SELECT 'volume', deleted_at IS NOT NULL FROM volumes WHERE id = ${doc}
+      UNION ALL SELECT 'lore', deleted_at IS NOT NULL FROM lore WHERE id = ${doc}`;
+    return rows.find((row) => trashed || row.deleted === 0)?.kind;
+  });
+
   /** What kind of document `ref` names, if it has that part; a document in the recycle bin only with `trashed`. */
   const kindOf = Effect.fn("Manuscript.kindOf")(function* (ref: DocumentRef, options: { trashed: boolean } = { trashed: false }) {
-    const refuse = Effect.fail(new NoSuchDocument(ref));
-    const kind: DocKind | undefined =
-      ref.doc === SYNOPSIS || ref.doc === AGENT_NOTES
-        ? "book"
-        : (yield* sql<{ kind: DocKind; deleted: number }>`
-            SELECT 'chapter' AS kind, deleted_at IS NOT NULL AS deleted FROM chapters WHERE id = ${ref.doc}
-            UNION ALL SELECT 'volume', deleted_at IS NOT NULL FROM volumes WHERE id = ${ref.doc}
-            UNION ALL SELECT 'lore', deleted_at IS NOT NULL FROM lore WHERE id = ${ref.doc}`).find(
-            (row) => options.trashed || row.deleted === 0,
-          )?.kind;
-    if (kind === undefined || !PARTS[kind].includes(ref.part)) return yield* refuse;
+    const kind = yield* kindOfDoc(ref.doc, options.trashed);
+    if (kind === undefined || !PARTS[kind].includes(ref.part)) return yield* new NoSuchDocument(ref);
     return kind;
   });
 
@@ -88,54 +88,41 @@ const make = Effect.gen(function* () {
     if (kind === "chapter" && ref.part === "text") yield* sql`UPDATE chapters SET words = ${Prose.countWords(text)} WHERE id = ${ref.doc}`;
   });
 
-  /** Keeps the text as it is now as a version by `author`, unless the newest version already has this text. */
-  const checkpointUnlocked = Effect.fn("Manuscript.checkpoint")(function* (ref: DocumentRef, author: Author) {
-    const taken = yield* sql.withTransaction(
-      Effect.gen(function* () {
-        const now = yield* body(ref);
-        const last = (yield* sql<{ words: number; body: Uint8Array }>`
-          SELECT words, body FROM versions WHERE doc = ${ref.doc} AND part = ${ref.part} ORDER BY id DESC LIMIT 1`)[0];
-        if (last !== undefined && unzip(last.body) === now) return false;
-        const words = Prose.countWords(now);
-        yield* sql`INSERT INTO versions ${sql.insert({
-          doc: ref.doc,
-          part: ref.part,
-          author: author._tag === "Agent" ? author.agent : null,
-          at: new Date(yield* Clock.currentTimeMillis).toISOString(),
-          words,
-          delta: words - (last?.words ?? 0),
-          body: gzipSync(now),
-        })}`;
-        yield* sql`DELETE FROM versions WHERE doc = ${ref.doc} AND part = ${ref.part} AND id NOT IN (
-          SELECT id FROM versions WHERE doc = ${ref.doc} AND part = ${ref.part} ORDER BY id DESC LIMIT ${KEPT_VERSIONS})`;
-        return true;
-      }),
+  const snapshotOf = (doc: string) =>
+    Effect.map(sql<{ part: TextPart; body: string }>`SELECT part, body FROM texts WHERE doc = ${doc}`, (rows): Snapshot =>
+      Object.fromEntries(rows.map((r) => [r.part, r.body])),
     );
-    pending.delete(textKey(ref));
-    if (taken) yield* events.publish({ _tag: "Versioned", ...ref });
-  });
 
-  /** Versions every text saved since its last version. */
-  const checkpointAllUnlocked = Effect.fnUntraced(function* (except?: string) {
-    for (const entry of [...pending.values()]) {
-      if (entry.ref.doc !== except) yield* checkpointUnlocked(entry.ref, entry.author);
+  /**
+   * Records the document as it is now, inside the caller's transaction: into its newest version when the same person
+   * started that one less than ten minutes ago (unless `fresh`), else as a new version, thinning those over a day old
+   * to the last of each day. The newest version is always the document as it is.
+   */
+  const recordVersion = Effect.fnUntraced(function* (doc: string, author: Author, fresh = false) {
+    const now = yield* Clock.currentTimeMillis;
+    const snapshot = yield* snapshotOf(doc);
+    const words = wordsOf(snapshot);
+    const who = author._tag === "Agent" ? author.agent : null;
+    const rows = yield* sql<{ id: number; author: string | null; started_at: number; words: number; delta: number }>`
+      SELECT id, author, started_at, words, delta FROM versions WHERE doc = ${doc} ORDER BY id DESC LIMIT 1`;
+    const latest = rows[0];
+    const body = gzipSync(JSON.stringify(snapshot));
+    const at = new Date(now).toISOString();
+    if (!fresh && latest !== undefined && latest.author === who && now - latest.started_at < VERSION_WINDOW) {
+      const before = latest.words - latest.delta;
+      yield* sql`UPDATE versions SET at = ${at}, words = ${words}, delta = ${words - before}, body = ${body} WHERE id = ${latest.id}`;
+      return;
     }
+    yield* sql`INSERT INTO versions ${sql.insert({ doc, author: who, started_at: now, at, words, delta: words - (latest?.words ?? 0), body })}`;
+    const all = yield* sql<{ id: number; started_at: number }>`SELECT id, started_at FROM versions WHERE doc = ${doc} ORDER BY id`;
+    const lastOfDay = new Map(all.map((v) => [localDay(v.started_at), v.id]));
+    const thinned = all.filter((v) => now - v.started_at > KEEP_ALL && lastOfDay.get(localDay(v.started_at)) !== v.id).map((v) => v.id);
+    if (thinned.length > 0) yield* sql`DELETE FROM versions WHERE ${sql.in("id", thinned)}`;
   });
-
-  const idleVersion = Effect.sleep(IDLE_VERSION).pipe(
-    Effect.andThen(lock.withPermits(1)(checkpointAllUnlocked())),
-    Effect.catchCause((cause) => Effect.logWarning("自动存版本失败", cause)),
-  );
 
   const apply = Effect.fn("Manuscript.applyChange")(
     function* (input: Change) {
       const ref = { doc: input.doc, part: input.part };
-      // The text as another author left it, or as it was before an agent's change, stays a version of its own.
-      const before = pending.get(textKey(ref))?.author ?? (input.author._tag === "Agent" ? Writer : undefined);
-      if (before !== undefined && !sameAuthor(before, input.author)) {
-        yield* kindOf(ref);
-        yield* checkpointUnlocked(ref, before);
-      }
       const result = yield* sql.withTransaction(
         Effect.gen(function* () {
           const kind = yield* kindOf(ref);
@@ -149,17 +136,17 @@ const make = Effect.gen(function* () {
             else if (input.author._tag === "Writer") next = merged.chunks.map((c) => (c._tag === "Ok" ? c.text : c.ours)).join("");
             else return { _tag: "Stale" } satisfies Stale;
           }
-          if (next !== now) yield* writeText(ref, kind, next);
+          if (next !== now) {
+            yield* writeText(ref, kind, next);
+            yield* recordVersion(ref.doc, input.author);
+          }
           return { _tag: "Saved", text: next, kind, changed: next !== now } as const;
         }),
       );
       if (result._tag === "Stale") return result;
       if (result.changed) {
-        pending.set(textKey(ref), { ref, author: input.author });
-        // Saving another document means the writer moved on from the last one.
-        yield* checkpointAllUnlocked(ref.doc);
-        yield* FiberHandle.run(idle, idleVersion);
         yield* events.publish({ _tag: "Written", ...ref, kind: result.kind });
+        yield* events.publish({ _tag: "Versioned", doc: ref.doc });
       }
       return { _tag: "Saved", text: result.text } satisfies ApplyResult;
     },
@@ -181,25 +168,34 @@ const make = Effect.gen(function* () {
     return yield* body(ref);
   });
 
-  // The last words get their version when the book closes; a failure only gets a log line.
-  yield* Effect.addFinalizer(() =>
-    lock.withPermits(1)(
-      checkpointAllUnlocked().pipe(
-        Effect.catchCause((cause) => Effect.logError("关闭书时存版本失败", cause)),
-        Effect.ensuring(Effect.sync(() => (closed = true))),
+  yield* Effect.addFinalizer(() => lock.withPermits(1)(Effect.sync(() => (closed = true))));
+
+  /** Puts a version's parts back as the writer's save, as a version of its own (the one it replaces is the newest before it). */
+  const restore = Effect.fn("Manuscript.restore")(function* (doc: string, snapshot: Snapshot) {
+    const kind = yield* locked(
+      sql.withTransaction(
+        Effect.gen(function* () {
+          const kind = yield* kindOfDoc(doc, false);
+          if (kind === undefined) return yield* new NoSuchDocument({ doc, part: "text" });
+          for (const part of PARTS[kind]) yield* writeText({ doc, part }, kind, snapshot[part] ?? "");
+          yield* recordVersion(doc, Writer, true);
+          return kind;
+        }),
       ),
-    ),
-  );
+    );
+    for (const part of PARTS[kind]) yield* events.publish({ _tag: "Written", doc, part, kind });
+    yield* events.publish({ _tag: "Versioned", doc });
+  });
 
   return {
     kindOf,
+    /** What kind of document `doc` is, if it is one (in the recycle bin too). */
+    kindOfDoc: (doc: string) => kindOfDoc(doc, true),
     read,
     applyChange,
     writeText,
     locked,
-    /** Keeps the text as it is now as a version, by whoever saved it last (the writer when nobody did since). */
-    checkpoint: (ref: DocumentRef) =>
-      locked(Effect.suspend(() => checkpointUnlocked(ref, pending.get(textKey(ref))?.author ?? Writer))),
+    restore,
     /** A text now, and after every write to it. */
     watch: (ref: DocumentRef) => events.watch(read(ref), (e) => e._tag === "Written" && e.doc === ref.doc && e.part === ref.part),
   };

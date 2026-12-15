@@ -45,8 +45,7 @@ describe("Drafts", () => {
       expect(yield* text(doc)).toBe("雨下得很大。\n\n城门早已关了。\n\n他站在檐下。\n");
       expect(after.draft.closed).toBe(true);
       expect(yield* drafts.list()).toEqual([]);
-      yield* (yield* Manuscript).checkpoint({ doc, part: "text" });
-      expect((yield* (yield* History).versions({ doc, part: "text" })).map((v) => v.author)).toEqual(["claude", null]);
+      expect((yield* (yield* History).versions({ doc })).map((v) => v.author)).toEqual(["claude", null]);
     }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
 

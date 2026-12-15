@@ -35,17 +35,18 @@ const migrations = Migrator.fromRecord({
       deleted_at TEXT
     )`;
     yield* sql`CREATE TABLE texts (doc TEXT NOT NULL, part TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (doc, part))`;
+    // A version holds every text of one document (gzipped JSON); `started_at` (ms) opens its ten-minute window, `at` is its last save.
     yield* sql`CREATE TABLE versions (
       id INTEGER PRIMARY KEY,
       doc TEXT NOT NULL,
-      part TEXT NOT NULL,
       author TEXT,
+      started_at INTEGER NOT NULL,
       at TEXT NOT NULL,
       words INTEGER NOT NULL,
       delta INTEGER NOT NULL,
       body BLOB NOT NULL
     )`;
-    yield* sql`CREATE INDEX versions_by_text ON versions (doc, part, id)`;
+    yield* sql`CREATE INDEX versions_by_doc ON versions (doc, id)`;
     yield* sql`CREATE TABLE drafts (
       id TEXT PRIMARY KEY,
       agent TEXT NOT NULL,

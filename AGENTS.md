@@ -32,7 +32,7 @@ We need to be on the same page with terminology. When communicating, use this la
 - **text** is one part of one document, addressed as `{ doc, part }`: a chapter's `title`, `outline` and `text`, a volume's `title` and `outline`, a lore entry's `title` (its name) and `text`, and the book's `synopsis` (总纲) and `agent-notes` (what the writer tells agents).
 - **chapter number** is a chapter's place among the chapters that are not extras (番外, a flag on the chapter); it is computed, never stored. A volume holding only extras takes no volume number.
 - **outline** without a qualifier means a chapter outline (章纲).
-- **version** is a saved state of one text, kept automatically (the newest 20); **backup** is a copy of the whole book file in `<name>.backups/` beside it.
+- **version** is a saved state of one document (a chapter's title, outline and text together), recorded with every save: one person's saves within ten minutes are one version, and versions over a day old thin to the last of each day. **backup** is a copy of the whole book file in `<name>.backups/` beside it, made when the book closes.
 - **recycle bin** holds deleted volumes, chapters and lore entries; nothing the writer deletes is gone.
 - **draft** is an agent's proposal, stored in the book: edits to texts, new chapters and new lore entries, reviewed once the agent submits it. Not a chapter the writer has not finished.
 - **apply change** is the single server method that writes a text: editor saves, accepted draft changes and restores all use it.
@@ -123,7 +123,7 @@ The Effect 4 server (Bun, compiled to one binary) is the only process that write
 ## Where code lives
 
 - `apps/desktop` - NSH (TSX on QuickJS). No `Intl`, no file watching, no listening sockets: anything that needs them belongs in the server. For now only a verification client; the screens wait for the frontend design.
-- `apps/server` - the Effect services; `Rpc.ts` maps each rpc to one service method and turns database failures into contract errors. Services that work on a book belong in `BookLayer` (`Library.ts`): built when the book opens, released in reverse when it closes, so pending versions are written before the closing backup and the backup before the file is let go. The book's tables are the one migration in `BookDb.ts`; with no real users yet, change it in place. Tests make books in temp folders (`BookTestLayer`).
+- `apps/server` - the Effect services; `Rpc.ts` maps each rpc to one service method and turns database failures into contract errors. Services that work on a book belong in `BookLayer` (`Library.ts`): built when the book opens, released in reverse when it closes, so the closing backup is made before the file is let go. The book's tables are the one migration in `BookDb.ts`; with no real users yet, change it in place. Tests make books in temp folders (`BookTestLayer`).
 - `packages/contracts` - the rpc groups (`AppRpcs` for the app, `BookRpcs` for the open book) and every schema that crosses the websocket.
 
 - `.repos/` - vendored read-only references. Prefer their patterns over invented ones. Never edit or import from them. Refresh one when you bump the dependency it mirrors.
