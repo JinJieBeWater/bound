@@ -40,6 +40,11 @@ test("the shelf makes a book, opens it in the book window, shows it on the shelf
   await app.waitFor("id:cover-夜行", { timeout: 10000 });
   await app.press("id:cover-夜行");
   await app.waitFor("id:book-window", { timeout: 10000 });
+  // The shelf, closed as the book opened, no longer has the keyboard: an update notice shows in the book window.
+  await app.keyboard.press("mod+k");
+  await app.waitFor("id:palette", { timeout: 10000 });
+  await app.press("id:palette-cmd:update");
+  await app.waitUntil(() => app.texts().includes("开发版不检查更新"), { timeout: 10000 });
 });
 
 test("the book window: write a chapter's title, outline and text, and find them again after reopening", async () => {

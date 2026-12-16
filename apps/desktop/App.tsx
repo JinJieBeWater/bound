@@ -55,9 +55,10 @@ function App() {
   let server: RunningServer | undefined;
 
   // The window in front shows an update notice: the shelf while it has the keyboard or no book is open.
+  // A shelf closed as a book opened is told no focus change, so its `shelfKey` stays on: the book window shows it then.
   const notify = (notice: UpdateNotice) =>
     untracked(() => {
-      const shown = shelfKey() || !bookMenu() ? shelfMenu() : bookMenu();
+      const shown = (shelfKey() ? shelfMenu() : undefined) ?? bookMenu() ?? shelfMenu();
       if (shown) shown.notify(notice);
       else console.log(notice.text);
     });
