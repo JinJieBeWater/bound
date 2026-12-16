@@ -1,5 +1,5 @@
 import type { OpenedBook } from "@bunsho/contracts";
-import { effect, mount, signal, Text, View } from "nsh";
+import { effect, mount, signal, Text, token, View } from "nsh";
 import { Application, Menu, Window } from "nsh/desktop";
 import { FilePlus, History, Library, Trash2 } from "@/components/icons";
 import { FolderOpen, PanelLeft } from "@/lib/ui/icons";
@@ -11,6 +11,8 @@ import { Shelf } from "./src/shelf/Shelf.tsx";
 
 /** The app: the shelf window, and the window of the one open book. */
 function App() {
+  // Both windows' title bars are the theme's bar height, the traffic lights centred in it.
+  const BAR = token("h-bar");
   const ready = signal(false);
   const failure = signal("");
   // A quick start shows nothing; only a slow one says it is starting.
@@ -112,7 +114,7 @@ function App() {
         open={shelfOpen()}
         onOpenChange={(e) => shelfOpen.set(e.open)}
         defaultSize={{ width: 1280, height: 800 }}
-        titleBar={{ style: "hidden" }}
+        titleBar={{ style: "hidden", height: BAR }}
         restoreBounds
       >
         <If when={ready()} else={<Status text={failure() || (slow() ? "正在启动…" : "")} />}>
@@ -125,7 +127,7 @@ function App() {
             id="book"
             title={open().title || "未命名"}
             defaultSize={{ width: 1280, height: 820 }}
-            titleBar={{ style: "hidden" }}
+            titleBar={{ style: "hidden", height: BAR }}
             restoreBounds
             onOpenChange={(e) => {
               if (!e.open) closeBook();

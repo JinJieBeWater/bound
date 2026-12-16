@@ -1,5 +1,5 @@
 import type { LoreEntry, OpenedBook, Plan, PlanChapter, PlanUpdate, PlanVolume, SearchHit } from "@bunsho/contracts";
-import { Button as Press } from "nsh/base";
+import { Button as Press, TitleBar } from "nsh/base";
 import { computed, effect, keymap, Scroll, signal, Text, untracked, View } from "nsh";
 import { Menu } from "nsh/desktop";
 import { call, watch } from "../client.ts";
@@ -258,7 +258,7 @@ export function BookWindow(props: BookWindowProps) {
       <If when={props.sidebar()}>
         <View class="w-(--w-side) border-r border-line bg-side">
           {/* The book's name shares the traffic lights' row; it opens the book's home, current while that shows. */}
-          <View desktop={{ windowDrag: true }} class="h-(--h-bar) flex-row items-center pl-[76px] pr-2">
+          <TitleBar class="items-center pr-2">
             <Press
               testID="book-title"
               onPress={() => {
@@ -272,7 +272,7 @@ export function BookWindow(props: BookWindowProps) {
                 {plan()?.title || props.book.title || "未命名"}
               </Text>
             </Press>
-          </View>
+          </TitleBar>
           {/* The search results take the sidebar's place: neither tab is current while they show. */}
           <If when={tab() !== "search"}>
             <Tabs class="mx-2 mb-2" value={tab() === "lore" ? "lore" : "toc"} onValueChange={(value) => tab.set(value === "lore" ? "lore" : "toc")}>
