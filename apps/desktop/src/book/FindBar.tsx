@@ -72,7 +72,7 @@ export function FindBar(props: FindBarProps) {
           {count()}
         </Text>
       </View>
-      <View class="mx-1 h-4 w-px bg-line" />
+      <View class="mx-1 h-4 w-px bg-border" />
       <IconButton
         testID="find-prev"
         size="sm"

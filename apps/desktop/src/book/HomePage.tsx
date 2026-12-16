@@ -15,13 +15,13 @@ function VolumeSection(props: { volume: PlanVolume }) {
     <View class="mt-8">
       <View class="mb-2 flex-row items-baseline gap-1">
         <If when={props.volume.number}>
-          {(n) => <Text class={`${type.section} text-fg`}>第{chineseNumber(n())}卷</Text>}
+          {(n) => <Text class={`${type.section} text-foreground`}>第{chineseNumber(n())}卷</Text>}
         </If>
         <Input
           value={title.value() ?? ""}
           placeholder="卷名"
           onChange={(e) => title.edit(e.value)}
-          class={`flex-1 border-0 bg-transparent p-0 ${type.section} text-fg placeholder:text-fg3`}
+          class={`flex-1 border-0 bg-transparent p-0 ${type.section} text-foreground placeholder:text-fg3`}
         />
       </View>
       <Prose text={outline} placeholder="卷纲" />
@@ -48,7 +48,7 @@ export function HomePage(props: { plan: Plan }) {
             value={title()}
             placeholder="书名"
             onChange={(e) => rename(e.value)}
-            class={`mb-6 border-0 bg-transparent p-0 ${type.heading} text-fg placeholder:text-fg3`}
+            class={`mb-6 border-0 bg-transparent p-0 ${type.heading} text-foreground placeholder:text-fg3`}
           />
           <Prose testID="home-synopsis" text={synopsis} placeholder="总纲" />
           {/* As in the table of contents, a book of one volume shows no volumes. */}

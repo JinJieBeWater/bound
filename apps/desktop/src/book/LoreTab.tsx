@@ -59,7 +59,7 @@ export function LoreTab(props: LoreTabProps) {
       onContextMenu={() => props.onMenu(item)}
       class={`${row(props.current === item.id)} mb-0.5 ${inset(depth)}`}
     >
-      <Text class={`line-clamp-1 min-w-0 flex-1 ${type.ui} text-fg ${props.current === item.id ? "font-medium" : ""}`}>{item.name || "未命名"}</Text>
+      <Text class={`line-clamp-1 min-w-0 flex-1 ${type.ui} text-foreground`}>{item.name || "未命名"}</Text>
       <If when={item.aliases[0]}>
         <Text class={`${type.meta} text-fg3`}>{item.aliases[0]}</Text>
       </If>
@@ -69,7 +69,7 @@ export function LoreTab(props: LoreTabProps) {
     <View>
       <Press onPress={() => toggle(node.path)} class={`${row()} mb-0.5 ${inset(depth)}`}>
         <Icon icon={closed().has(node.path) ? ChevronRight : ChevronDown} size={14} tint={token("fg3")} />
-        <Text class={`line-clamp-1 min-w-0 flex-1 ${type.ui} font-medium text-fg`}>{node.name}</Text>
+        <Text class={`line-clamp-1 min-w-0 flex-1 ${type.ui} font-semibold text-foreground`}>{node.name}</Text>
       </Press>
       <If when={!closed().has(node.path)}>{contents(node, depth + 1)}</If>
     </View>

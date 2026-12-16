@@ -257,9 +257,9 @@ export function BookWindow(props: BookWindowProps) {
     ]);
 
   return (
-    <View testID="book-window" class="flex-1 flex-row bg-page">
+    <View testID="book-window" class="flex-1 flex-row bg-background">
       <If when={props.sidebar()}>
-        <View class="w-(--w-side) border-r border-line bg-side">
+        <View class="w-(--w-side) border-r border-border bg-sidebar">
           {/* The book's name shares the traffic lights' row; it opens the book's home, current while that shows. */}
           <TitleBar class="items-center pr-2">
             <Press
@@ -269,9 +269,9 @@ export function BookWindow(props: BookWindowProps) {
                 props.setHistory(false);
                 view.set({ kind: "home" });
               }}
-              class={`min-w-0 rounded-md px-2 py-1 ${view().kind === "home" && !props.trash() ? "bg-chosen" : "hover:bg-hover"}`}
+              class={`min-w-0 rounded-md px-2 py-1 ${view().kind === "home" && !props.trash() ? "bg-accent" : "hover:bg-hover"}`}
             >
-              <Text class={`line-clamp-1 ${type.ui} font-medium text-fg`}>
+              <Text class={`line-clamp-1 ${type.ui} font-semibold text-foreground`}>
                 {plan()?.title || props.book.title || "未命名"}
               </Text>
             </Press>

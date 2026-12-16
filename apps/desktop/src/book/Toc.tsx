@@ -70,11 +70,11 @@ function Chapters(props: {
               accessibilityLabel={chapterLabel(chapter())}
               onPress={() => props.onOpen(chapter().id)}
               onContextMenu={() => props.onMenu(chapter())}
-              class={`mb-0.5 justify-center rounded-md py-2 pr-3 ${props.indented ? "pl-8" : "pl-3"} ${current() ? "bg-chosen" : "hover:bg-hover"}`}
+              class={`mb-0.5 justify-center rounded-md py-2 pr-3 ${props.indented ? "pl-8" : "pl-3"} ${current() ? "bg-accent" : "hover:bg-hover"}`}
             >
-              <Text class={`line-clamp-1 ${type.ui} ${current() ? "font-medium" : ""} ${todo() ? "text-fg2" : "text-fg"}`}>{chapterLabel(chapter())}</Text>
+              <Text class={`line-clamp-1 ${type.ui} ${todo() ? "text-muted-foreground" : "text-foreground"}`}>{chapterLabel(chapter())}</Text>
               <If when={outlineOf(chapter().id)}>
-                <Text class={`line-clamp-1 ${type.note} ${todo() ? "text-fg3" : "text-fg2"}`}>{outlineOf(chapter().id)}</Text>
+                <Text class={`line-clamp-1 ${type.ui} ${todo() ? "text-fg3" : "text-muted-foreground"}`}>{outlineOf(chapter().id)}</Text>
               </If>
             </Press>
           );
@@ -119,14 +119,14 @@ export function Toc(props: TocProps) {
                     class={`${row()} mb-0.5`}
                   >
                     <Icon icon={isOpen(volume().id) ? ChevronDown : ChevronRight} size={14} tint={token("fg3")} />
-                    <Text class={`line-clamp-1 min-w-0 flex-1 ${type.ui} font-medium text-fg`}>{volumeLabel(volume())}</Text>
+                    <Text class={`line-clamp-1 min-w-0 flex-1 ${type.ui} font-semibold text-foreground`}>{volumeLabel(volume())}</Text>
                     <Text class={`${type.meta} text-fg3`}>{chapterRange(volume())}</Text>
                   </Press>
                 }
               >
                 <View class={`${row()} mb-0.5`}>
                   <Icon icon={ChevronDown} size={14} tint={token("fg3")} />
-                  <Text class={`${type.ui} font-medium text-fg`}>{volumeLabel({ ...volume(), title: "" })} · </Text>
+                  <Text class={`${type.ui} font-semibold text-foreground`}>{volumeLabel({ ...volume(), title: "" })} · </Text>
                   <Input
                     testID="volume-name"
                     autoFocus
@@ -134,7 +134,7 @@ export function Toc(props: TocProps) {
                     onChange={(e) => name.set(e.value)}
                     onSubmit={() => finishNaming(volume().id)}
                     onBlur={() => finishNaming(volume().id)}
-                    class={`flex-1 border-0 bg-transparent p-0 ${type.ui} font-medium text-fg`}
+                    class={`flex-1 border-0 bg-transparent p-0 ${type.ui} font-semibold text-foreground`}
                   />
                 </View>
               </If>

@@ -17,7 +17,7 @@ function FitInput(props: { testID: string; value: string; placeholder: string; o
         value={props.value}
         placeholder={props.placeholder}
         onChange={(e) => props.onChange(e.value)}
-        class={`absolute inset-0 border-0 bg-transparent p-0 ${type.ui} text-fg2 placeholder:text-fg3`}
+        class={`absolute inset-0 border-0 bg-transparent p-0 ${type.ui} text-muted-foreground placeholder:text-fg3`}
       />
     </View>
   );
@@ -50,7 +50,7 @@ export function LorePage(props: { entry: LoreEntry; focusName?: boolean }) {
             value={name.value() ?? ""}
             placeholder="名字"
             onChange={(e) => name.edit(e.value)}
-            class={`border-0 bg-transparent p-0 ${type.heading} text-fg placeholder:text-fg3`}
+            class={`border-0 bg-transparent p-0 ${type.heading} text-foreground placeholder:text-fg3`}
           />
           <View class="mb-8 mt-2 flex-row items-center gap-1">
             <FitInput
@@ -62,7 +62,7 @@ export function LorePage(props: { entry: LoreEntry; focusName?: boolean }) {
                 saveInfo();
               }}
             />
-            <Text class={`${type.ui} text-fg2`}>· 外号</Text>
+            <Text class={`${type.ui} text-muted-foreground`}>· 外号</Text>
             <FitInput
               testID="lore-aliases"
               value={aliases()}

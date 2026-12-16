@@ -184,8 +184,8 @@ function App() {
 
 function Status(props: { text: string }) {
   return (
-    <View class="flex-1 items-center justify-center bg-page">
-      <Text testID="status" class="text-ui text-fg2">
+    <View class="flex-1 items-center justify-center bg-background">
+      <Text testID="status" class="text-ui text-muted-foreground">
         {props.text}
       </Text>
     </View>

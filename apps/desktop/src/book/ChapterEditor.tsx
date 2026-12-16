@@ -215,7 +215,7 @@ export function ChapterEditor(props: ChapterEditorProps) {
       >
         <View class={`${column} pb-24`}>
           <View class="flex-row items-baseline gap-2">
-            <Text class={`${type.heading} text-fg`}>
+            <Text class={`${type.heading} text-foreground`}>
               {props.chapter.number === null ? "番外" : `第${chineseNumber(props.chapter.number)}章`}
             </Text>
             <Input
@@ -223,7 +223,7 @@ export function ChapterEditor(props: ChapterEditorProps) {
               value={title.value() ?? ""}
               placeholder="章名"
               onChange={(e) => title.edit(e.value)}
-              class={`flex-1 border-0 bg-transparent p-0 ${type.heading} text-fg placeholder:text-fg3`}
+              class={`flex-1 border-0 bg-transparent p-0 ${type.heading} text-foreground placeholder:text-fg3`}
             />
           </View>
           <Input
@@ -232,14 +232,14 @@ export function ChapterEditor(props: ChapterEditorProps) {
             value={outline.value() ?? ""}
             placeholder="章纲"
             onChange={(e) => outline.edit(e.value)}
-            class={`mb-8 mt-2 border-0 bg-transparent p-0 ${type.ui} text-fg2 placeholder:text-fg3`}
+            class={`mb-8 mt-2 border-0 bg-transparent p-0 ${type.ui} text-muted-foreground placeholder:text-fg3`}
           />
           <If when={text.value() !== undefined}>
             <RichEditor
               testID="chapter-text"
               editor={editor ?? open(untracked(() => text.value()) ?? "")}
               autoFocus
-              classes={{ content: "p-0", caret: "bg-primary", selection: "bg-sel", nodes: { paragraph: `${type.prose} ${paragraph} text-fg` } }}
+              classes={{ content: "p-0", caret: "bg-primary", selection: "bg-sel", nodes: { paragraph: `${type.prose} ${paragraph} text-foreground` } }}
               onChange={() => {
                 if (editor === undefined) return;
                 typed = true;
@@ -308,7 +308,7 @@ export function ChapterEditor(props: ChapterEditorProps) {
               </Text>
             }
           >
-            <Text testID="unsaved" class={`${type.meta} text-danger`}>
+            <Text testID="unsaved" class={`${type.meta} text-destructive`}>
               未保存
             </Text>
           </If>

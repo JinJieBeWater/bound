@@ -40,7 +40,7 @@ export function Prose(props: { text: ReturnType<typeof useText>; testID?: string
           caret: "bg-primary",
           selection: "bg-sel",
           placeholder: "text-fg3",
-          nodes: { paragraph: `${type.prose} ${paragraph} text-fg` },
+          nodes: { paragraph: `${type.prose} ${paragraph} text-foreground` },
         }}
         onChange={() => {
           if (editor === undefined) return;

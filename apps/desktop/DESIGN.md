@@ -1,272 +1,86 @@
----
-version: alpha
-name: "shadcn neutral"
-description: "shadcn/ui's neutral palette paired with flat surfaces (`press.scale: 1`) and Tailwind-style border/shadow lifts (`new-york-v4`)."
-colors:
-  scrim: "#00000080"
-  light:
-    background: "#ffffff"
-    card: "#ffffff"
-    popover: "#ffffff"
-    muted: "#f5f5f5"
-    foreground: "#0a0a0a"
-    muted-foreground: "#737373"
-    primary: "#171717"
-    primary-foreground: "#fafafa"
-    secondary: "#f5f5f5"
-    accent: "#f5f5f5"
-    border: "#e5e5e5"
-    line: "#e5e5e5"
-    input: "#e5e5e5"
-    ring: "#a1a1a1"
-    info: "#155dfc"
-    success: "#007a55"
-    warning: "#bb4d00"
-    destructive: "#e7000b"
-    primary-ink: "#171717"
-    card-foreground: "#0a0a0a"
-    popover-foreground: "#0a0a0a"
-    secondary-foreground: "#0a0a0a"
-    accent-foreground: "#0a0a0a"
-    chart-1: "#171717"
-    chart-2: "#155dfc"
-    chart-3: "#007a55"
-    chart-4: "#bb4d00"
-    chart-5: "#e7000b"
-  dark:
-    background: "#0a0a0a"
-    card: "#171717"
-    popover: "#171717"
-    muted: "#262626"
-    foreground: "#fafafa"
-    muted-foreground: "#a1a1a1"
-    primary: "#e5e5e5"
-    primary-foreground: "#171717"
-    secondary: "#262626"
-    accent: "#262626"
-    border: "#ffffff1a"
-    line: "#ffffff1a"
-    input: "#ffffff26"
-    ring: "#737373"
-    info: "#51a2ff"
-    success: "#00d492"
-    warning: "#ffb900"
-    destructive: "#ff6467"
-    primary-ink: "#e5e5e5"
-    card-foreground: "#fafafa"
-    popover-foreground: "#fafafa"
-    secondary-foreground: "#fafafa"
-    accent-foreground: "#fafafa"
-    chart-1: "#e5e5e5"
-    chart-2: "#51a2ff"
-    chart-3: "#00d492"
-    chart-4: "#ffb900"
-    chart-5: "#ff6467"
-typography:
-  caption:
-    fontSize: 11px
-    fontWeight: 400
-    lineHeight: 16px
-    letterSpacing: 0px
-  detail:
-    fontSize: 12px
-    fontWeight: 400
-    lineHeight: 16px
-    letterSpacing: 0px
-  body:
-    fontSize: 13px
-    fontWeight: 400
-    lineHeight: 20px
-    letterSpacing: 0px
-  label:
-    fontSize: 14px
-    fontWeight: 500
-    lineHeight: 20px
-    letterSpacing: 0px
-  title:
-    fontSize: 16px
-    fontWeight: 600
-    lineHeight: 24px
-    letterSpacing: 0px
-  headline:
-    fontSize: 20px
-    fontWeight: 600
-    lineHeight: 28px
-    letterSpacing: 0px
-  display:
-    fontSize: 26px
-    fontWeight: 600
-    lineHeight: 32px
-    letterSpacing: 0px
-rounded:
-  control: 8px
-  container: 12px
-  modal: 14px
-spacing:
-  hit: 0px
-  density:
-    pad: 12px
-    gap: 12px
-  item:
-    inset: 4px
-    pad: 8px
-    bleed: 4px
-  control:
-    padding: 8px
-    gap: 8px
-  height:
-    sm: 24px
-    md: 28px
-    lg: 32px
-  stroke:
-    hairline: 1px
-    control: 1px
-  focus:
-    width: 3px
-    offset: 0px
-  icon:
-    sm: 12px
-    md: 16px
-    lg: 20px
-motion:
-  fast:
-    duration: 150ms
-    delay: 0ms
-    timingFunction: "cubic-bezier(0.333333, 1, 0.666667, 1)"
-  default:
-    duration: 250ms
-    delay: 0ms
-    timingFunction: "cubic-bezier(0.333333, 1, 0.666667, 1)"
-  slow:
-    duration: 350ms
-    delay: 0ms
-    timingFunction: "cubic-bezier(0.333333, 1, 0.666667, 1)"
-  state:
-    duration: 120ms
-    delay: 0ms
-    timingFunction: "cubic-bezier(0.333333, 1, 0.666667, 1)"
-components:
-  button-primary:
-    backgroundColor: "{colors.light.primary}"
-    textColor: "{colors.light.primary-foreground}"
-    typography: "{typography.label}"
-    rounded: "{rounded.control}"
-    height: "{spacing.height.md}"
-    padding: "{spacing.density.gap}"
-  button-secondary:
-    backgroundColor: "{colors.light.secondary}"
-    textColor: "{colors.light.foreground}"
-    typography: "{typography.label}"
-    rounded: "{rounded.control}"
-    height: "{spacing.height.md}"
-    padding: "{spacing.density.gap}"
-  card:
-    backgroundColor: "{colors.light.card}"
-    textColor: "{colors.light.foreground}"
-    typography: "{typography.body}"
-    rounded: "{rounded.container}"
-    padding: "{spacing.density.pad}"
-  input-field:
-    backgroundColor: "{colors.light.background}"
-    textColor: "{colors.light.foreground}"
-    typography: "{typography.label}"
-    rounded: "{rounded.control}"
-    height: "{spacing.height.md}"
-    padding: "{spacing.control.padding}"
-  menu-popover:
-    backgroundColor: "{colors.light.card}"
-    textColor: "{colors.light.foreground}"
-    typography: "{typography.body}"
-    rounded: "{rounded.container}"
-    padding: "{spacing.control.padding}"
-  dialog:
-    backgroundColor: "{colors.light.card}"
-    textColor: "{colors.light.foreground}"
-    typography: "{typography.body}"
-    rounded: "{rounded.modal}"
-    padding: "{spacing.density.pad}"
-  tooltip:
-    backgroundColor: "{colors.light.foreground}"
-    textColor: "{colors.light.background}"
-    typography: "{typography.detail}"
-    rounded: "{rounded.container}"
----
+# bunsho desktop: design standards
 
-# shadcn neutral
+The rules every screen of the desktop app follows, for people and coding agents alike. They come from NSH's Design Guides (`.agents/skills/nsh-design-guides`). The screens themselves are designed in the desktop UI document (`.artideck/artifacts/document/desktop-ui`, read with `adeck get --artifact document/desktop-ui --project-dir . --detail`). The rules board is page 5 of the `bunsho-design-system` artboard, and its token values live in `pages/style/style.css`. That document also holds **each screen's motion inventory** (section 「动效清单」): write the inventory for a screen before its code, and check it line by line in the running app before calling the work done.
 
-## Overview
+Where this file and the document disagree, the document wins, and this file gets fixed.
 
-shadcn/ui's neutral palette paired with flat surfaces (`press.scale: 1`) and Tailwind-style border/shadow lifts (`new-york-v4`).
+## Platform and density
 
-## Colors
+- macOS desktop only, pointer and keyboard. Density is medium; toolbars and overlays are compact.
+- One book per window. The sidebar and the version column sit on the system sidebar material (`nsh.json` `window.backdrop: "sidebar"`). The text area, overlays and the bookshelf window are opaque.
+- Minimum window size is 760 × 520. The 640 column narrows to 480 first. After that the sidebar collapses, the same as ⌘B. In history the table of contents collapses before the version column does.
+- No sounds. Icons are lucide only (`components/icons.ts`), 14 or 16.
+- Fonts are system fonts only, never bundled. The interface uses the system sans with PingFang SC. What the writer writes is set in `'Songti SC', ui-serif, serif`.
 
-- **`background`**: light `#ffffff`, dark `#0a0a0a`
-- **`card`**: light `#ffffff`, dark `#171717`
-- **`popover`**: light `#ffffff`, dark `#171717`
-- **`muted`**: light `#f5f5f5`, dark `#262626`
-- **`foreground`**: light `#0a0a0a`, dark `#fafafa`
-- **`muted-foreground`**: light `#737373`, dark `#a1a1a1`
-- **`primary`**: light `#171717`, dark `#e5e5e5`
-- **`primary-foreground`**: light `#fafafa`, dark `#171717`
-- **`secondary`**: light `#f5f5f5`, dark `#262626`
-- **`accent`**: light `#f5f5f5`, dark `#262626`
-- **`border`**: light `#e5e5e5`, dark `#ffffff1a`
-- **`line`**: light `#e5e5e5`, dark `#ffffff1a`
-- **`input`**: light `#e5e5e5`, dark `#ffffff26`
-- **`ring`**: light `#a1a1a1`, dark `#737373`
-- **`info`**: light `#155dfc`, dark `#51a2ff`
-- **`success`**: light `#007a55`, dark `#00d492`
-- **`warning`**: light `#bb4d00`, dark `#ffb900`
-- **`destructive`**: light `#e7000b`, dark `#ff6467`
-- **`primary-ink`**: light `#171717`, dark `#e5e5e5`
-- **`card-foreground`**: light `#0a0a0a`, dark `#fafafa`
-- **`popover-foreground`**: light `#0a0a0a`, dark `#fafafa`
-- **`secondary-foreground`**: light `#0a0a0a`, dark `#fafafa`
-- **`accent-foreground`**: light `#0a0a0a`, dark `#fafafa`
-- **`chart-1`**: light `#171717`, dark `#e5e5e5`
-- **`chart-2`**: light `#155dfc`, dark `#51a2ff`
-- **`chart-3`**: light `#007a55`, dark `#00d492`
-- **`chart-4`**: light `#bb4d00`, dark `#ffb900`
-- **`chart-5`**: light `#e7000b`, dark `#ff6467`
+## Tokens
 
-## Typography
+Every colour, size, radius and duration is a token. Presentation code never holds a literal. The tokens live in `theme.json` for classes, and in `themes/bunsho.ts` for the values components read at run time. The names follow the guide's semantic roles. Names outside the role table are `fg3`, `hover`, `press`, `sel`, `ins`, `hl`, `cover` and the `sidebar-*` washes.
 
-- `theme.json` writes `font-sans: system-ui` and `font-mono: monospace`.
-- **`caption`**: 11px / 16px, weight 400, letter-spacing 0px
-- **`detail`**: 12px / 16px, weight 400, letter-spacing 0px
-- **`body`**: 13px / 20px, weight 400, letter-spacing 0px
-- **`label`**: 14px / 20px, weight 500, letter-spacing 0px
-- **`title`**: 16px / 24px, weight 600, letter-spacing 0px
-- **`headline`**: 20px / 28px, weight 600, letter-spacing 0px
-- **`display`**: 26px / 32px, weight 600, letter-spacing 0px
+| Role | Token | Use |
+|---|---|---|
+| Grounds | `background`, `sidebar`, `popover`, `cover` | The text layer, the material tint (the only layer that sets transparency), every overlay, a book's cover |
+| Text | `foreground`, `muted-foreground`, `fg3` | Three greys. `fg3` passes 4.5:1 on hover and current grounds |
+| Lines | `border`; `input` | Section hairlines. A field's edge, at least 3:1 against its ground |
+| States | `hover` 4% < `accent` (current) 7% < `press` 10% | One grey at rising strength. On the material: `sidebar-hover` 3%, `sidebar-accent` 6%, `sidebar-press` 8% |
+| Blue | `primary`, `primary-hover`, `primary-press`, `ring`, `sel`, `hl`, `ins` | Only for the primary action, selection and find hits, the caret and focus ring, and text added in history |
+| Red | `destructive` | Only for delete and 未保存 |
 
-## Layout
+The board's `--current` is `accent` here, because Tailwind's `bg-current` means `currentColor`.
 
-- Control heights (pointer): 24px / 28px / 32px; touch hit target: 44px.
+## Type
 
-## Elevation & Depth
+- Five sizes: 28 (`heading`), 18 (`prose`), 16 (`title`), 14 (`ui`), 12 (`meta`). Each screen uses at most four.
+- Two weights: 400, and 600 for headings (chapter, book and volume names, dialog and page titles, lore names, group names, search hits).
+- Secondary text is told apart by colour (`muted-foreground`), not by a smaller size.
+- The classes are in `src/look.ts`.
 
-Flat elevation model: cards and floating surfaces sit on neutral background steps with subtle drop shadows and crisp 1px borders.
+## Sizes, spacing and radii
 
-## Shapes
+One `size` sets height, padding, text, icon, gap and radius together. Heights are minimums.
 
-- Radii: `radius-md` (control) 8px, `radius-lg` (container) 12px, `radius-xl` (modal) 14px; theme.json `radius` equals `radius-md` (`curve: "continuous"`).
+| size | Height | Side padding | Text | Icon | Gap | Radius |
+|---|---|---|---|---|---|---|
+| md (default) | 32 | 12 | 14 | 16 | 8 | 8 |
+| sm | 28 | 8 | 14 | 14 | 4 | 4 |
+| xs (Kbd) | 20 | 4 | 12 | — | — | 4 |
 
-## Motion & Micro-interaction
+- A list row is 36, and a chapter with an outline is 56. Rows put their icon in a 16 slot, so the text starts at 40.
+- Spacing comes from 4 · 8 · 12 · 16 · 24 · 32 · 48 only.
+- Radii are 8 for controls, 12 for dialogs and ⌘K, and 4 for small controls and selection grounds. Nested shapes are concentric: an inner radius equals the outer radius minus the gap. A floating bar is 8 with 4 padding, so its buttons are sm with radius 4.
+- A scroll edge with no hairline fades its content over 12 (`fadingEdgeLength`, token `fade`), on that edge only.
+- Shadows: `shadow-sm` for tabs, outline buttons and covers. The default shadow for floating bars and toasts. `shadow-lg` only for dialogs and ⌘K.
 
-- Press scale: `1`, state transition: 120ms `out-cubic`, theme switch: `none` (0ms).
+## Interaction states
 
-## Voice & Content Strategy
+| | Hover | Press | Current / open | Focus (keyboard only) | Disabled | Pending |
+|---|---|---|---|---|---|---|
+| Row, tab, ghost button | `hover` | `press`; rows don't scale | `accent`; no hover on top | 3 px `ring` outside, following the corner | 50% opacity, no hover or press, announced | 70% opacity, same size, no second press, `busy` |
+| secondary | 10% | 14% | | | | |
+| destructive | 18% (rests at 12%) | 26% | | | | |
+| primary | `primary-hover` | `primary-press` | | | | |
+| outline | `hover` | `press` | | | | |
+| Cover | Scales to 1.01 | `press` ground | | | | |
 
-Voice & Content Strategy is intentionally omitted; copy and tone belong to the host application.
+Buttons press to 0.97 on a soft settle (`cubic-bezier(0.22, 1, 0.36, 1)`), and icon buttons to 0.95.
 
-## Components
+## Motion
 
-Components read semantic `surface()`, `feedback`, `motion`, and `control()` primitives.
+| Token | Duration | Use |
+|---|---|---|
+| `instant` | 120 | Hover grounds, colour changes, overlays leaving |
+| `fast` | 180 | Press, control states, the selection bar appearing, chapter cross-fade |
+| `base` | 240 | The current ground sliding, chevrons, layout changes, toasts, ⌘K |
+| `slow` | 360 | Dialogs opening |
+| `slower` | 500 | Covers staggering in when the bookshelf opens |
 
-## Do's and Don'ts
+- Entering eases out, moving between two places eases in-out, and leaving eases in. Leaving is faster than entering.
+- Offsets are 4, 8 and 16. Entering starts from a scale of 0.97.
+- Nothing repaints continuously.
+- With Reduce Motion on, transitions finish at once, with no offset or scale. Layout changes jump.
 
-- **Do:** Read colors, surfaces, feedback, and controls via `@shadcn-nsh/theme` rather than hardcoded literals.
-- **Do:** Keep press interactions flat (`press.scale: 1`); signal hover and press via surface and opacity changes.
-- **Don't:** Branch on theme IDs inside UI components.
-- **Don't:** Do not add backdrop blur, specular rim highlights, or press shrink to flat shadcn surfaces.
+## Words
+
+- The lexicon: 书, 卷, 章, 番外, 章纲, 卷纲, 总纲, 设定, 历史版本 (the command; the column's title is 历史), 回收站, 书架, and 废纸篓 (the system's).
+- An item that opens a dialog, a window or needs more input ends with 「…」: 新建书…, 打开书…, 书架…, 搜索全书…. The selection bar's 搜索全书 acts at once, so it has none.
+- Errors say what happened in plain words and what to do next. The technical text goes to the log.
+- Every command a key reaches is also in the menu bar with the same shortcut, and in ⌘K. An item that can't act is disabled, never hidden.

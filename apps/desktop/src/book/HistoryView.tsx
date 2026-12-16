@@ -24,7 +24,7 @@ function VersionRow(props: { version: Version; current: boolean; selected: boole
     [props.current ? "当前" : "", props.version.author ?? "", deltaLabel(props.version.delta)].filter((s) => s !== "").join(" · ");
   return (
     <Press testID={`version-${props.version.id}`} onPress={props.onSelect} class={`${row(props.selected)} mb-0.5`}>
-      <Text class={`flex-1 ${type.ui} tabular-nums text-fg`}>{timeLabel(new Date(props.version.at))}</Text>
+      <Text class={`flex-1 ${type.ui} tabular-nums text-foreground`}>{timeLabel(new Date(props.version.at))}</Text>
       <Text class={`${type.meta} text-fg3`}>{by()}</Text>
     </Press>
   );
@@ -47,7 +47,7 @@ function Marked(props: {
   return (
     <>
       {props.paragraphs.map((segments, i) => (
-        <Text class={`${type.prose} ${paragraph} text-fg`} onLayout={(e) => props.onPlaced(i, e.bounds.origin.y)}>
+        <Text class={`${type.prose} ${paragraph} text-foreground`} onLayout={(e) => props.onPlaced(i, e.bounds.origin.y)}>
           {cut(segments, props.starts[i] ?? 0, props.hits, props.current).map((s) => (
             <Text class={look(s)}>{s.text}</Text>
           ))}
@@ -161,7 +161,7 @@ export function HistoryView(props: HistoryViewProps) {
             <View class="flex-1" />
             <If when={selected()}>
               {(v) => (
-                <Text class={`${type.ui} text-fg2`}>
+                <Text class={`${type.ui} text-muted-foreground`}>
                   {dayLabel(new Date(v().at), new Date())} {timeLabel(new Date(v().at))} 的版本 · 只读
                 </Text>
               )}
@@ -188,9 +188,9 @@ export function HistoryView(props: HistoryViewProps) {
             <If when={shown()}>
               {(v) => (
                 <>
-                  <Text class={`${type.heading} text-fg`}>{chapterLabel({ number: props.chapter.number, title: v().title })}</Text>
+                  <Text class={`${type.heading} text-foreground`}>{chapterLabel({ number: props.chapter.number, title: v().title })}</Text>
                   <If when={v().outline}>
-                    <Text class={`mt-2 ${type.ui} text-fg2`}>{v().outline}</Text>
+                    <Text class={`mt-2 ${type.ui} text-muted-foreground`}>{v().outline}</Text>
                   </If>
                   <View class="mt-8" onLayout={(e) => (textTop = e.bounds.origin.y)}>
                     <Marked
@@ -215,9 +215,9 @@ export function HistoryView(props: HistoryViewProps) {
           </View>
         </If>
       </View>
-      <View class="w-(--w-side) border-l border-line bg-side">
+      <View class="w-(--w-side) border-l border-border bg-sidebar">
         <View desktop={{ windowDrag: true }} class="h-(--h-bar) justify-center px-5">
-          <Text class={`${type.ui} font-medium text-fg`}>历史</Text>
+          <Text class={`${type.ui} font-semibold text-foreground`}>历史</Text>
         </View>
         <Scroll class="flex-1" contentClass="px-2 pb-4">
           {days().map((group, i) => (

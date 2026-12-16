@@ -163,7 +163,7 @@ export function Button(props: ButtonProps) {
     >
       <PressStretchContent
         stretch={stretch}
-        layout={BUTTON_CONTENT}
+        layout={{ ...BUTTON_CONTENT, gap: buttonSizes[props.size ?? "default"].gap }}
         host={[look.style, props.style ?? null]}
         hostClass={props.class}
       >
@@ -509,6 +509,8 @@ export interface ButtonDimensions {
   font: number;
   icon: number;
   pad: number;
+  // bunsho: the icon-to-label gap is the size's too (8 at md, 4 at sm).
+  gap: number;
 }
 
 /** The row a button's icon and label sit in: the look's own layout, and the stretch's counter-scale's. */
@@ -539,23 +541,25 @@ const buttonSizes: Record<ButtonSize, ButtonDimensions> = {
     get height() {
       return controlHeight.sm;
     },
-    // bunsho: Vega's small button, 14 and 12 in from its sides, as the design's floating bars draw it.
+    // bunsho: the design's sm: 28 high, 14 type, 14 icon, 8 in from its sides, 4 between icon and label.
     font: 14,
     get icon() {
       return iconSize.sm;
     },
-    pad: 12,
+    pad: 8,
+    gap: 4,
   },
   default: {
     get height() {
       return controlHeight.md;
     },
-    // bunsho: Vega's button, 14 and 14 in from its sides.
+    // bunsho: the design's md: 32 high, 14 type, 16 icon, 12 in from its sides, 8 between icon and label.
     font: 14,
     get icon() {
       return iconSize.md;
     },
-    pad: 14,
+    pad: 12,
+    gap: 8,
   },
   lg: {
     get height() {
@@ -567,6 +571,7 @@ const buttonSizes: Record<ButtonSize, ButtonDimensions> = {
     },
     // density: the button's own side padding, 16 with a pointer and 20 on touch.
     pad: pointer ? 16 : 20,
+    gap: 8,
   },
 };
 
@@ -645,8 +650,11 @@ function buttonStyles(variant: Live<ButtonVariant> = "secondary", o?: ButtonLook
         ...rounded(buttonCorner(read(o?.size) ?? "default")),
         borderWidth: stroke.control,
         ...BUTTON_CONTENT,
+        gap: dims.gap,
         ...restFace(variant),
         ...buttonStateTransition(),
+        // bunsho: a pending button dims a little and keeps its size.
+        ...(read(o?.pending) ? { opacity: 0.7 } : null),
       };
     },
     get hoverStyle(): ViewStyle | undefined {
@@ -668,6 +676,9 @@ function buttonStyles(variant: Live<ButtonVariant> = "secondary", o?: ButtonLook
               const style = feedback.press(intent, { ink: buttonInk(variant) }).activeStyle;
               return intent === "surface" ? stateShade(style) : style;
             })();
+      // bunsho: the board's press washes, each stronger than its hover.
+      const wash = pressWash(variant);
+      if (wash) Object.assign(pressed, wash);
       return pressStretchOwnsPress() ? withoutPressTransform(pressed) : pressed;
     },
     get focusVisibleStyle(): ViewStyle {
@@ -1166,24 +1177,31 @@ function secondaryHoverStyle(): ViewStyle {
 
 /** The fill a pointer would add to a variant, with no colour of its own. */
 function hoverFill(variant: ButtonVariant): ViewStyle | undefined {
+  // bunsho: the board's state table: primary its hover colour, secondary 10%, destructive 18%.
+  if (filled(variant)) return { backgroundColor: token("primary-hover") as string };
+  if (variant === "secondary") return { backgroundColor: alpha(colors.foreground, 0.1) };
+  if (variant === "destructive") return { backgroundColor: alpha(colors.destructive, 0.18) };
   if (feedback.hoverOverlay > 0) {
     return feedback.hoverStyle(buttonInk(variant));
   }
-  if (filled(variant)) return { opacity: feedback.hoverFaceOpacity };
-  if (variant === "destructive") {
-    // The theme states this wash as a share of the danger tone: `feedback.hoverDestructiveTint`.
-    return { backgroundColor: alpha(colors.destructive, feedback.hoverDestructiveTint) };
-  }
-  return variant === "ghost" || (variant === "outline" && !control("button").outline.face)
-    ? feedback.hoverStyle()
-    : secondaryHoverStyle();
+  return variant === "ghost" || !control("button").outline.face ? feedback.hoverStyle() : secondaryHoverStyle();
+}
+
+// bunsho: the press washes of the board's state table (ghost and outline 10%, secondary 14%, destructive 26%).
+function pressWash(variant: ButtonVariant): ViewStyle | undefined {
+  if (filled(variant)) return { backgroundColor: token("primary-press") as string, opacity: 1 };
+  if (variant === "destructive") return { backgroundColor: alpha(colors.destructive, 0.26) };
+  return { backgroundColor: alpha(colors.foreground, variant === "secondary" ? 0.14 : 0.1) };
 }
 
 /** The fill, edge and shade of a variant at rest: the face every other state paints over. A
  * disabled button's own face is `disabledFace`. */
 function restFace(variant: ButtonVariant): ViewStyle {
   if (filled(variant)) return { ...surface("primary").style, opacity: 1 };
-  if (variant === "destructive") return control("button").destructive.style;
+  // bunsho: the destructive button rests on its colour at 12%.
+  if (variant === "destructive") {
+    return { ...control("button").destructive.style, backgroundColor: alpha(colors.destructive, 0.12) };
+  }
   if (variant === "outline") return outlineStyle();
   if (variant === "ghost") {
     return {

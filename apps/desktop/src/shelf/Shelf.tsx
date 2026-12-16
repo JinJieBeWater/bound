@@ -51,17 +51,17 @@ function Cover(props: { book: RecentBook; onOpen: () => void; onTrash: () => voi
       disabled={props.book.missing}
       onPress={props.onOpen}
       onContextMenu={menu}
-      class="aspect-[3/4] w-(--w-cover) flex-row-reverse gap-1 rounded-md border border-line bg-book p-5 shadow-sm"
+      class="aspect-[3/4] w-(--w-cover) flex-row-reverse gap-1 rounded-md border border-border bg-cover p-5 shadow-sm"
     >
       {titleColumns(props.book.title || "未命名", 8).map((column) => (
         <View class={props.book.missing ? "opacity-35" : ""}>
           {column.map((ch) => (
-            <Text class="font-serif text-prose leading-6 font-semibold text-fg">{ch}</Text>
+            <Text class="font-serif text-prose leading-6 font-semibold text-foreground">{ch}</Text>
           ))}
         </View>
       ))}
       <If when={props.book.missing}>
-        <Text class={`absolute bottom-3.5 left-4 ${type.meta} text-fg2`}>找不到</Text>
+        <Text class={`absolute bottom-3.5 left-4 ${type.meta} text-muted-foreground`}>找不到</Text>
       </If>
     </Press>
   );
@@ -99,7 +99,7 @@ function NewBook(props: { open: boolean; onClose: () => void; onOpen: (path: str
         <View class="gap-3">
           <Input value={title()} placeholder="书名" onValueChange={title.set} onSubmit={create} autoFocus testID="new-title" />
           <If when={error()}>
-            <Text class={`${type.ui} text-danger`}>{error()}</Text>
+            <Text class={`${type.ui} text-destructive`}>{error()}</Text>
           </If>
         </View>
         <DialogFooter>
@@ -153,7 +153,7 @@ export function Shelf(props: ShelfProps) {
   const width = signal(0);
   const columns = () => Math.max(1, Math.floor((width() - 64 + GAP) / (COVER + GAP)));
   return (
-    <View class="flex-1 bg-page" onLayout={(e) => width.set(e.bounds.size.width)}>
+    <View class="flex-1 bg-background" onLayout={(e) => width.set(e.bounds.size.width)}>
       <View desktop={{ windowDrag: true }} class="h-(--h-bar)" />
       <Scroll class="flex-1" contentClass="items-center">
         <View class="flex-row flex-wrap gap-x-12 gap-y-10 pb-11 pt-(--page-inset)" style={{ width: columns() * COVER + (columns() - 1) * GAP }}>
@@ -163,7 +163,7 @@ export function Shelf(props: ShelfProps) {
           <Press
             testID="new-book"
             onPress={() => props.setCreating(true)}
-            class="aspect-[3/4] w-(--w-cover) items-center justify-center gap-2 rounded-md border border-line hover:bg-hover"
+            class="aspect-[3/4] w-(--w-cover) items-center justify-center gap-2 rounded-md border border-border hover:bg-hover"
           >
             <Icon icon={Plus} size={18} tint={token("fg3")} />
             <Text class={`${type.ui} text-fg3`}>新建书</Text>

@@ -22,7 +22,7 @@ export interface PaletteCommand {
 export function Marked(props: { text: string; query: string; class: string }) {
   return (
     <Text class={props.class}>
-      {markHits(props.text, props.query).map((part) => (part.hit ? <Text class="font-medium text-fg">{part.text}</Text> : part.text))}
+      {markHits(props.text, props.query).map((part) => (part.hit ? <Text class="font-semibold text-foreground">{part.text}</Text> : part.text))}
     </Text>
   );
 }
@@ -109,10 +109,10 @@ export function SearchPalette(props: SearchPaletteProps) {
           // The query, the group names and the rows' text share one left edge: 20 in from the frame.
           style={{ padding: 8, borderRadius: token("radius-lg") }}
           searchBarStyle={{ borderBottomWidth: 0, paddingHorizontal: 12 }}
-          searchStyle={{ height: token("h-ctl") }}
+          searchStyle={{ height: token("h-row") }}
           listClass="max-h-[440px]"
           listStyle={{ paddingHorizontal: 0, paddingVertical: 0 }}
-          itemStyle={{ borderRadius: token("radius-md"), minHeight: token("h-ctl"), paddingHorizontal: 12, paddingVertical: 8 }}
+          itemStyle={{ borderRadius: token("radius-md"), minHeight: token("h-row"), paddingHorizontal: 12, paddingVertical: 8 }}
           groupClass="px-3 pb-1 pt-4"
           renderGroup={(group) => <Text class={`${type.meta} text-fg3`}>{group.heading}</Text>}
           items={[...rows().values()].map((r) => r.item)}
@@ -130,14 +130,14 @@ export function SearchPalette(props: SearchPaletteProps) {
                 <If when={row?.icon}>{(icon) => <Icon icon={icon()} size={14} tint={token("fg3")} />}</If>
                 <View class="min-w-0 flex-1">
                   {row?.quote ? (
-                    <Marked text={entry.label} query={query()} class={`line-clamp-1 ${type.ui} text-fg2`} />
+                    <Marked text={entry.label} query={query()} class={`line-clamp-1 ${type.ui} text-muted-foreground`} />
                   ) : row?.detail !== undefined ? (
-                    <Marked text={entry.label} query={query()} class={`line-clamp-1 ${type.ui} text-fg`} />
+                    <Marked text={entry.label} query={query()} class={`line-clamp-1 ${type.ui} text-foreground`} />
                   ) : (
-                    <Text class={`line-clamp-1 ${type.ui} text-fg`}>{entry.label}</Text>
+                    <Text class={`line-clamp-1 ${type.ui} text-foreground`}>{entry.label}</Text>
                   )}
                   <If when={row?.detail}>
-                    <Marked text={row?.detail ?? ""} query={query()} class={`mt-0.5 line-clamp-1 ${type.note} text-fg2`} />
+                    <Marked text={row?.detail ?? ""} query={query()} class={`mt-0.5 line-clamp-1 ${type.ui} text-muted-foreground`} />
                   </If>
                 </View>
                 <If when={row?.meta}>
@@ -149,7 +149,7 @@ export function SearchPalette(props: SearchPaletteProps) {
               </View>
             );
           }}
-          empty={<Text class={`px-3 py-4 ${type.ui} text-fg2`}>{`没有找到「${query().trim()}」`}</Text>}
+          empty={<Text class={`px-3 py-4 ${type.ui} text-muted-foreground`}>{`没有找到「${query().trim()}」`}</Text>}
         />
       </View>
     </Overlay>
@@ -186,10 +186,10 @@ export function SearchResults(props: {
   return (
     <View testID="search-results">
       <View class={row()}>
-        <Text class={`flex-1 ${type.ui} font-medium text-fg`}>搜索全书</Text>
+        <Text class={`flex-1 ${type.ui} font-semibold text-foreground`}>搜索全书</Text>
         <Button variant="ghost" size="sm" onPress={props.onBack} testID="search-back" class="-my-2 -mr-2">
           <View class="flex-row items-center gap-1.5">
-            <Text class={`${type.ui} text-fg2`}>回到目录</Text>
+            <Text class={`${type.ui} text-muted-foreground`}>回到目录</Text>
             <Kbd>Esc</Kbd>
           </View>
         </Button>
@@ -201,7 +201,7 @@ export function SearchResults(props: {
         </If>
       </View>
       <If when={query().trim() !== "" && total() === 0}>
-        <Text class={`px-3 py-4 ${type.ui} text-fg2`}>{`没有找到「${query().trim()}」`}</Text>
+        <Text class={`px-3 py-4 ${type.ui} text-muted-foreground`}>{`没有找到「${query().trim()}」`}</Text>
       </If>
       {groups().map((group) => (
         <View>
@@ -214,7 +214,7 @@ export function SearchResults(props: {
               }}
               class={`${row(chosen() === keyOf(hit))} mb-0.5 items-start`}
             >
-              <Marked text={hit.snippet} query={query()} class={`line-clamp-2 min-w-0 flex-1 ${type.ui} text-fg2`} />
+              <Marked text={hit.snippet} query={query()} class={`line-clamp-2 min-w-0 flex-1 ${type.ui} text-muted-foreground`} />
             </Press>
           ))}
         </View>

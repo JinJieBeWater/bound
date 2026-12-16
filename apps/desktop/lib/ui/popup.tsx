@@ -50,7 +50,7 @@ export function dialogText(): DialogTextLook {
     // bunsho: the design's dialog text, 14 on 22 in the second grey.
     fontSize: font.size("label"),
     lineHeight: 22,
-    color: token("fg2"),
+    color: token("muted-foreground"),
   });
 }
 

@@ -19,14 +19,14 @@ function LoreCard(props: { entry: LoreEntry; onOpen: () => void }) {
   return (
     <View testID="lore-card" class="w-[344px] px-3 pb-2 pt-3">
       <View class="flex-row items-center gap-2">
-        <Text class={`${type.title} text-fg`}>{props.entry.name}</Text>
+        <Text class={`${type.title} text-foreground`}>{props.entry.name}</Text>
         <Text class={`line-clamp-1 min-w-0 flex-1 ${type.meta} text-fg3`}>{meta()}</Text>
         <Button variant="ghost" size="sm" icon={PanelLeft} onPress={props.onOpen} focusable={false} testID="lore-card-open" class="-my-2 -mr-2">
           在侧栏打开
         </Button>
       </View>
       <If when={(text.value() ?? "").trim()}>
-        {(body) => <Text class={`mt-2 line-clamp-4 ${type.note} text-fg2`}>{body().replace(/\n+/g, "")}</Text>}
+        {(body) => <Text class={`mt-2 line-clamp-4 ${type.ui} text-muted-foreground`}>{body().replace(/\n+/g, "")}</Text>}
       </If>
     </View>
   );
@@ -70,13 +70,13 @@ export function SelectionBar(props: SelectionBarProps) {
               <>
                 <Button variant={card() ? "secondary" : "ghost"} size="sm" focusable={false} testID="selection-lore" onPress={() => card.update((on) => !on)}>
                   <View class="flex-row items-baseline gap-1">
-                    <Text class={`${type.ui} font-medium text-fg`}>{e().name}</Text>
+                    <Text class={`${type.ui} font-semibold text-foreground`}>{e().name}</Text>
                     <If when={e().category}>
                       <Text class={`${type.ui} text-fg3`}>· {e().category.split("/")[0]}</Text>
                     </If>
                   </View>
                 </Button>
-                <View class="mx-1 h-4 w-px bg-line" />
+                <View class="mx-1 h-4 w-px bg-border" />
               </>
             )}
           </If>

@@ -104,14 +104,14 @@ function capStyle(): ViewStyle {
     height: capsuleHeight(side, BAR_TEXT_CAP),
     minWidth: side,
     // bunsho: the design's key cap, the theme's 4 corner (`radius-sm`), the current fill and no edge.
-    paddingHorizontal: 5,
+    paddingHorizontal: 4,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     flexShrink: 0,
     borderRadius: token("radius-sm"),
     borderWidth: 0,
-    backgroundColor: token("chosen"),
+    backgroundColor: token("accent"),
   };
 }
 
@@ -121,7 +121,7 @@ function keyText(): TextStyle {
     fontSize: font.size("detail"),
     fontWeight: font.weight("label"),
     // bunsho: the key's name in the second grey.
-    color: token("fg2"),
+    color: token("muted-foreground"),
     numberOfLines: 1,
   };
 }

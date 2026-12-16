@@ -10,7 +10,7 @@ function Row(props: { id: string; title: string; detail: string; onRestore: () =
   return (
     <View class="-mx-3 flex-row items-center gap-4 rounded-md px-3 py-2 hover:bg-hover">
       <View class="flex-1">
-        <Text class={`${type.ui} text-fg`}>{props.title || "未命名"}</Text>
+        <Text class={`${type.ui} text-foreground`}>{props.title || "未命名"}</Text>
         <Text class={`mt-0.5 ${type.meta} text-fg3`}>{props.detail}</Text>
       </View>
       <Button variant="outline" size="sm" testID={`restore-${props.title || props.id}`} onPress={props.onRestore}>
@@ -70,9 +70,9 @@ export function TrashPage(props: { plan: () => Plan; lore: () => unknown; onExit
       </View>
       <Scroll class="flex-1" contentClass="items-center">
         <View class={`${column} pb-12`}>
-          <Text class={`${type.title} text-fg`}>回收站</Text>
+          <Text class={`${type.title} text-foreground`}>回收站</Text>
           <If when={empty()}>
-            <Text class={`mt-4 ${type.ui} text-fg2`}>回收站是空的</Text>
+            <Text class={`mt-4 ${type.ui} text-muted-foreground`}>回收站是空的</Text>
           </If>
           <If when={left().chapters.length > 0}>
             <Section title="章">
