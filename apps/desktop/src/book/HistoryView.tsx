@@ -4,7 +4,9 @@ import { Button as Press } from "nsh/base";
 import { call, watch } from "../client.ts";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft } from "@/lib/ui/icons";
-import { chapterLabel, chineseNumber, dayLabel, deltaLabel, timeLabel } from "./format.ts";
+import { chapterLabel, dayLabel, deltaLabel, timeLabel } from "./format.ts";
+import { column, paragraph, row, type } from "../look.ts";
+import { markedParagraphs } from "./paragraphs.ts";
 
 export interface HistoryViewProps {
   chapter: PlanChapter;
@@ -12,39 +14,38 @@ export interface HistoryViewProps {
   toast: (text: string, action?: { label: string; run: () => void }) => void;
 }
 
-/** A version's place in the list: its day and time, who changed it (not the writer) and the words it added. */
+/** A version's place in the list: its time, then whether it is the current one, who changed it (not the writer) and
+ * the words it added. */
 function VersionRow(props: { version: Version; current: boolean; selected: boolean; onSelect: () => void }) {
   const by = () =>
     [props.current ? "当前" : "", props.version.author ?? "", deltaLabel(props.version.delta)].filter((s) => s !== "").join(" · ");
   return (
-    <Press
-      testID={`version-${props.version.id}`}
-      onPress={props.onSelect}
-      class={`mx-2 mb-px flex-row items-baseline gap-2.5 rounded-md px-2.5 py-[7px] hover:bg-accent/60 ${props.selected ? "bg-accent" : ""}`}
-    >
-      <Text class={`text-[13px] tabular-nums ${props.current && !props.selected ? "text-muted-foreground" : "text-foreground"} ${props.selected ? "font-medium" : ""}`}>
-        {timeLabel(new Date(props.version.at))}
-      </Text>
-      <View class="flex-1" />
-      <Text class="text-xs text-muted-foreground">{by()}</Text>
+    <Press testID={`version-${props.version.id}`} onPress={props.onSelect} class={`${row(props.selected)} mb-0.5`}>
+      <Text class={`flex-1 ${type.ui} tabular-nums text-fg`}>{timeLabel(new Date(props.version.at))}</Text>
+      <Text class={`${type.meta} text-fg3`}>{by()}</Text>
     </Press>
   );
 }
 
-/** The text of a version with what it changed marked: what it added on a tint, what it took out struck through. */
+/** The text of a version with what it changed marked: what it added on a faint blue, what it took out struck through
+ * and faint. */
 function Marked(props: { segments: ReadonlyArray<DiffSegment> }) {
   return (
-    <Text class="text-base leading-[30px] text-foreground">
-      {props.segments.map((s) =>
-        s.kind === "same" ? (
-          <Text>{s.text}</Text>
-        ) : s.kind === "added" ? (
-          <Text class="rounded-sm bg-primary/10">{s.text}</Text>
-        ) : (
-          <Text class="text-muted-foreground line-through">{s.text}</Text>
-        ),
-      )}
-    </Text>
+    <>
+      {markedParagraphs(props.segments).map((segments) => (
+        <Text class={`${type.prose} ${paragraph} text-fg`}>
+          {segments.map((s) =>
+            s.kind === "same" ? (
+              <Text>{s.text}</Text>
+            ) : s.kind === "added" ? (
+              <Text class="bg-ins">{s.text}</Text>
+            ) : (
+              <Text class="text-fg3 line-through">{s.text}</Text>
+            ),
+          )}
+        </Text>
+      ))}
+    </>
   );
 }
 
@@ -111,50 +112,56 @@ export function HistoryView(props: HistoryViewProps) {
   return (
     <View testID="history" class="flex-1 flex-row">
       <View class="flex-1">
-        <View desktop={{ windowDrag: true }} class="h-11 flex-row items-center gap-2 px-4">
-          <Button variant="ghost" size="sm" icon={ChevronLeft} onPress={props.onExit} testID="history-exit">
-            回到正文
-          </Button>
-          <View class="flex-1" />
-          <If when={selected()}>
-            {(v) => (
-              <Text class="text-xs text-muted-foreground">
-                {dayLabel(new Date(v().at), new Date())} {timeLabel(new Date(v().at))} · 只读
-              </Text>
-            )}
-          </If>
-          <Button size="sm" testID="history-restore" disabled={selected() === undefined || selected()?.id === versions()?.[0]?.id} onPress={restore}>
-            恢复这一版
-          </Button>
+        <View desktop={{ windowDrag: true }} class="h-(--h-bar) items-center">
+          <View class="w-(--w-col) flex-1 flex-row items-center gap-3">
+            <Button variant="ghost" size="sm" icon={ChevronLeft} onPress={props.onExit} testID="history-exit" class="-ml-3">
+              回到正文
+            </Button>
+            <View class="flex-1" />
+            <If when={selected()}>
+              {(v) => (
+                <Text class={`${type.ui} text-fg2`}>
+                  {dayLabel(new Date(v().at), new Date())} {timeLabel(new Date(v().at))} 的版本 · 只读
+                </Text>
+              )}
+            </If>
+            <Button
+              variant="outline"
+              size="sm"
+              testID="history-restore"
+              disabled={selected() === undefined || selected()?.id === versions()?.[0]?.id}
+              onPress={restore}
+            >
+              恢复这一版
+            </Button>
+          </View>
         </View>
         <Scroll class="flex-1" contentClass="items-center">
-          <View class="w-[600px] pb-24 pt-1">
+          <View class={`${column} pb-24`}>
             <If when={shown()}>
               {(v) => (
                 <>
-                  <Text class="mb-2 text-2xl font-semibold text-foreground">
-                    {chapterLabel({ number: props.chapter.number, title: v().title })}
-                  </Text>
+                  <Text class={`${type.heading} text-fg`}>{chapterLabel({ number: props.chapter.number, title: v().title })}</Text>
                   <If when={v().outline}>
-                    <Text class="mb-8 text-[13px] leading-5 text-muted-foreground">{v().outline}</Text>
+                    <Text class={`mt-2 ${type.ui} text-fg2`}>{v().outline}</Text>
                   </If>
-                  <Marked segments={v().marks} />
+                  <View class="mt-8">
+                    <Marked segments={v().marks} />
+                  </View>
                 </>
               )}
             </If>
           </View>
         </Scroll>
       </View>
-      <View class="w-[260px] border-l border-border bg-sidebar">
-        <View desktop={{ windowDrag: true }} class="h-11 justify-center px-4">
-          <Text class="text-[13px] font-semibold text-sidebar-foreground">
-            {props.chapter.number === null ? "番外" : `第${chineseNumber(props.chapter.number)}章`} 的历史
-          </Text>
+      <View class="w-(--w-side) border-l border-line bg-side">
+        <View desktop={{ windowDrag: true }} class="h-(--h-bar) justify-center px-5">
+          <Text class={`${type.ui} font-medium text-fg`}>历史</Text>
         </View>
-        <Scroll class="flex-1">
-          {days().map((group) => (
+        <Scroll class="flex-1" contentClass="px-2 pb-4">
+          {days().map((group, i) => (
             <View>
-              <Text class="px-[18px] pb-1.5 pt-3.5 text-xs text-muted-foreground">{group.day}</Text>
+              <Text class={`px-3 pb-1 ${i === 0 ? "pt-1" : "pt-4"} ${type.meta} text-fg3`}>{group.day}</Text>
               {group.versions.map((version) => (
                 <VersionRow
                   version={version}

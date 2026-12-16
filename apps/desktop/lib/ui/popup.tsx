@@ -3,7 +3,7 @@
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { JSX, MotionSpec, StyleProp, TextStyle, ViewStyle } from "nsh";
-import { createMotion, platform, reduceMotion, View } from "nsh";
+import { createMotion, platform, reduceMotion, token, View } from "nsh";
 
 import {
   colors,
@@ -33,12 +33,13 @@ export interface DialogTextLook {
   rest: TextStyle | undefined;
 }
 
-/** A card dialog's title: NSH Gallery's 17 points with a pointer, 20 on a touch screen, in the title role. */
+/** A card dialog's title: the title role at medium weight. */
 export function dialogTitle(): DialogTextLook {
   return lookClasses({
-    // density: NSH Gallery's card title, 17 with a pointer and 20 on touch; no type role has either.
-    fontSize: platform.desktop ? 17 : 20,
-    fontWeight: font.weight("title"),
+    // bunsho: Vega's dialog title, the title role at medium weight.
+    fontSize: font.size("title"),
+    lineHeight: font.lineHeight("title"),
+    fontWeight: font.weight("label"),
     color: colors.foreground,
   });
 }
@@ -46,9 +47,10 @@ export function dialogTitle(): DialogTextLook {
 /** A card dialog's text under its title: the body role in the muted colour. */
 export function dialogText(): DialogTextLook {
   return lookClasses({
-    fontSize: font.size("body"),
-    lineHeight: font.lineHeight("body"),
-    color: colors.mutedForeground,
+    // bunsho: the design's dialog text, 14 on 22 in the second grey.
+    fontSize: font.size("label"),
+    lineHeight: 22,
+    color: token("fg2"),
   });
 }
 
@@ -58,7 +60,8 @@ export function dialogText(): DialogTextLook {
  * it as the overlay's `backdropStyle`.
  */
 export function backdrop(): ViewStyle {
-  return { backgroundColor: colors.scrim };
+  // bunsho: the scrim is theme.json's, lighter in the light appearance than in the dark.
+  return { backgroundColor: token("scrim") };
 }
 
 /** The side of its trigger a popup is on. */

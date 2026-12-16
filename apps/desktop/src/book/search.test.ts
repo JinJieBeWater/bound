@@ -17,9 +17,9 @@ test("names where a hit is", () => {
   expect(placeOf(plan, [{ id: "l1", name: "陆衡", category: "", aliases: [] }], "l1")).toEqual({ kind: "lore", label: "陆衡" });
 });
 
-test("groups text hits by chapter, leaving out titles and outlines", () => {
-  const groups = hitsByChapter(plan, [hit("c1", "text"), hit("c1", "outline"), hit("c2", "text"), hit("c1", "text", 3)]);
-  expect(groups.map((g) => [g.label, g.hits.length])).toEqual([["第一章 告示", 2], ["第二章 画像", 1]]);
+test("groups text hits by chapter in the book's order, leaving out titles and outlines", () => {
+  const groups = hitsByChapter(plan, [hit("c2", "text"), hit("c1", "text", 3), hit("c1", "outline"), hit("c1", "text")]);
+  expect(groups.map((g) => [g.label, g.hits.map((h) => h.line)])).toEqual([["第一章 告示", [0, 3]], ["第二章 画像", [0]]]);
 });
 
 test("turns a line and column into an offset", () => {

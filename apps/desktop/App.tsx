@@ -106,7 +106,15 @@ function App() {
 
   return (
     <>
-      <Window id="shelf" title="书架" open={shelfOpen()} onOpenChange={(e) => shelfOpen.set(e.open)} defaultSize={{ width: 1040, height: 720 }} restoreBounds>
+      <Window
+        id="shelf"
+        title="书架"
+        open={shelfOpen()}
+        onOpenChange={(e) => shelfOpen.set(e.open)}
+        defaultSize={{ width: 1280, height: 800 }}
+        titleBar={{ style: "hidden" }}
+        restoreBounds
+      >
         <If when={ready()} else={<Status text={failure() || (slow() ? "正在启动…" : "")} />}>
           <Shelf onOpen={openBook} onTrashed={trashed} creating={creating} setCreating={creating.set} choosing={choosing} setChoosing={choosing.set} />
         </If>
@@ -154,8 +162,8 @@ function App() {
 
 function Status(props: { text: string }) {
   return (
-    <View class="flex-1 items-center justify-center bg-background">
-      <Text testID="status" class="text-sm text-muted-foreground">
+    <View class="flex-1 items-center justify-center bg-page">
+      <Text testID="status" class="text-(length:--text-ui) text-fg2">
         {props.text}
       </Text>
     </View>

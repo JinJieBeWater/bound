@@ -1,14 +1,14 @@
 import type { LoreEntry, Plan, SearchHit } from "@bunsho/contracts";
-import { computed, effect, keymap, Overlay, signal, Text, View } from "nsh";
+import { computed, effect, keymap, Overlay, signal, Text, token, View } from "nsh";
 import { Button as Press, type CommandItem } from "nsh/base";
+import { Button } from "@/components/ui/button";
 import { Command } from "@/components/ui/command";
-import { FileText, List, TextQuote } from "@/components/icons";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
-import { Icon, Search, type IconSource } from "@/lib/ui/icons";
-import { colors } from "@/lib/ui/theme";
+import { Icon, type IconSource } from "@/lib/ui/icons";
 import { call } from "../client.ts";
-import { hitsByChapter, markHits, placeOf } from "./search.ts";
+import { row, type } from "../look.ts";
+import { byChapterOrder, hitsByChapter, markHits, placeOf } from "./search.ts";
 
 export interface PaletteCommand {
   id: string;
@@ -18,13 +18,11 @@ export interface PaletteCommand {
   run: () => void;
 }
 
-/** A snippet with the words that match `query` marked (T3 Code's `mark`: the primary color, faint). */
+/** A snippet with the words that match `query` in the main grey, medium: no colour, blue is kept for four other uses. */
 export function Marked(props: { text: string; query: string; class: string }) {
   return (
     <Text class={props.class}>
-      {markHits(props.text, props.query).map((part) =>
-        part.hit ? <Text class="rounded-sm bg-primary/18 text-foreground">{part.text}</Text> : part.text,
-      )}
+      {markHits(props.text, props.query).map((part) => (part.hit ? <Text class="font-medium text-fg">{part.text}</Text> : part.text))}
     </Text>
   );
 }
@@ -54,8 +52,8 @@ export function SearchPalette(props: SearchPaletteProps) {
     if (q.trim() === "") return hits.set([]);
     timer = setTimeout(() => void call((c) => c.Search({ query: q })).then((found) => query() === q && hits.set(found)), 150);
   });
-  // Each hit's place, worked out once per search: the rows are read for every row drawn.
-  const placed = computed(() => hits().map((hit) => ({ hit, place: placeOf(props.plan, props.lore, hit.doc) })));
+  // Each hit's place, worked out once per search, in the book's order: the rows are read for every row drawn.
+  const placed = computed(() => byChapterOrder(props.plan, hits()).map((hit) => ({ hit, place: placeOf(props.plan, props.lore, hit.doc) })));
   const textHits = computed(() => placed().filter(({ hit, place }) => hit.part === "text" && place.kind === "chapter").map(({ hit }) => hit));
   const listAll = () => {
     props.onListAll(query(), hits());
@@ -65,48 +63,58 @@ export function SearchPalette(props: SearchPaletteProps) {
 
   // Rows by id: what each draws and what choosing it does.
   const rows = computed(() => {
-    const out = new Map<string, { item: CommandItem; icon: IconSource; marked?: boolean; detail?: string; meta?: string; run: () => void }>();
+    const out = new Map<string, { item: CommandItem; icon?: IconSource; detail?: string; meta?: string; quote?: boolean; run: () => void }>();
     const q = query().trim();
-    for (const command of props.commands) {
-      if (q !== "" && !command.label.includes(q)) continue;
-      out.set(`cmd:${command.id}`, { item: { id: `cmd:${command.id}`, label: command.label, group: "命令", shortcut: command.shortcut }, icon: command.icon, run: command.run });
-    }
+    const jump = (hit: SearchHit) => () => props.onJump(hit, q.length);
     const seen = new Set<string>();
     const textCount = textHits().length;
     for (const { hit, place } of placed()) {
       if (hit.part !== "text" && place.kind === "chapter") {
         if (seen.has(hit.doc)) continue;
         seen.add(hit.doc);
-        out.set(`ch:${hit.doc}`, { item: { id: `ch:${hit.doc}`, label: place.label, group: "章节" }, icon: FileText, detail: hit.snippet, run: () => props.onJump(hit, query().trim().length) });
+        out.set(`ch:${hit.doc}`, { item: { id: `ch:${hit.doc}`, label: place.label, group: "章" }, detail: hit.snippet, run: jump(hit) });
       } else if (place.kind === "chapter") {
         const id = `tx:${hit.doc}:${hit.line}:${hit.column}`;
-        out.set(id, { item: { id, label: hit.snippet, group: `正文 · ${textCount} 处` }, icon: TextQuote, marked: true, meta: place.label, run: () => props.onJump(hit, query().trim().length) });
+        out.set(id, { item: { id, label: hit.snippet, group: `正文 · ${textCount} 处` }, quote: true, meta: place.label, run: jump(hit) });
       } else {
         const id = `ot:${hit.doc}:${hit.part}:${hit.line}:${hit.column}`;
-        out.set(id, { item: { id, label: hit.snippet, group: place.kind === "lore" ? "设定" : "卷与总纲" }, icon: TextQuote, marked: true, meta: place.label, run: () => props.onJump(hit, query().trim().length) });
+        out.set(id, { item: { id, label: hit.snippet, group: place.kind === "lore" ? "设定" : "卷与总纲" }, quote: true, meta: place.label, run: jump(hit) });
       }
     }
-    // The palette shows a group's items together: order them 章节, 正文, 卷与总纲, 设定, then the commands.
-    const order = ["章节", "正文", "卷与总纲", "设定", "命令", ""];
-    const rank = (group: string | null | undefined) => order.findIndex((g) => (group ?? "").startsWith(g) && (g !== "" || group === ""));
-    const sorted = new Map([...out].sort(([, a], [, b]) => rank(a.item.group) - rank(b.item.group)));
-    out.clear();
-    for (const [id, row] of sorted) out.set(id, row);
-    if (textCount > 1) {
-      out.set("list-all", { item: { id: "list-all", label: `在侧栏列出全部 ${textCount} 处`, group: "", shortcut: "shift+enter" }, icon: List, run: listAll });
+    for (const command of props.commands) {
+      if (q !== "" && !command.label.includes(q)) continue;
+      out.set(`cmd:${command.id}`, { item: { id: `cmd:${command.id}`, label: command.label, group: "命令", shortcut: command.shortcut }, icon: command.icon, run: command.run });
     }
-    return out;
+    // The palette shows a group's items together: 章, 正文, 卷与总纲, 设定, then the commands.
+    const order = ["章", "正文", "卷与总纲", "设定", "命令"];
+    const rank = (group: string | null | undefined) => order.findIndex((g) => (group ?? "").startsWith(g));
+    const sorted = [...out].sort(([, a], [, b]) => rank(a.item.group) - rank(b.item.group));
+    const all = new Map(sorted);
+    if (textCount > 1) {
+      all.set("list-all", { item: { id: "list-all", label: `在侧栏列出正文全部 ${textCount} 处`, group: "", shortcut: "shift+enter" }, run: listAll });
+    }
+    return all;
   });
 
   return (
-    <Overlay onCancel={props.onClose} onPressOutside={props.onClose} class="absolute inset-0 items-center bg-black/32 pt-24">
-      <View testID="palette" class="w-[560px] overflow-hidden rounded-xl shadow-lg">
+    <Overlay onCancel={props.onClose} onPressOutside={props.onClose} class="absolute inset-0 items-center bg-scrim pt-[88px]">
+      <View testID="palette" class="w-[576px] rounded-(--radius-lg) shadow-lg">
         <Command
           autoFocus
           filterable={false}
           query={query()}
           onQueryChange={(e) => query.set(e.query)}
-          placeholder="搜索章节、正文、设定，或输入命令"
+          placeholder="搜索章、正文、设定，或输入命令"
+          searchPrefix={null}
+          // The query, the group names and the rows' text share one left edge: 20 in from the frame.
+          style={{ padding: 8, borderRadius: token("radius-lg") }}
+          searchBarStyle={{ borderBottomWidth: 0, paddingHorizontal: 12 }}
+          searchStyle={{ height: token("h-ctl") }}
+          listClass="max-h-[440px]"
+          listStyle={{ paddingHorizontal: 0, paddingVertical: 0 }}
+          itemStyle={{ borderRadius: token("radius"), minHeight: token("h-ctl"), paddingHorizontal: 12, paddingVertical: 8 }}
+          groupClass="px-3 pb-1 pt-4"
+          renderGroup={(group) => <Text class={`${type.meta} text-fg3`}>{group.heading}</Text>}
           items={[...rows().values()].map((r) => r.item)}
           onSelect={(id) => {
             const row = rows().get(id);
@@ -115,24 +123,25 @@ export function SearchPalette(props: SearchPaletteProps) {
             row.run();
           }}
           onCancel={props.onClose}
-          listClass="max-h-[420px]"
           renderItem={(entry) => {
             const row = rows().get(entry.id);
             return (
-              <View testID={`palette-${entry.id}`} class="flex-1 flex-row items-center gap-2">
-                <Icon icon={row?.icon ?? Search} size={16} tint={colors.mutedForeground} />
-                <View class="flex-1">
-                  {row?.marked ? (
-                    <Marked text={entry.label} query={query()} class="line-clamp-1 text-sm text-foreground" />
+              <View testID={`palette-${entry.id}`} class={`flex-1 flex-row items-center gap-1.5 ${entry.id === "list-all" ? "mt-1" : ""}`}>
+                <If when={row?.icon}>{(icon) => <Icon icon={icon()} size={14} tint={token("fg3")} />}</If>
+                <View class="min-w-0 flex-1">
+                  {row?.quote ? (
+                    <Marked text={entry.label} query={query()} class={`line-clamp-1 ${type.ui} text-fg2`} />
+                  ) : row?.detail !== undefined ? (
+                    <Marked text={entry.label} query={query()} class={`line-clamp-1 ${type.ui} text-fg`} />
                   ) : (
-                    <Text class="line-clamp-1 text-sm text-foreground">{entry.label}</Text>
+                    <Text class={`line-clamp-1 ${type.ui} text-fg`}>{entry.label}</Text>
                   )}
                   <If when={row?.detail}>
-                    <Marked text={row?.detail ?? ""} query={query()} class="line-clamp-1 text-xs text-muted-foreground" />
+                    <Marked text={row?.detail ?? ""} query={query()} class={`mt-0.5 line-clamp-1 ${type.note} text-fg2`} />
                   </If>
                 </View>
                 <If when={row?.meta}>
-                  <Text class="text-xs text-muted-foreground">{row?.meta}</Text>
+                  <Text class={`${type.meta} text-fg3`}>{row?.meta}</Text>
                 </If>
                 <If when={entry.shortcut}>
                   <Kbd>{shortcutLabel(entry.shortcut!)}</Kbd>
@@ -140,26 +149,7 @@ export function SearchPalette(props: SearchPaletteProps) {
               </View>
             );
           }}
-          empty={
-            <Text class="px-4 py-6 text-center text-sm text-muted-foreground">{query().trim() === "" ? "输入要找的字" : "没有找到"}</Text>
-          }
-          footer={
-            <View class="h-10 flex-row items-center gap-4 border-t border-border px-4">
-              <View class="flex-row items-center gap-1">
-                <Kbd>↑</Kbd>
-                <Kbd>↓</Kbd>
-                <Text class="text-xs text-muted-foreground">选择</Text>
-              </View>
-              <View class="flex-row items-center gap-1">
-                <Kbd>Enter</Kbd>
-                <Text class="text-xs text-muted-foreground">打开</Text>
-              </View>
-              <View class="flex-row items-center gap-1">
-                <Kbd>Esc</Kbd>
-                <Text class="text-xs text-muted-foreground">关闭</Text>
-              </View>
-            </View>
-          }
+          empty={<Text class={`px-3 py-4 ${type.ui} text-fg2`}>{`没有找到「${query().trim()}」`}</Text>}
         />
       </View>
     </Overlay>
@@ -194,33 +184,37 @@ export function SearchResults(props: {
   const total = () => groups().reduce((n, g) => n + g.hits.length, 0);
   const keyOf = (hit: SearchHit) => `${hit.doc}:${hit.line}:${hit.column}`;
   return (
-    <View testID="search-results" class="px-2">
-      <View class="flex-row items-center justify-between px-2 pb-2">
-        <Text class="text-[15px] font-semibold text-sidebar-foreground">搜索全书</Text>
-        <View class="flex-row items-center gap-1.5">
-          <Kbd>Esc</Kbd>
-          <Text class="text-xs text-muted-foreground">回到目录</Text>
-        </View>
+    <View testID="search-results">
+      <View class={row()}>
+        <Text class={`flex-1 ${type.ui} font-medium text-fg`}>搜索全书</Text>
+        <Button variant="ghost" size="sm" onPress={props.onBack} testID="search-back" class="-my-2 -mr-2">
+          <View class="flex-row items-center gap-1.5">
+            <Text class={`${type.ui} text-fg2`}>回到目录</Text>
+            <Kbd>Esc</Kbd>
+          </View>
+        </Button>
       </View>
-      <View class="mx-1 mb-1.5 h-8 flex-row items-center gap-2 rounded-lg border border-input bg-popover px-2.5 shadow-xs">
-        <Icon icon={Search} size={16} tint={colors.mutedForeground} />
-        <Input testID="search-query" variant="ghost" value={query()} onValueChange={search} class="flex-1" />
-        <Text class="text-xs tabular-nums text-muted-foreground">{total()} 处</Text>
+      <View class="mt-1 justify-center">
+        <Input testID="search-query" value={query()} onValueChange={search} class={total() > 0 ? "pr-14" : ""} />
+        <If when={total() > 0}>
+          <Text class={`absolute right-3 ${type.meta} text-fg3`}>{total()} 处</Text>
+        </If>
       </View>
+      <If when={query().trim() !== "" && total() === 0}>
+        <Text class={`px-3 py-4 ${type.ui} text-fg2`}>{`没有找到「${query().trim()}」`}</Text>
+      </If>
       {groups().map((group) => (
         <View>
-          <View class="flex-row items-center justify-between px-2.5 pb-1 pt-3">
-            <Text class="text-xs text-muted-foreground">{group.label}</Text>
-          </View>
+          <Text class={`px-3 pb-1 pt-4 ${type.meta} text-fg3`}>{group.label}</Text>
           {group.hits.map((hit) => (
             <Press
               onPress={() => {
                 chosen.set(keyOf(hit));
                 props.onJump(hit, query().trim().length);
               }}
-              class={`mb-px rounded-md px-2.5 py-[7px] hover:bg-sidebar-accent/60 ${chosen() === keyOf(hit) ? "bg-sidebar-accent" : ""}`}
+              class={`${row(chosen() === keyOf(hit))} mb-0.5 items-start`}
             >
-              <Marked text={hit.snippet} query={query()} class="line-clamp-2 text-[13px] leading-5 text-sidebar-foreground" />
+              <Marked text={hit.snippet} query={query()} class={`line-clamp-2 min-w-0 flex-1 ${type.ui} text-fg2`} />
             </Press>
           ))}
         </View>

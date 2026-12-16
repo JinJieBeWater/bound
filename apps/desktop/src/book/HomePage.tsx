@@ -5,35 +5,31 @@ import { call } from "../client.ts";
 import { useText } from "./ChapterEditor.tsx";
 import { chineseNumber } from "./format.ts";
 import { debounced } from "./textSync.ts";
+import { column, type } from "../look.ts";
+import { Prose } from "./Prose.tsx";
 
 function VolumeSection(props: { volume: PlanVolume }) {
   const title = useText(props.volume.id, "title");
   const outline = useText(props.volume.id, "outline");
   return (
     <View class="mt-8">
-      <View class="mb-1.5 flex-row items-baseline gap-1">
+      <View class="mb-2 flex-row items-baseline gap-1">
         <If when={props.volume.number}>
-          {(n) => <Text class="text-[15px] font-semibold text-foreground">第{chineseNumber(n())}卷 · </Text>}
+          {(n) => <Text class={`${type.section} text-fg`}>第{chineseNumber(n())}卷</Text>}
         </If>
         <Input
           value={title.value() ?? ""}
           placeholder="卷名"
           onChange={(e) => title.edit(e.value)}
-          class="flex-1 border-0 bg-transparent p-0 text-[15px] font-semibold text-foreground"
+          class={`flex-1 border-0 bg-transparent p-0 ${type.section} text-fg placeholder:text-fg3`}
         />
       </View>
-      <Input
-        multiline
-        value={outline.value() ?? ""}
-        placeholder="卷纲"
-        onChange={(e) => outline.edit(e.value)}
-        class="border-0 bg-transparent p-0 text-[15px] leading-7 text-muted-foreground"
-      />
+      <Prose text={outline} placeholder="卷纲" />
     </View>
   );
 }
 
-/** The book's home: its title, the synopsis, and each volume's title and outline, all written in place. */
+/** The book's home, laid out as a chapter is: its title, the synopsis, and each volume's title and outline. */
 export function HomePage(props: { plan: Plan }) {
   const synopsis = useText(SYNOPSIS, "text");
   const title = signal(props.plan.title);
@@ -44,25 +40,17 @@ export function HomePage(props: { plan: Plan }) {
   };
   return (
     <View class="flex-1">
-      <View desktop={{ windowDrag: true }} class="h-11" />
+      <View desktop={{ windowDrag: true }} class="h-(--h-bar)" />
       <Scroll class="flex-1" contentClass="items-center">
-        <View testID="home" class="w-[600px] pb-24 pt-11">
+        <View testID="home" class={`${column} pb-24`}>
           <Input
             testID="home-title"
             value={title()}
             placeholder="书名"
             onChange={(e) => rename(e.value)}
-            class="mb-1.5 border-0 bg-transparent p-0 text-[30px] font-semibold text-foreground"
+            class={`mb-6 border-0 bg-transparent p-0 ${type.heading} text-fg placeholder:text-fg3`}
           />
-          <Text class="mb-1.5 text-xs text-muted-foreground">总纲</Text>
-          <Input
-            testID="home-synopsis"
-            multiline
-            value={synopsis.value() ?? ""}
-            placeholder="这本书讲什么，怎么收尾"
-            onChange={(e) => synopsis.edit(e.value)}
-            class="border-0 bg-transparent p-0 text-[17px] leading-8 text-foreground"
-          />
+          <Prose testID="home-synopsis" text={synopsis} placeholder="总纲" />
           {/* As in the table of contents, a book of one volume shows no volumes. */}
           <If when={props.plan.volumes.length > 1}>
             <Each of={props.plan.volumes} key={(v) => v.id}>

@@ -14,10 +14,17 @@ export function placeOf(plan: Plan, lore: ReadonlyArray<LoreEntry>, doc: string)
   return { kind: "lore", label: entry?.name || "设定" };
 }
 
+/** The hits in the book's order: by chapter, then where in it; hits outside chapters after them, as they came. */
+export function byChapterOrder(plan: Plan, hits: ReadonlyArray<SearchHit>): SearchHit[] {
+  const order = new Map(plan.volumes.flatMap((v) => v.chapters).map((c, i) => [c.id, i]));
+  const rank = (hit: SearchHit) => order.get(hit.doc) ?? Infinity;
+  return [...hits].sort((a, b) => rank(a) - rank(b) || (rank(a) === Infinity ? 0 : a.line - b.line || a.column - b.column));
+}
+
 /** The hits in the text of chapters, by chapter in book order: what the sidebar lists. */
 export function hitsByChapter(plan: Plan, hits: ReadonlyArray<SearchHit>) {
   const groups: Array<{ chapter: string; label: string; hits: SearchHit[] }> = [];
-  for (const hit of hits) {
+  for (const hit of byChapterOrder(plan, hits)) {
     if (hit.part !== "text") continue;
     const place = placeOf(plan, [], hit.doc);
     if (place.kind !== "chapter") continue;

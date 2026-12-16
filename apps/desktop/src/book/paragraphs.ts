@@ -36,3 +36,15 @@ export function offsetOf(text: string, position: number): number {
   }
   return text.length;
 }
+
+/** A compared text's segments as paragraphs, one per line: a segment over a line break goes on in the next one. */
+export function markedParagraphs<S extends { readonly text: string }>(segments: ReadonlyArray<S>): S[][] {
+  const paragraphs: S[][] = [[]];
+  for (const segment of segments) {
+    segment.text.split("\n").forEach((text, i) => {
+      if (i > 0) paragraphs.push([]);
+      if (text !== "") paragraphs.at(-1)!.push({ ...segment, text });
+    });
+  }
+  return paragraphs;
+}

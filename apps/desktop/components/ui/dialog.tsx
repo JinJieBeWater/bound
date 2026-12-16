@@ -360,7 +360,8 @@ export function DialogHeader(props: DialogHeaderProps) {
       classList={props.classList}
       style={[{ flexDirection: "row", alignItems: "flex-start", gap: 8 }, props.style ?? null]}
     >
-      <View style={{ flexGrow: 1, flexShrink: 1, gap: 2 }}>{props.children}</View>
+      {/* bunsho: Vega's 8 between the title and its text. */}
+      <View style={{ flexGrow: 1, flexShrink: 1, gap: 8 }}>{props.children}</View>
       {props.action ?? null}
     </View>,
   );
@@ -445,26 +446,13 @@ export function DialogFooter(props: DialogFooterProps) {
   const [, rest] = split(props, ["children", "class", "classList", "style"]);
   cleanup(() => ctx.setFooter(null));
   ctx.setFooter(
-    // bunsho: T3 Code's DialogFooter, a band across the card's foot over a line, a shade darker than the card.
     <View
       {...rest}
-      class={joinClass("border-t border-line bg-muted/72", props.class)}
+      class={props.class}
       classList={props.classList}
       style={[
-        {
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 8,
-          marginTop: 4,
-          marginHorizontal: -20,
-          marginBottom: -20,
-          paddingHorizontal: 20,
-          paddingVertical: 14,
-          justifyContent: pointer ? "flex-end" : undefined,
-          ...rounded(shape.modal),
-          borderTopLeftRadius: 0,
-          borderTopRightRadius: 0,
-        },
+        // bunsho: Vega's footer, no band: the actions 24 under the text (the card's 12 and 12 more).
+        { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 12, justifyContent: pointer ? "flex-end" : undefined },
         props.style ?? null,
       ]}
     >
@@ -532,7 +520,8 @@ function dialogCard(): ViewStyle {
     borderWidth: terminal
       ? stroke.hairline
       : surfaceBorderWidth(typeof edge === "string" ? edge : undefined),
-    padding: 20,
+    // bunsho: Vega's dialog padding.
+    padding: 24,
     gap: 12,
     ...(modal ?? {}),
     ...(terminal ? { borderColor: colors.border } : null),

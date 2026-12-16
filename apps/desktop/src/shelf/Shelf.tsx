@@ -1,5 +1,5 @@
 import type { RecentBook } from "@bunsho/contracts";
-import { effect, resource, Scroll, signal, Text, untracked, View } from "nsh";
+import { effect, resource, Scroll, signal, Text, token, untracked, View } from "nsh";
 import { Button as Press } from "nsh/base";
 import { Menu } from "nsh/desktop";
 import { call } from "../client.ts";
@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { createToaster } from "@/components/ui/toast";
+import { Icon, Plus } from "@/lib/ui/icons";
+import { type } from "../look.ts";
 
 export interface ShelfProps {
   /** Open the book at `path` in the book window. */
@@ -21,7 +23,18 @@ export interface ShelfProps {
   setChoosing: (on: boolean) => void;
 }
 
-/** A cover: grey, the title set top to bottom, as shadcn's Avatar fallback is a muted square with text. */
+/** The characters of a title in columns of at most `rows`, read top to bottom, right to left. */
+export function titleColumns(title: string, rows: number): string[][] {
+  const chars = [...title];
+  const columns: string[][] = [];
+  for (let at = 0; at < chars.length; at += rows) columns.push(chars.slice(at, at + rows));
+  return columns;
+}
+
+/**
+ * A cover: grey, the title set top to bottom in Songti from its top right, as shadcn's Avatar fallback is a muted
+ * square with text. A book whose file is gone fades and says 找不到; its menu can take it off the shelf.
+ */
 function Cover(props: { book: RecentBook; onOpen: () => void; onTrash: () => void; onChanged: () => void }) {
   const menu = () =>
     Menu.popup([
@@ -32,26 +45,25 @@ function Cover(props: { book: RecentBook; onOpen: () => void; onTrash: () => voi
         : { label: "移到废纸篓", onSelect: props.onTrash },
     ]);
   return (
-    <View class="w-[160px]">
-      <Press
-        testID={`cover-${props.book.title}`}
-        disabled={props.book.missing}
-        onPress={props.onOpen}
-        onContextMenu={menu}
-        class="aspect-[3/4] items-end rounded-l-[3px] rounded-r-lg border border-border bg-muted p-3.5 shadow-md hover:-translate-y-[3px] hover:shadow-lg disabled:opacity-60"
-      >
-        <View class="absolute inset-y-0 left-0 w-1 rounded-l-[3px] bg-black/5" />
-        <View class="items-center">
-          {[...props.book.title].map((ch) => (
-            <Text class="text-2xl font-semibold leading-tight text-foreground">{ch}</Text>
+    <Press
+      testID={`cover-${props.book.title}`}
+      accessibilityLabel={props.book.title}
+      disabled={props.book.missing}
+      onPress={props.onOpen}
+      onContextMenu={menu}
+      class="aspect-[3/4] w-(--w-cover) flex-row-reverse gap-1 rounded-(--radius) border border-line bg-book p-5 shadow-sm"
+    >
+      {titleColumns(props.book.title || "未命名", 8).map((column) => (
+        <View class={props.book.missing ? "opacity-35" : ""}>
+          {column.map((ch) => (
+            <Text class="font-serif text-(length:--text-prose) leading-[24px] font-semibold text-fg">{ch}</Text>
           ))}
         </View>
-      </Press>
-      <Text class="mt-3 line-clamp-1 text-sm font-medium text-foreground">
-        {props.book.title}
-      </Text>
-      <Text class="mt-0.5 text-xs text-muted-foreground">{props.book.missing ? "找不到" : " "}</Text>
-    </View>
+      ))}
+      <If when={props.book.missing}>
+        <Text class={`absolute bottom-3.5 left-4 ${type.meta} text-fg2`}>找不到</Text>
+      </If>
+    </Press>
   );
 }
 
@@ -87,14 +99,14 @@ function NewBook(props: { open: boolean; onClose: () => void; onOpen: (path: str
         <View class="gap-3">
           <Input value={title()} placeholder="书名" onValueChange={title.set} onSubmit={create} autoFocus testID="new-title" />
           <If when={error()}>
-            <Text class="text-sm text-destructive">{error()}</Text>
+            <Text class={`${type.ui} text-danger`}>{error()}</Text>
           </If>
         </View>
         <DialogFooter>
-          <Button variant="outline" size="sm" onPress={props.onClose}>
+          <Button variant="outline" onPress={props.onClose}>
             取消
           </Button>
-          <Button size="sm" onPress={create} testID="create-book">
+          <Button onPress={create} testID="create-book">
             创建
           </Button>
         </DialogFooter>
@@ -102,6 +114,10 @@ function NewBook(props: { open: boolean; onClose: () => void; onOpen: (path: str
     </Dialog>
   );
 }
+
+/** A cover's width and the room between covers across: the theme's `w-cover` and the grid's `gap-x-12`. */
+const COVER = 176;
+const GAP = 48;
 
 const openFailure = (tag: string | undefined) =>
   tag === "NotABook" ? "这不是 bunsho 的书。" : tag === "BookInUse" ? "这本书正在别处打开。" : "打不开这本书。";
@@ -131,20 +147,24 @@ export function Shelf(props: ShelfProps) {
         show("打不开这本书。");
       });
   });
+  // As many columns as fit, the grid centred: the same room left and right.
+  const width = signal(0);
+  const columns = () => Math.max(1, Math.floor((width() - 64 + GAP) / (COVER + GAP)));
   return (
-    <View class="flex-1 bg-background">
+    <View class="flex-1 bg-page" onLayout={(e) => width.set(e.bounds.size.width)}>
+      <View desktop={{ windowDrag: true }} class="h-(--h-bar)" />
       <Scroll class="flex-1" contentClass="items-center">
-        <View class="w-[900px] flex-row flex-wrap gap-x-6 gap-y-8 py-10">
+        <View class="flex-row flex-wrap gap-x-12 gap-y-10 pb-11 pt-(--page-inset)" style={{ width: columns() * COVER + (columns() - 1) * GAP }}>
           {books().map((book) => (
             <Cover book={book} onOpen={() => open(book.path)} onTrash={() => trash(book.path)} onChanged={books.refetch} />
           ))}
           <Press
             testID="new-book"
             onPress={() => props.setCreating(true)}
-            class="aspect-[3/4] w-[160px] self-start items-center justify-center gap-2 rounded-l-[3px] rounded-r-lg border border-dashed border-border hover:bg-accent/50"
+            class="aspect-[3/4] w-(--w-cover) items-center justify-center gap-2 rounded-(--radius) border border-line hover:bg-hover"
           >
-            <Text class="text-2xl text-muted-foreground">+</Text>
-            <Text class="text-sm text-muted-foreground">新建书</Text>
+            <Icon icon={Plus} size={18} tint={token("fg3")} />
+            <Text class={`${type.ui} text-fg3`}>新建书</Text>
           </Press>
         </View>
       </Scroll>

@@ -103,15 +103,15 @@ function capStyle(): ViewStyle {
     // A key cap cannot grow: its name takes the capped system step, and the cap grows with it.
     height: capsuleHeight(side, BAR_TEXT_CAP),
     minWidth: side,
-    paddingHorizontal: 4,
+    // bunsho: the design's key cap, the theme's 4 corner (`radius-sm`), the current fill and no edge.
+    paddingHorizontal: 5,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     flexShrink: 0,
-    ...rounded(shape.control),
-    borderWidth: stroke.control,
-    borderColor: colors.line,
-    backgroundColor: token("muted"),
+    borderRadius: token("radius-sm"),
+    borderWidth: 0,
+    backgroundColor: token("chosen"),
   };
 }
 
@@ -120,6 +120,8 @@ function keyText(): TextStyle {
   return {
     fontSize: font.size("detail"),
     fontWeight: font.weight("label"),
+    // bunsho: the key's name in the second grey.
+    color: token("fg2"),
     numberOfLines: 1,
   };
 }

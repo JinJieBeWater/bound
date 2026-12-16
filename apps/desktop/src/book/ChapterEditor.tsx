@@ -4,6 +4,7 @@ import { baseKeymap, createRichEditor, history, Input, redo, RichEditor, undo, t
 import { call, watch } from "../client.ts";
 import { chineseNumber, groupDigits } from "./format.ts";
 import { docOf, offsetOf, positionOf, schema, textOf } from "./paragraphs.ts";
+import { column, paragraph, type } from "../look.ts";
 import { SelectionBar } from "./SelectionBar.tsx";
 import { TextSync } from "./textSync.ts";
 
@@ -62,9 +63,9 @@ export function ChapterEditor(props: ChapterEditorProps) {
   const outline = useText(props.chapter.id, "outline");
   const text = useText(props.chapter.id, "text");
   const height = signal(400);
-  // The selection in the text (offsets in it) and where it ends on the page, for the bar over it; typing hides the bar.
+  // The selection in the text (offsets in it) and its box on the page, for the bar over it; typing hides the bar.
   const selection = signal({ start: 0, end: 0 });
-  const caretAt = signal<Bounds | undefined>(undefined);
+  const selectionBox = signal<Bounds | undefined>(undefined);
   const barHidden = signal(false);
   const composing = signal(false);
   const selected = () => {
@@ -128,7 +129,7 @@ export function ChapterEditor(props: ChapterEditorProps) {
 
   return (
     <View class="flex-1">
-      <View desktop={{ windowDrag: true }} class="h-11" />
+      <View desktop={{ windowDrag: true }} class="h-(--h-bar)" />
       <Scroll
         ref={(node: ScrollRef) => (page = node)}
         onLayout={(e) => (viewport = e.bounds.size.height)}
@@ -136,9 +137,9 @@ export function ChapterEditor(props: ChapterEditorProps) {
         class="flex-1"
         contentClass="items-center"
       >
-        <View class="w-[600px] pb-24 pt-11">
-          <View class="mb-2 flex-row items-baseline gap-2">
-            <Text class="text-2xl font-semibold text-foreground">
+        <View class={`${column} pb-24`}>
+          <View class="flex-row items-baseline gap-2">
+            <Text class={`${type.heading} text-fg`}>
               {props.chapter.number === null ? "番外" : `第${chineseNumber(props.chapter.number)}章`}
             </Text>
             <Input
@@ -146,7 +147,7 @@ export function ChapterEditor(props: ChapterEditorProps) {
               value={title.value() ?? ""}
               placeholder="章名"
               onChange={(e) => title.edit(e.value)}
-              class="flex-1 border-0 bg-transparent p-0 text-2xl font-semibold text-foreground"
+              class={`flex-1 border-0 bg-transparent p-0 ${type.heading} text-fg placeholder:text-fg3`}
             />
           </View>
           <Input
@@ -155,14 +156,14 @@ export function ChapterEditor(props: ChapterEditorProps) {
             value={outline.value() ?? ""}
             placeholder="章纲"
             onChange={(e) => outline.edit(e.value)}
-            class="mb-8 border-0 bg-transparent p-0 text-[13px] leading-5 text-muted-foreground"
+            class={`mb-8 mt-2 border-0 bg-transparent p-0 ${type.ui} text-fg2 placeholder:text-fg3`}
           />
           <If when={text.value() !== undefined}>
             <RichEditor
               testID="chapter-text"
               editor={editor ?? open(untracked(() => text.value()) ?? "")}
               autoFocus
-              classes={{ content: "p-0", nodes: { paragraph: "mb-3.5 text-base leading-[30.4px] text-foreground" } }}
+              classes={{ content: "p-0", caret: "bg-primary", selection: "bg-sel", nodes: { paragraph: `${type.prose} ${paragraph} text-fg` } }}
               onChange={() => {
                 if (editor === undefined) return;
                 typed = true;
@@ -174,7 +175,13 @@ export function ChapterEditor(props: ChapterEditorProps) {
                 if (editor === undefined) return;
                 const { from, to, head } = e.selection;
                 selection.set({ start: offsetOf(shown, from), end: offsetOf(shown, to) });
-                caretAt.set(boxOf(editor.pageCoordsAtPos(head)));
+                const first = boxOf(editor.pageCoordsAtPos(from));
+                const last = boxOf(editor.pageCoordsAtPos(to));
+                selectionBox.set(
+                  first && last
+                    ? { origin: first.origin, size: { width: Math.max(1, last.origin.x - first.origin.x), height: last.origin.y + last.size.height - first.origin.y } }
+                    : undefined,
+                );
                 if (typed) {
                   const caret = boxOf(editor.coordsAtPos(head));
                   if (caret !== undefined) follow(caret);
@@ -200,7 +207,7 @@ export function ChapterEditor(props: ChapterEditorProps) {
           </If>
         </View>
       </Scroll>
-      <If when={!barHidden() && !composing() && selected() !== "" ? caretAt() : undefined}>
+      <If when={!barHidden() && !composing() && selected() !== "" ? selectionBox() : undefined}>
         {(anchor) => (
           <SelectionBar
             selected={selected()}
@@ -212,13 +219,22 @@ export function ChapterEditor(props: ChapterEditorProps) {
           />
         )}
       </If>
-      <View class="absolute bottom-3.5 right-5 flex-row gap-3">
-        <If when={title.failed() || outline.failed() || text.failed()}>
-          <Text testID="unsaved" class="text-xs text-destructive">未保存</Text>
-        </If>
-        <Text testID="chapter-words" class="text-xs tabular-nums text-muted-foreground">
-          本章 {groupDigits(props.chapter.words)} 字
-        </Text>
+      {/* The count has a strip of its own under the text, its end on the column's; a failed save says so there. */}
+      <View class="h-8 items-center">
+        <View class="w-(--w-col) flex-row justify-end">
+          <If
+            when={title.failed() || outline.failed() || text.failed()}
+            else={
+              <Text testID="chapter-words" class={`${type.meta} text-fg3`}>
+                本章 {groupDigits(props.chapter.words)} 字
+              </Text>
+            }
+          >
+            <Text testID="unsaved" class={`${type.meta} text-danger`}>
+              未保存
+            </Text>
+          </If>
+        </View>
       </View>
     </View>
   );

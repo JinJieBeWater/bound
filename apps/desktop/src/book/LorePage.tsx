@@ -4,24 +4,26 @@ import { Input } from "nsh/base";
 import { call } from "../client.ts";
 import { useText } from "./ChapterEditor.tsx";
 import { debounced } from "./textSync.ts";
+import { column, type } from "../look.ts";
+import { Prose } from "./Prose.tsx";
 
 /** A one-line input as wide as what it shows: a hidden copy of the text sizes it, so the row reads as one line. */
 function FitInput(props: { testID: string; value: string; placeholder: string; onChange: (value: string) => void }) {
   return (
     <View>
-      <Text class="pr-1 text-[13px] opacity-0">{props.value || props.placeholder}</Text>
+      <Text class={`pr-1 ${type.ui} opacity-0`}>{props.value || props.placeholder}</Text>
       <Input
         testID={props.testID}
         value={props.value}
         placeholder={props.placeholder}
         onChange={(e) => props.onChange(e.value)}
-        class="absolute inset-0 border-0 bg-transparent p-0 text-[13px] text-muted-foreground"
+        class={`absolute inset-0 border-0 bg-transparent p-0 ${type.ui} text-fg2 placeholder:text-fg3`}
       />
     </View>
   );
 }
 
-/** One lore entry to read and change: its name, its category and other names, and its text. */
+/** One lore entry to read and change, laid out as a chapter is: its name, its category and other names, its text. */
 export function LorePage(props: { entry: LoreEntry; focusName?: boolean }) {
   const name = useText(props.entry.id, "title");
   const text = useText(props.entry.id, "text");
@@ -39,18 +41,18 @@ export function LorePage(props: { entry: LoreEntry; focusName?: boolean }) {
 
   return (
     <View class="flex-1">
-      <View desktop={{ windowDrag: true }} class="h-11" />
+      <View desktop={{ windowDrag: true }} class="h-(--h-bar)" />
       <Scroll class="flex-1" contentClass="items-center">
-        <View class="w-[600px] pb-24 pt-11">
+        <View class={`${column} pb-24`}>
           <Input
             testID="lore-name"
             autoFocus={props.focusName}
             value={name.value() ?? ""}
             placeholder="名字"
             onChange={(e) => name.edit(e.value)}
-            class="mb-1.5 border-0 bg-transparent p-0 text-2xl font-semibold text-foreground"
+            class={`border-0 bg-transparent p-0 ${type.heading} text-fg placeholder:text-fg3`}
           />
-          <View class="mb-8 flex-row items-center gap-1.5">
+          <View class="mb-8 mt-2 flex-row items-center gap-1">
             <FitInput
               testID="lore-category"
               value={category()}
@@ -60,7 +62,7 @@ export function LorePage(props: { entry: LoreEntry; focusName?: boolean }) {
                 saveInfo();
               }}
             />
-            <Text class="text-[13px] text-muted-foreground">· 外号</Text>
+            <Text class={`${type.ui} text-fg2`}>· 外号</Text>
             <FitInput
               testID="lore-aliases"
               value={aliases()}
@@ -71,13 +73,7 @@ export function LorePage(props: { entry: LoreEntry; focusName?: boolean }) {
               }}
             />
           </View>
-          <Input
-            testID="lore-text"
-            multiline
-            value={text.value() ?? ""}
-            onChange={(e) => text.edit(e.value)}
-            class="min-h-[400px] border-0 bg-transparent p-0 text-base leading-[30px] text-foreground"
-          />
+          <Prose testID="lore-text" text={text} />
         </View>
       </Scroll>
     </View>

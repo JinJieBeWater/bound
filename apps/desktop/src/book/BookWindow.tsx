@@ -6,7 +6,8 @@ import { call, watch } from "../client.ts";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { createToaster } from "@/components/ui/toast";
-import { chapterLabel, volumeLabel } from "./format.ts";
+import { chapterLabel, chineseNumber, volumeLabel } from "./format.ts";
+import { type } from "../look.ts";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ChapterEditor } from "./ChapterEditor.tsx";
 import { readPlace, writePlace, type Place } from "./place.ts";
@@ -17,7 +18,7 @@ import { LoreTab } from "./LoreTab.tsx";
 import { offsetOf, placeOf } from "./search.ts";
 import { type PaletteCommand, SearchPalette, SearchResults } from "./SearchPalette.tsx";
 import { Toc } from "./Toc.tsx";
-import { TrashPage } from "./TrashPage.tsx";
+import { type Restored, TrashPage } from "./TrashPage.tsx";
 
 /** The plan a stream of updates builds: the whole plan, then chapter rows replaced as they change. */
 export function applyUpdate(plan: Plan | undefined, update: PlanUpdate): Plan | undefined {
@@ -105,7 +106,10 @@ export function BookWindow(props: BookWindowProps) {
   });
   // The length of the hit a jump selects in the text it opens; any other opening selects nothing.
   let selecting = 0;
+  // A caret write still waiting would land after the place a switch writes and send the book back there.
+  let caretTimer: number | undefined;
   const setPlace = (chapter: string, caret: number, length = 0) => {
+    clearTimeout(caretTimer);
     selecting = length;
     carets.set(chapter, caret);
     view.set({ kind: "chapter" });
@@ -118,11 +122,11 @@ export function BookWindow(props: BookWindowProps) {
     view.set({ kind: "chapter" });
     if (current()?.id !== chapter) props.setHistory(false);
     selecting = 0;
+    clearTimeout(caretTimer);
     const caret = carets.get(chapter) ?? 0;
     place.set({ chapter, caret });
     void writePlace(props.book.id, { chapter, caret });
   };
-  let caretTimer: number | undefined;
   const caretMoved = (caret: number) => {
     const chapter = current()?.id;
     if (chapter === undefined) return;
@@ -191,6 +195,20 @@ export function BookWindow(props: BookWindowProps) {
     void call((c) => c.RestoreDeleted({ id })).then(() => {
       if (reopen) open(id);
     });
+  // A chapter back from 回收站 says where it is now, once the plan has it again: its number moved with the others.
+  const restoredChapter = signal<Restored | undefined>(undefined);
+  effect(() => {
+    const restored = restoredChapter();
+    const chapter = restored && chapters().find((c) => c.id === restored.id);
+    if (restored === undefined || chapter === undefined) return;
+    untracked(() => restoredChapter.set(undefined));
+    const where = chapter.number === null ? "番外" : `第${chineseNumber(chapter.number)}章`;
+    toast(chapter.title ? `已恢复「${chapter.title}」，现在是${where}` : `已恢复${where}`, { label: "打开", run: () => open(chapter.id) });
+  });
+  const announce = (restored: Restored) => {
+    if (restored.kind === "chapter") restoredChapter.set(restored);
+    else toast(`已恢复「${restored.name || "未命名"}」`);
+  };
   const deleteNow = (chapter: PlanChapter) => {
     const all = chapters();
     const at = all.findIndex((c) => c.id === chapter.id);
@@ -236,24 +254,28 @@ export function BookWindow(props: BookWindowProps) {
     ]);
 
   return (
-    <View testID="book-window" class="flex-1 flex-row bg-background">
+    <View testID="book-window" class="flex-1 flex-row bg-page">
       <If when={props.sidebar()}>
-        <View class="w-[300px] border-r border-sidebar-border bg-sidebar">
-          <View desktop={{ windowDrag: true }} class="h-11" />
-          <Press
-            testID="book-title"
-            onPress={() => {
-              props.setTrash(false);
-              props.setHistory(false);
-              view.set({ kind: "home" });
-            }}
-            class={`mx-2 mb-2 rounded-md px-2 py-1 hover:bg-sidebar-accent/60 ${view().kind === "home" ? "bg-sidebar-accent" : ""}`}
-          >
-            <Text class="text-[15px] font-semibold text-sidebar-foreground">{plan()?.title || props.book.title || "未命名"}</Text>
-          </Press>
+        <View class="w-(--w-side) border-r border-line bg-side">
+          {/* The book's name shares the traffic lights' row; it opens the book's home, current while that shows. */}
+          <View desktop={{ windowDrag: true }} class="h-(--h-bar) flex-row items-center pl-[76px] pr-2">
+            <Press
+              testID="book-title"
+              onPress={() => {
+                props.setTrash(false);
+                props.setHistory(false);
+                view.set({ kind: "home" });
+              }}
+              class={`min-w-0 rounded-(--radius) px-2 py-1 ${view().kind === "home" && !props.trash() ? "bg-chosen" : "hover:bg-hover"}`}
+            >
+              <Text class={`line-clamp-1 ${type.ui} font-medium text-fg`}>
+                {plan()?.title || props.book.title || "未命名"}
+              </Text>
+            </Press>
+          </View>
           {/* The search results take the sidebar's place: neither tab is current while they show. */}
           <If when={tab() !== "search"}>
-            <Tabs class="mx-3 mb-3" value={tab() === "lore" ? "lore" : "toc"} onValueChange={(value) => tab.set(value === "lore" ? "lore" : "toc")}>
+            <Tabs class="mx-2 mb-2" value={tab() === "lore" ? "lore" : "toc"} onValueChange={(value) => tab.set(value === "lore" ? "lore" : "toc")}>
               <TabsList fill>
                 <TabsTrigger value="toc" testID="tab-toc">
                   目录
@@ -264,7 +286,7 @@ export function BookWindow(props: BookWindowProps) {
               </TabsList>
             </Tabs>
           </If>
-          <Scroll class="flex-1" contentClass="pb-4">
+          <Scroll class="flex-1" contentClass="px-2 pb-4">
             <If when={tab() === "toc" ? plan() : undefined}>
               {(p) => (
                 <Toc
@@ -296,14 +318,7 @@ export function BookWindow(props: BookWindowProps) {
       <View class="flex-1">
         <If when={props.trash() ? plan() : undefined}>
           {(p) => (
-            <TrashPage
-              plan={p}
-              lore={lore}
-              onRestored={(id, kind) => {
-                if (kind === "chapter") toast("已恢复", { label: "打开", run: () => open(id) });
-                else toast("已恢复");
-              }}
-            />
+            <TrashPage plan={p} lore={lore} onExit={() => props.setTrash(false)} onRestored={announce} />
           )}
         </If>
         <If when={!props.trash() && view().kind === "home" ? plan() : undefined}>{(p) => <HomePage plan={p()} />}</If>
@@ -343,18 +358,17 @@ export function BookWindow(props: BookWindowProps) {
       <If when={confirming()}>
         {(ask) => (
           <Dialog open onOpenChange={(open) => !open && confirming.set(undefined)}>
-            <DialogContent width={440}>
+            <DialogContent width={448}>
               <DialogHeader>
                 <DialogTitle>{`删除「${chapterLabel(ask().chapter)}」？`}</DialogTitle>
                 <DialogDescription>后面的章号会往前挪一位。可以在回收站恢复。</DialogDescription>
               </DialogHeader>
               <DialogFooter>
-                <Button variant="outline" size="sm" onPress={() => confirming.set(undefined)}>
+                <Button variant="outline" onPress={() => confirming.set(undefined)}>
                   取消
                 </Button>
                 <Button
                   variant="destructive"
-                  size="sm"
                   testID="confirm-delete"
                   onPress={() => {
                     confirming.set(undefined);

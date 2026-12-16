@@ -539,24 +539,23 @@ const buttonSizes: Record<ButtonSize, ButtonDimensions> = {
     get height() {
       return controlHeight.sm;
     },
-    font: pointer ? 12 : 14,
+    // bunsho: Vega's small button, 14 and 12 in from its sides, as the design's floating bars draw it.
+    font: 14,
     get icon() {
       return iconSize.sm;
     },
-    // density: the button's own side padding, 8 with a pointer and 12 on touch; no `metrics` step
-    // is 8/12 (`control.padding` is 8/8).
-    pad: pointer ? 8 : 12,
+    pad: 12,
   },
   default: {
     get height() {
       return controlHeight.md;
     },
-    font: pointer ? 13 : 15,
+    // bunsho: Vega's button, 14 and 14 in from its sides.
+    font: 14,
     get icon() {
       return iconSize.md;
     },
-    // density: the button's own side padding, 12 with a pointer and 16 on touch.
-    pad: pointer ? 12 : 16,
+    pad: 14,
   },
   lg: {
     get height() {

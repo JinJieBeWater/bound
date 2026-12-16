@@ -159,7 +159,8 @@ test("selecting a lore name in the text: the bar names it, and its card shows th
   await app.type("id:lore-name", "陆衡");
   await app.type("id:lore-category", "人物");
   await app.type("id:lore-aliases", "陆三");
-  await app.type("id:lore-text", "府衙通判，四十出头。沈砚师父当年的引荐人，表面温和，说话爱绕圈子。");
+  // Four lines in the card: with the name on the first line of the page there is no room for the card above it.
+  await app.type("id:lore-text", "府衙通判，四十出头。沈砚师父当年的引荐人，表面温和，说话爱绕圈子。十年前师父出事那晚，他在城外，这件事只有老周知道。爱喝酒，但从不在外人面前喝醉。左手戴一枚旧扳指，是师父送的。想要的东西，他从不开口要。");
   await app.press("id:tab-toc");
   await app.press("text:第一章");
   await app.waitFor("id:chapter-text", { timeout: 10000 });
@@ -170,6 +171,7 @@ test("selecting a lore name in the text: the bar names it, and its card shows th
   await app.waitFor("id:selection-lore", { timeout: 10000 });
   await app.press("id:selection-lore");
   await app.waitFor("id:lore-card", { timeout: 10000 });
+  await app.waitUntil(() => app.texts().some((t) => t.startsWith("府衙通判")), { timeout: 10000 });
   await app.window("book").screenshot(`${dataDir}/selection.png`);
   await app.press("id:lore-card-open");
   await app.waitFor("id:lore-name", { timeout: 10000 });
@@ -271,7 +273,7 @@ test("回收站: a deleted chapter is listed with where it was, and 恢复 puts 
   await app.waitFor("id:palette", { timeout: 10000 });
   await app.press("id:palette-cmd:trash");
   await app.waitFor("id:trash", { timeout: 10000 });
-  await shows("没有删掉的东西。");
+  await shows("回收站是空的");
   // A chapter deleted while the page is open shows up on it.
   await app.rightClick("label:第二章 旧城");
   await app.chooseMenuItem("删除");

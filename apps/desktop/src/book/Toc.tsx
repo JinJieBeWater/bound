@@ -1,9 +1,9 @@
 import type { Plan, PlanChapter, PlanVolume } from "@bunsho/contracts";
-import { computed, effect, signal, Text, View, type ViewRef } from "nsh";
+import { computed, effect, signal, Text, token, View, type ViewRef } from "nsh";
 import { Button as Press, Input } from "nsh/base";
 import { watch } from "../client.ts";
 import { ChevronDown, ChevronRight, Icon, Plus } from "@/lib/ui/icons";
-import { colors } from "@/lib/ui/theme";
+import { row, type } from "../look.ts";
 import { chapterLabel, chapterRange, volumeLabel } from "./format.ts";
 
 export interface TocProps {
@@ -22,15 +22,25 @@ export interface TocProps {
 /** A row that adds something: + 新章, + 新卷. */
 function AddRow(props: { label: string; testID: string; onPress: () => void }) {
   return (
-    <Press testID={props.testID} onPress={props.onPress} class="h-8 flex-row items-center gap-1.5 rounded-md px-2.5 hover:bg-sidebar-accent/60">
-      <Icon icon={Plus} size={14} tint={colors.mutedForeground} />
-      <Text class="text-[13px] text-muted-foreground">{props.label}</Text>
+    <Press testID={props.testID} onPress={props.onPress} class={row()}>
+      <Icon icon={Plus} size={14} tint={token("fg3")} />
+      <Text class={`${type.ui} text-fg3`}>{props.label}</Text>
     </Press>
   );
 }
 
-/** One volume's chapters: each its label and two grey lines of its outline; a chapter without text is grey. */
-function Chapters(props: { volume: PlanVolume; current: string | undefined; onOpen: (chapter: string) => void; onMenu: (chapter: PlanChapter) => void; onNew: () => void }) {
+/**
+ * One volume's chapters: each its label and a line of its outline, cut short; a chapter without text a shade fainter.
+ * Under a volume header the text lines up with the volume's name.
+ */
+function Chapters(props: {
+  volume: PlanVolume;
+  current: string | undefined;
+  indented: boolean;
+  onOpen: (chapter: string) => void;
+  onMenu: (chapter: PlanChapter) => void;
+  onNew: () => void;
+}) {
   const outlines = watch((c) => c.WatchOutlines({ volume: props.volume.id }));
   const byId = computed(() => new Map(outlines()?.map((o) => [o.id, o.outline])));
   const outlineOf = (id: string) => byId().get(id) ?? "";
@@ -49,33 +59,35 @@ function Chapters(props: { volume: PlanVolume; current: string | undefined; onOp
   });
   return (
     <>
-    <Each of={props.volume.chapters} key={(c) => c.id}>
-      {(chapter) => (
-        <Press
-          testID={`toc-${chapter().id}`}
-          ref={(node: ViewRef) => rows.set(chapter().id, node)}
-          accessibilityLabel={chapterLabel(chapter())}
-          onPress={() => props.onOpen(chapter().id)}
-          onContextMenu={() => props.onMenu(chapter())}
-          class={`mb-0.5 rounded-md px-2.5 py-2 hover:bg-sidebar-accent/60 ${props.current === chapter().id ? "bg-sidebar-accent" : ""}`}
-        >
-          <Text class={`text-[13px] font-medium ${chapter().words === 0 ? "text-muted-foreground" : "text-sidebar-foreground"}`}>
-            {chapterLabel(chapter())}
-          </Text>
-          <If when={outlineOf(chapter().id)}>
-            <Text class="mt-0.5 line-clamp-2 text-xs leading-[18px] text-muted-foreground">{outlineOf(chapter().id)}</Text>
-          </If>
-        </Press>
-      )}
-    </Each>
-    <AddRow label="新章" testID="new-chapter" onPress={props.onNew} />
+      <Each of={props.volume.chapters} key={(c) => c.id}>
+        {(chapter) => {
+          const current = () => props.current === chapter().id;
+          const todo = () => chapter().words === 0;
+          return (
+            <Press
+              testID={`toc-${chapter().id}`}
+              ref={(node: ViewRef) => rows.set(chapter().id, node)}
+              accessibilityLabel={chapterLabel(chapter())}
+              onPress={() => props.onOpen(chapter().id)}
+              onContextMenu={() => props.onMenu(chapter())}
+              class={`mb-0.5 justify-center rounded-(--radius) py-2 pr-3 ${props.indented ? "pl-8" : "pl-3"} ${current() ? "bg-chosen" : "hover:bg-hover"}`}
+            >
+              <Text class={`line-clamp-1 ${type.ui} ${current() ? "font-medium" : ""} ${todo() ? "text-fg2" : "text-fg"}`}>{chapterLabel(chapter())}</Text>
+              <If when={outlineOf(chapter().id)}>
+                <Text class={`line-clamp-1 ${type.note} ${todo() ? "text-fg3" : "text-fg2"}`}>{outlineOf(chapter().id)}</Text>
+              </If>
+            </Press>
+          );
+        }}
+      </Each>
+      <AddRow label="新章" testID="new-chapter" onPress={props.onNew} />
     </>
   );
 }
 
 /**
  * The table of contents: volumes fold, the one being written open; with one volume there is no volume header, only
- * its chapters.
+ * its chapters. 新卷 closes it.
  */
 export function Toc(props: TocProps) {
   const currentVolume = computed(() => props.plan.volumes.find((v) => v.chapters.some((c) => c.id === props.current))?.id);
@@ -92,7 +104,7 @@ export function Toc(props: TocProps) {
   };
 
   return (
-    <View class="px-2">
+    <View>
       <Each of={props.plan.volumes} key={(v) => v.id}>
         {(volume) => (
           <View>
@@ -104,19 +116,17 @@ export function Toc(props: TocProps) {
                     testID={`volume-${volume().id}`}
                     onPress={() => toggle(volume().id)}
                     onContextMenu={() => props.onVolumeMenu(volume())}
-                    class="h-8 flex-row items-center gap-1 rounded-md px-1.5 hover:bg-sidebar-accent/60"
+                    class={`${row()} mb-0.5`}
                   >
-                    <Icon icon={isOpen(volume().id) ? ChevronDown : ChevronRight} size={14} tint={colors.mutedForeground} />
-                    <Text class={`flex-1 text-[13px] ${volume().chapters.length === 0 ? "text-muted-foreground" : "font-medium text-sidebar-foreground"}`}>
-                      {volumeLabel(volume())}
-                    </Text>
-                    <Text class="text-xs tabular-nums text-muted-foreground">{chapterRange(volume())}</Text>
+                    <Icon icon={isOpen(volume().id) ? ChevronDown : ChevronRight} size={14} tint={token("fg3")} />
+                    <Text class={`line-clamp-1 min-w-0 flex-1 ${type.ui} font-medium text-fg`}>{volumeLabel(volume())}</Text>
+                    <Text class={`${type.meta} text-fg3`}>{chapterRange(volume())}</Text>
                   </Press>
                 }
               >
-                <View class="h-8 flex-row items-center gap-1 px-1.5">
-                  <Icon icon={ChevronDown} size={14} tint={colors.mutedForeground} />
-                  <Text class="text-[13px] font-medium text-sidebar-foreground">{volumeLabel({ ...volume(), title: "" })} · </Text>
+                <View class={`${row()} mb-0.5`}>
+                  <Icon icon={ChevronDown} size={14} tint={token("fg3")} />
+                  <Text class={`${type.ui} font-medium text-fg`}>{volumeLabel({ ...volume(), title: "" })} · </Text>
                   <Input
                     testID="volume-name"
                     autoFocus
@@ -124,21 +134,20 @@ export function Toc(props: TocProps) {
                     onChange={(e) => name.set(e.value)}
                     onSubmit={() => finishNaming(volume().id)}
                     onBlur={() => finishNaming(volume().id)}
-                    class="flex-1 border-0 bg-transparent p-0 text-[13px] font-medium text-sidebar-foreground"
+                    class={`flex-1 border-0 bg-transparent p-0 ${type.ui} font-medium text-fg`}
                   />
                 </View>
               </If>
             </If>
             <If when={!headers() || isOpen(volume().id) || props.naming === volume().id}>
-              <View class={headers() ? "pl-3" : ""}>
-                <Chapters
-                  volume={volume()}
-                  current={props.current}
-                  onOpen={props.onOpen}
-                  onMenu={props.onChapterMenu}
-                  onNew={() => props.onNewChapter(volume().id)}
-                />
-              </View>
+              <Chapters
+                volume={volume()}
+                current={props.current}
+                indented={headers()}
+                onOpen={props.onOpen}
+                onMenu={props.onChapterMenu}
+                onNew={() => props.onNewChapter(volume().id)}
+              />
             </If>
           </View>
         )}

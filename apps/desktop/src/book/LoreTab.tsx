@@ -1,8 +1,8 @@
 import type { LoreEntry } from "@bunsho/contracts";
-import { signal, Text, View, type JSX } from "nsh";
+import { signal, Text, token, View, type JSX } from "nsh";
 import { Button as Press } from "nsh/base";
 import { ChevronDown, ChevronRight, Icon, Plus } from "@/lib/ui/icons";
-import { colors } from "@/lib/ui/theme";
+import { row, type } from "../look.ts";
 
 interface Category {
   readonly name: string;
@@ -38,6 +38,9 @@ export interface LoreTabProps {
   onMenu: (entry: LoreEntry) => void;
 }
 
+/** A row's text inset at `depth` categories deep: an entry under a category lines up with the category's name. */
+const inset = (depth: number) => `pl-[${12 + 20 * depth}px]`;
+
 /** 设定: the lore by the writer's categories, each folding on its own, 新设定 last. */
 export function LoreTab(props: LoreTabProps) {
   // Categories fold open by default; the writer folds what they do not need.
@@ -49,43 +52,41 @@ export function LoreTab(props: LoreTabProps) {
       return next;
     });
 
-  const entry = (item: LoreEntry): JSX.Element => (
+  const entry = (item: LoreEntry, depth: number): JSX.Element => (
     <Press
       testID={`lore-${item.name}`}
       onPress={() => props.onOpen(item.id)}
       onContextMenu={() => props.onMenu(item)}
-      class={`h-8 flex-row items-center gap-2 rounded-md px-2.5 hover:bg-sidebar-accent/60 ${props.current === item.id ? "bg-sidebar-accent" : ""}`}
+      class={`${row(props.current === item.id)} mb-0.5 ${inset(depth)}`}
     >
-      <Text class="text-[13px] text-sidebar-foreground">{item.name || "未命名"}</Text>
+      <Text class={`line-clamp-1 min-w-0 flex-1 ${type.ui} text-fg ${props.current === item.id ? "font-medium" : ""}`}>{item.name || "未命名"}</Text>
       <If when={item.aliases[0]}>
-        <Text class="text-xs text-muted-foreground">{item.aliases[0]}</Text>
+        <Text class={`${type.meta} text-fg3`}>{item.aliases[0]}</Text>
       </If>
     </Press>
   );
-  const category = (node: Category): JSX.Element => (
+  const category = (node: Category, depth: number): JSX.Element => (
     <View>
-      <Press onPress={() => toggle(node.path)} class="h-8 flex-row items-center gap-1 rounded-md px-1.5 hover:bg-sidebar-accent/60">
-        <Icon icon={closed().has(node.path) ? ChevronRight : ChevronDown} size={14} tint={colors.mutedForeground} />
-        <Text class="text-[13px] font-medium text-sidebar-foreground">{node.name}</Text>
+      <Press onPress={() => toggle(node.path)} class={`${row()} mb-0.5 ${inset(depth)}`}>
+        <Icon icon={closed().has(node.path) ? ChevronRight : ChevronDown} size={14} tint={token("fg3")} />
+        <Text class={`line-clamp-1 min-w-0 flex-1 ${type.ui} font-medium text-fg`}>{node.name}</Text>
       </Press>
-      <If when={!closed().has(node.path)}>
-        <View class="pl-3">{contents(node)}</View>
-      </If>
+      <If when={!closed().has(node.path)}>{contents(node, depth + 1)}</If>
     </View>
   );
-  const contents = (node: Category): JSX.Element => (
+  const contents = (node: Category, depth: number): JSX.Element => (
     <>
-      {node.entries.map(entry)}
-      {node.children.map(category)}
+      {node.entries.map((e) => entry(e, depth))}
+      {node.children.map((c) => category(c, depth))}
     </>
   );
 
   return (
-    <View class="px-2">
-      {contents(categoryTree(props.entries))}
-      <Press testID="new-lore" onPress={props.onNew} class="h-8 flex-row items-center gap-1.5 rounded-md px-2.5 hover:bg-sidebar-accent/60">
-        <Icon icon={Plus} size={14} tint={colors.mutedForeground} />
-        <Text class="text-[13px] text-muted-foreground">新设定</Text>
+    <View>
+      {contents(categoryTree(props.entries), 0)}
+      <Press testID="new-lore" onPress={props.onNew} class={row()}>
+        <Icon icon={Plus} size={14} tint={token("fg3")} />
+        <Text class={`${type.ui} text-fg3`}>新设定</Text>
       </Press>
     </View>
   );

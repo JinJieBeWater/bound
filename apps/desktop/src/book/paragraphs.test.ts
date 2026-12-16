@@ -1,6 +1,6 @@
 import { expect, test } from "nsh/test";
 import { createRichEditor } from "nsh/base";
-import { docOf, offsetOf, positionOf, schema, textOf } from "./paragraphs.ts";
+import { docOf, markedParagraphs, offsetOf, positionOf, schema, textOf } from "./paragraphs.ts";
 
 const samples = [
   "",
@@ -41,4 +41,19 @@ test("an offset in the text is a position in the paragraphs, and back", () => {
   expect(positionOf(text, 4)).toBe(7);
   expect(positionOf(text, 7)).toBe(10);
   for (let offset = 0; offset <= text.length; offset++) expect(offsetOf(text, positionOf(text, offset))).toBe(offset);
+});
+
+test("a compared text splits into paragraphs at its line breaks, a change over one going on in the next", () => {
+  expect(
+    markedParagraphs([
+      { kind: "same", text: "雨。\n夜" },
+      { kind: "added", text: "里\n\n灯" },
+      { kind: "removed", text: "火" },
+    ]),
+  ).toEqual([
+    [{ kind: "same", text: "雨。" }],
+    [{ kind: "same", text: "夜" }, { kind: "added", text: "里" }],
+    [],
+    [{ kind: "added", text: "灯" }, { kind: "removed", text: "火" }],
+  ]);
 });
