@@ -123,21 +123,6 @@ const make = Effect.gen(function* () {
     yield* shelf.opened(book.book.path, input.title);
   });
 
-  /** Moves a book's file to the user's Trash (closing it first when it is open) and forgets it. */
-  const trash = Effect.fn("Library.trash")(function* (input: string) {
-    const file = path.resolve(input);
-    if (Option.getOrUndefined(yield* ScopedRef.get(opened))?.book.path === file) yield* close();
-    const fail = (e: { message: string }) => new FileFailed({ path: file, detail: e.message });
-    const home = yield* Config.String("HOME").pipe(Effect.mapError(fail));
-    const bin = path.join(home, ".Trash");
-    yield* fs.makeDirectory(bin, { recursive: true }).pipe(Effect.mapError(fail));
-    const name = path.basename(file, ".bunsho");
-    let target = path.join(bin, `${name}.bunsho`);
-    for (let n = 2; yield* Effect.orElseSucceed(fs.exists(target), () => false); n++) target = path.join(bin, `${name} ${n}.bunsho`);
-    yield* fs.rename(file, target).pipe(Effect.mapError(fail));
-    yield* shelf.forget(file);
-  });
-
   /** `~/Documents/bunsho/<title>.bunsho` (or under BUNSHO_BOOKS_DIR), or `<title> 2.bunsho` and on while that file exists. */
   const suggestPath = Effect.fn("Library.suggestPath")(function* (input: { title: string }) {
     const fail = (e: { message: string }) => new FileFailed({ path: "~/Documents/bunsho", detail: e.message });
@@ -158,20 +143,11 @@ const make = Effect.gen(function* () {
     return (yield* handle.exitCode.pipe(Effect.mapError(fail))) === 0 ? out.trim() : null;
   });
 
-  /** Shows a book's file in Finder. */
-  const reveal = Effect.fn("Library.reveal")(function* (input: string) {
-    const file = path.resolve(input);
-    const code = yield* spawner.exitCode(ChildProcess.make("open", ["-R", file])).pipe(Effect.mapError((e) => new FileFailed({ path: file, detail: e.message })));
-    if (code !== 0) return yield* new FileFailed({ path: file, detail: "Finder 找不到这个文件" });
-  });
-
   return {
     create,
     open,
     close,
     rename,
-    trash,
-    reveal,
     suggestPath,
     choose: () => Effect.scoped(choose()),
     recent: () => shelf.recent(),

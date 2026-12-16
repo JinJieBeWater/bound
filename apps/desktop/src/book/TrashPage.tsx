@@ -8,7 +8,7 @@ import { deletedLabel, volumeLabel } from "./format.ts";
 
 function Row(props: { id: string; title: string; detail: string; onRestore: () => void }) {
   return (
-    <View class="-mx-3 flex-row items-center gap-4 rounded-(--radius) px-3 py-2 hover:bg-hover">
+    <View class="-mx-3 flex-row items-center gap-4 rounded-md px-3 py-2 hover:bg-hover">
       <View class="flex-1">
         <Text class={`${type.ui} text-fg`}>{props.title || "未命名"}</Text>
         <Text class={`mt-0.5 ${type.meta} text-fg3`}>{props.detail}</Text>

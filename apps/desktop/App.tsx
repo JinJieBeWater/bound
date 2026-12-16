@@ -47,16 +47,16 @@ function App() {
         book.set(opened);
         shelfOpen.set(false);
       });
-  const closeBook = () => {
+  const close = () => {
     const saved = finishSaves();
     book.set(null);
-    void saved.then(() => call((c) => c.CloseBook()));
+    return saved.then(() => call((c) => c.CloseBook()));
+  };
+  const closeBook = () => {
+    void close();
     showShelf();
   };
-  // The server closed the book when it moved the file to the Trash.
-  const trashed = (path: string) => {
-    if (book()?.path === path) book.set(null);
-  };
+  const release = (path: string) => (book()?.path === path ? close() : Promise.resolve());
   const showShelf = () => shelfOpen.set(true);
   const newBook = () => {
     showShelf();
@@ -116,7 +116,7 @@ function App() {
         restoreBounds
       >
         <If when={ready()} else={<Status text={failure() || (slow() ? "正在启动…" : "")} />}>
-          <Shelf onOpen={openBook} onTrashed={trashed} creating={creating} setCreating={creating.set} choosing={choosing} setChoosing={choosing.set} />
+          <Shelf onOpen={openBook} onRelease={release} creating={creating} setCreating={creating.set} choosing={choosing} setChoosing={choosing.set} />
         </If>
       </Window>
       <If when={book()}>
@@ -163,7 +163,7 @@ function App() {
 function Status(props: { text: string }) {
   return (
     <View class="flex-1 items-center justify-center bg-page">
-      <Text testID="status" class="text-(length:--text-ui) text-fg2">
+      <Text testID="status" class="text-ui text-fg2">
         {props.text}
       </Text>
     </View>

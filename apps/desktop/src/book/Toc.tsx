@@ -70,7 +70,7 @@ function Chapters(props: {
               accessibilityLabel={chapterLabel(chapter())}
               onPress={() => props.onOpen(chapter().id)}
               onContextMenu={() => props.onMenu(chapter())}
-              class={`mb-0.5 justify-center rounded-(--radius) py-2 pr-3 ${props.indented ? "pl-8" : "pl-3"} ${current() ? "bg-chosen" : "hover:bg-hover"}`}
+              class={`mb-0.5 justify-center rounded-md py-2 pr-3 ${props.indented ? "pl-8" : "pl-3"} ${current() ? "bg-chosen" : "hover:bg-hover"}`}
             >
               <Text class={`line-clamp-1 ${type.ui} ${current() ? "font-medium" : ""} ${todo() ? "text-fg2" : "text-fg"}`}>{chapterLabel(chapter())}</Text>
               <If when={outlineOf(chapter().id)}>

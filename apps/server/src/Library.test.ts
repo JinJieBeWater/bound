@@ -154,27 +154,6 @@ describe("Library", () => {
     }).pipe(Effect.provide(TestLayer), Effect.scoped),
   );
 
-  it.effect("moves a book to the user's Trash, closing it first, and forgets it", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const library = yield* Library;
-      const dir = yield* tempDir;
-      const home = yield* tempDir;
-      const path = `${dir}/夜行.bunsho`;
-      yield* fs.makeDirectory(`${home}/.Trash`, { recursive: true });
-      yield* fs.writeFileString(`${home}/.Trash/夜行.bunsho`, "an older one");
-      yield* library.create({ path, title: "夜行" });
-
-      yield* library.trash(path).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord({ HOME: home }))));
-
-      expect(yield* fs.exists(path)).toBe(false);
-      expect((yield* fs.readDirectory(`${home}/.Trash`)).sort()).toEqual(["夜行 2.bunsho", "夜行.bunsho"]);
-      expect(meta(`${home}/.Trash/夜行 2.bunsho`).title).toBe("夜行");
-      expect((yield* Effect.flip(library.use(Book)))._tag).toBe("NoBookOpen");
-      expect(yield* library.recent()).toEqual([]);
-    }).pipe(Effect.provide(TestLayer), Effect.scoped),
-  );
-
   it.effect("puts new books in ~/Documents/bunsho/, numbered past files that exist, making the folder", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

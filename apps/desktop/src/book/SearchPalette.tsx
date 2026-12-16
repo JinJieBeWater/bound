@@ -98,7 +98,7 @@ export function SearchPalette(props: SearchPaletteProps) {
 
   return (
     <Overlay onCancel={props.onClose} onPressOutside={props.onClose} class="absolute inset-0 items-center bg-scrim pt-[88px]">
-      <View testID="palette" class="w-[576px] rounded-(--radius-lg) shadow-lg">
+      <View testID="palette" class="w-[576px] rounded-lg shadow-lg">
         <Command
           autoFocus
           filterable={false}
@@ -112,7 +112,7 @@ export function SearchPalette(props: SearchPaletteProps) {
           searchStyle={{ height: token("h-ctl") }}
           listClass="max-h-[440px]"
           listStyle={{ paddingHorizontal: 0, paddingVertical: 0 }}
-          itemStyle={{ borderRadius: token("radius"), minHeight: token("h-ctl"), paddingHorizontal: 12, paddingVertical: 8 }}
+          itemStyle={{ borderRadius: token("radius-md"), minHeight: token("h-ctl"), paddingHorizontal: 12, paddingVertical: 8 }}
           groupClass="px-3 pb-1 pt-4"
           renderGroup={(group) => <Text class={`${type.meta} text-fg3`}>{group.heading}</Text>}
           items={[...rows().values()].map((r) => r.item)}

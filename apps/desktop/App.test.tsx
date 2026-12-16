@@ -6,7 +6,7 @@ import process from "process";
 // stay in it.
 const dataDir = process.env.BUNSHO_BOOKS_DIR === process.env.BUNSHO_DATA_DIR ? process.env.BUNSHO_DATA_DIR : undefined;
 
-test("the shelf makes a book, opens it in the book window, and shows it on the shelf after", async () => {
+test("the shelf makes a book, opens it in the book window, shows it on the shelf after, and moves it to the Trash", async () => {
   if (!dataDir) throw new Error("set BUNSHO_DATA_DIR and BUNSHO_BOOKS_DIR to one throwaway folder");
   const app = await open("./App.tsx", { network: "live" });
   await app.waitFor("id:new-book", { timeout: 20000 });
@@ -26,6 +26,14 @@ test("the shelf makes a book, opens it in the book window, and shows it on the s
   await app.closeMenu();
   await app.setColorScheme("dark");
   await app.window("shelf").screenshot(`${dataDir}/shelf-dark.png`);
+
+  // Trashing the open book closes it first: the server lets go of the file before it moves.
+  await app.press("id:cover-夜行");
+  await app.waitFor("id:book-window", { timeout: 10000 });
+  await app.keyboard.press("shift+cmd+o");
+  await app.rightClick("id:cover-夜行");
+  await app.chooseMenuItem("移到废纸篓");
+  await app.waitUntil(() => !app.shows("id:book-window") && !app.shows("id:cover-夜行"), { timeout: 10000 });
 });
 
 test("the book window: write a chapter's title, outline and text, and find them again after reopening", async () => {
@@ -58,7 +66,7 @@ test("the book window: write a chapter's title, outline and text, and find them 
   await app.window("book").pressClose();
   await app.press("id:cover-照夜");
   await app.waitFor("id:chapter-text", { timeout: 10000 });
-  await app.waitUntil(() => app.value("id:chapter-text") === "陆衡的宅子在城东，门口两盏灯笼。沈砚进门时，席已经摆好了。", { timeout: 10000 });
+  await app.waitUntil(() => app.value("id:chapter-text") === "陆衡的宅子在城东，门口两盏灯笼。\n沈砚进门时，席已经摆好了。", { timeout: 10000 });
   if (app.value("id:chapter-title") !== "夜宴") throw new Error(`title: ${app.value("id:chapter-title")}`);
 });
 
@@ -250,7 +258,7 @@ test("history: the chapter's versions in place of its text, left with 回到正�
   await app.waitFor("id:chapter-text", { timeout: 10000 });
   // Back in the text, the caret is where the writer left it.
   await app.type("id:chapter-text", "雨很大。");
-  await app.waitUntil(() => app.value("id:chapter-text") === "雨是从黄昏开始下的。沈砚把斗笠压得更低些。雨很大。", { timeout: 10000 });
+  await app.waitUntil(() => app.value("id:chapter-text") === "雨是从黄昏开始下的。\n沈砚把斗笠压得更低些。雨很大。", { timeout: 10000 });
 });
 
 test("回收站: a deleted chapter is listed with where it was, and 恢复 puts it back", async () => {

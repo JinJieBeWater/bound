@@ -266,7 +266,7 @@ export function BookWindow(props: BookWindowProps) {
                 props.setHistory(false);
                 view.set({ kind: "home" });
               }}
-              class={`min-w-0 rounded-(--radius) px-2 py-1 ${view().kind === "home" && !props.trash() ? "bg-chosen" : "hover:bg-hover"}`}
+              class={`min-w-0 rounded-md px-2 py-1 ${view().kind === "home" && !props.trash() ? "bg-chosen" : "hover:bg-hover"}`}
             >
               <Text class={`line-clamp-1 ${type.ui} font-medium text-fg`}>
                 {plan()?.title || props.book.title || "未命名"}

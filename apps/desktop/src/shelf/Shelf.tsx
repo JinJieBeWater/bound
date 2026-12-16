@@ -1,7 +1,7 @@
 import type { RecentBook } from "@bunsho/contracts";
 import { effect, resource, Scroll, signal, Text, token, untracked, View } from "nsh";
 import { Button as Press } from "nsh/base";
-import { Menu } from "nsh/desktop";
+import { Menu, moveToTrash, revealPath } from "nsh/desktop";
 import { call } from "../client.ts";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -13,8 +13,8 @@ import { type } from "../look.ts";
 export interface ShelfProps {
   /** Open the book at `path` in the book window. */
   onOpen: (path: string) => Promise<void>;
-  /** The book at `path` went to the Trash; the server closed it if it was open. */
-  onTrashed: (path: string) => void;
+  /** Close the book at `path` if it is open, so its file can go to the Trash. */
+  onRelease: (path: string) => Promise<void>;
   /** Set by the app's ⌘N: show the new-book dialog. */
   creating: () => boolean;
   setCreating: (open: boolean) => void;
@@ -38,7 +38,7 @@ export function titleColumns(title: string, rows: number): string[][] {
 function Cover(props: { book: RecentBook; onOpen: () => void; onTrash: () => void; onChanged: () => void }) {
   const menu = () =>
     Menu.popup([
-      { label: "在 Finder 中显示", onSelect: () => void call((c) => c.RevealBook({ path: props.book.path })) },
+      { label: "在 Finder 中显示", onSelect: () => void revealPath(props.book.path) },
       { type: "separator" },
       props.book.missing
         ? { label: "从书架移除", onSelect: () => void call((c) => c.ForgetBook({ path: props.book.path })).then(props.onChanged) }
@@ -51,12 +51,12 @@ function Cover(props: { book: RecentBook; onOpen: () => void; onTrash: () => voi
       disabled={props.book.missing}
       onPress={props.onOpen}
       onContextMenu={menu}
-      class="aspect-[3/4] w-(--w-cover) flex-row-reverse gap-1 rounded-(--radius) border border-line bg-book p-5 shadow-sm"
+      class="aspect-[3/4] w-(--w-cover) flex-row-reverse gap-1 rounded-md border border-line bg-book p-5 shadow-sm"
     >
       {titleColumns(props.book.title || "未命名", 8).map((column) => (
         <View class={props.book.missing ? "opacity-35" : ""}>
           {column.map((ch) => (
-            <Text class="font-serif text-(length:--text-prose) leading-[24px] font-semibold text-fg">{ch}</Text>
+            <Text class="font-serif text-prose leading-6 font-semibold text-fg">{ch}</Text>
           ))}
         </View>
       ))}
@@ -133,8 +133,10 @@ export function Shelf(props: ShelfProps) {
       books.refetch();
     });
   const trash = (path: string) =>
-    void call((c) => c.TrashBook({ path }))
-      .then(() => props.onTrashed(path))
+    void props
+      .onRelease(path)
+      .then(() => moveToTrash(path))
+      .then(() => call((c) => c.ForgetBook({ path })))
       .catch(() => show("移不到废纸篓。"))
       .finally(books.refetch);
   effect(() => {
@@ -161,7 +163,7 @@ export function Shelf(props: ShelfProps) {
           <Press
             testID="new-book"
             onPress={() => props.setCreating(true)}
-            class="aspect-[3/4] w-(--w-cover) items-center justify-center gap-2 rounded-(--radius) border border-line hover:bg-hover"
+            class="aspect-[3/4] w-(--w-cover) items-center justify-center gap-2 rounded-md border border-line hover:bg-hover"
           >
             <Icon icon={Plus} size={18} tint={token("fg3")} />
             <Text class={`${type.ui} text-fg3`}>新建书</Text>

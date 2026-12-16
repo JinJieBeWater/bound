@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "bun run --cwd ../server build && nsh package --target macos",
+    "build": "bun run --cwd ../server build && nsh package --target macos --sign -",
     "check-types": "nsh check",
     "dev": "bun run --cwd ../server build && BUNSHO_SERVER_ENTRY=$(cd ../server && pwd)/src/main.ts nsh run"
   },

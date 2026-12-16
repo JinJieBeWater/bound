@@ -21,12 +21,34 @@
       ]
     },
     "windows": true,
-    "application": true
+    "application": true,
+    "fs": {
+      "read": [
+        "/"
+      ],
+      "write": [
+        "/"
+      ]
+    }
   },
   "theme": "./theme.json",
   "resolve": {
     "alias": {
       "@": "./"
+    }
+  },
+  "tailwind": {
+    "fontSize": {
+      "heading": 28,
+      "prose": 18,
+      "title": 16,
+      "ui": 14,
+      "note": 13,
+      "meta": 12
+    },
+    "tracking": {
+      "heading": 0.02,
+      "prose": 0.01
     }
   }
 }
