@@ -25,15 +25,18 @@ export type KbdGroupProps = ViewProps;
  */
 export function Kbd(props: KbdProps) {
   const [, rest] = split(props, ["children", "class", "classList", "style"]);
-  const look = kbdLook;
   return (
     <View
       {...rest}
-      class={joinClass(look.kbd.class, props.class)}
+      class={joinClass(kbdLook.kbd.class, props.class)}
       classList={props.classList}
-      style={[look.kbd.rest, props.style ?? null]}
+      style={[kbdLook.kbd.rest, props.style ?? null]}
     >
-      <AsText class={look.text.class} style={look.text.rest} maxFontSizeMultiplier={BAR_TEXT_CAP}>
+      <AsText
+        class={kbdLook.text.class}
+        style={kbdLook.text.rest}
+        maxFontSizeMultiplier={BAR_TEXT_CAP}
+      >
         {props.children}
       </AsText>
     </View>

@@ -29,7 +29,7 @@ export function FindBar(props: FindBarProps) {
     closing = true;
     const opened = find.opened();
     props.onClose();
-    void fade.play({ keyframes: { opacity: [1, 0] }, duration: motion.state.duration, easing: motion.state.timingFunction }).then(() => {
+    void fade.play({ keyframes: { opacity: [1, 0] }, duration: motion.instant.duration, easing: motion.instant.timingFunction }).then(() => {
       if (find.opened() === opened) find.close();
     });
   };

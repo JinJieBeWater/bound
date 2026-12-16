@@ -28,6 +28,7 @@ import { Button } from "./button";
 import { CircleCheck, CircleX, Icon, Info, TriangleAlert, X, type IconNode } from "../../lib/ui/icons";
 import { joinClass, lookClasses } from "../../lib/ui/look";
 import { motionClass, pressTransition } from "../../lib/ui/motion";
+import { tabularNumerals } from "../../lib/ui/numerals";
 import { hostMaterial, titleBarInset } from "../../lib/ui/surface";
 import { partTestID, pointer } from "../../lib/ui/utils";
 import { Spinner } from "./spinner";
@@ -238,7 +239,7 @@ export function ToastDescription(props: ToastDescriptionProps) {
   return (
     <Text
       testID={partTestID(toast.testID(), "description")}
-      class={look().class}
+      class={joinClass(look().class, tabularNumerals)}
       style={[toastTextCell(toast.hasIcon(), 2), toastDescriptionInset, look().rest]}
     >
       {props.children}
@@ -852,7 +853,7 @@ function ToastItem(props: {
       accessibilityLabel={[record().title, record().description].filter(Boolean).join(". ")}
       onDismissRequest={() => dismiss(props.store, props.entry.id, { reason: "swipe" })}
       swipeDirection={props.swipeDirection}
-      class={motionClass("all", motion.fast)}
+      class={motionClass(["opacity", "transform"], motion.fast)}
       startingClass="opacity-0 translate-y-4"
       endingClass="opacity-0 scale-95"
       swipingClass="transition-none"
@@ -943,13 +944,13 @@ function toastTitle(): TextStyle {
 
 /** A toast's description: the body role in the overlay surface's ink, its figures tabular. */
 function toastText(): TextStyle {
-  return { fontSize: font.size("body"), fontVariant: ["tabular-nums"] };
+  return { fontSize: font.size("body") };
 }
 
 /**
  * The size of a toast's action: 10 points of padding at its sides with a pointer (the `default`
- * button has 12); `small` on a touch screen (the theme's small height, a hit slop making the
- * target 44), so the toast stays a compact row.
+ * button has 12); `sm` on a touch screen (its height, a hit slop making the target 44), so the
+ * toast stays a compact row.
  *
  * density: the same step `ToastAction` takes (the `default` button with a pointer, `sm` on touch);
  * no `metrics.height` step is that pair.

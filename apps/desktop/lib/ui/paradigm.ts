@@ -188,10 +188,9 @@ function physicsPatch(physics: ParadigmPhysics): ParadigmPatch {
             fromScale: 0.94,
             fromY: 0,
             fromBlur: 4,
-            exitTiming: "fast",
             spring: true,
           },
-          dialogEnter: { fromScale: 0.94, fromY: 0, fromBlur: 4, exitTiming: "fast", spring: true },
+          dialogEnter: { fromScale: 0.94, fromY: 0, fromBlur: 4, spring: true },
           indicatorGlide: { spring: true },
         },
       },
@@ -199,26 +198,28 @@ function physicsPatch(physics: ParadigmPhysics): ParadigmPatch {
   }
   if (physics === "smooth") {
     // zeta = 38 / 40.99 ≈ 0.93: nearly critical, smooth.
+    const smooth = { stiffness: 420, damping: 38, mass: 1 };
     return {
       feedback: { press: { scale: 0.97, compactScale: 0.95, stretch: 0, overlay: 0.08 } },
       motion: {
-        springs: { smooth: { stiffness: 420, damping: 38, mass: 1 } },
+        spring: smooth,
+        springs: { snappy: null, smooth, bouncy: null },
         presets: {
           popoverEnter: {
             fromScale: 0.96,
             fromY: 0,
             fromBlur: 0,
-            exitTiming: "fast",
             spring: "smooth",
           },
           dialogEnter: {
             fromScale: 0.96,
             fromY: 0,
             fromBlur: 0,
-            exitTiming: "fast",
             spring: "smooth",
           },
           indicatorGlide: { spring: "smooth" },
+          press: { spring: false },
+          reveal: { spring: false },
         },
       },
     };
@@ -234,14 +235,12 @@ function physicsPatch(physics: ParadigmPhysics): ParadigmPatch {
             fromScale: 0.98,
             fromY: -6,
             fromBlur: 0,
-            exitTiming: "state",
             spring: true,
           },
           dialogEnter: {
             fromScale: 0.98,
             fromY: -6,
             fromBlur: 0,
-            exitTiming: "state",
             spring: true,
           },
           indicatorGlide: { spring: true },
@@ -252,24 +251,28 @@ function physicsPatch(physics: ParadigmPhysics): ParadigmPatch {
   return {
     feedback: { press: { scale: 0.97, compactScale: 0.95, stretch: 0 } },
     motion: {
-      state: timing(80, "out-cubic"),
+      instant: timing(80, "out-cubic"),
       fast: timing(100, "out-cubic"),
+      spring: null,
+      springs: { snappy: null, smooth: null, bouncy: null },
       presets: {
-        press: { timing: timing(180, "soft-settle") },
+        press: { timing: timing(180, "soft-settle"), spring: false },
         popoverEnter: {
           fromScale: 0.96,
           fromY: 0,
           fromBlur: 0,
-          exitTiming: "state",
           timing: "fast",
+          spring: false,
         },
         dialogEnter: {
           fromScale: 0.96,
           fromY: 0,
           fromBlur: 0,
-          exitTiming: "state",
           timing: "fast",
+          spring: false,
         },
+        indicatorGlide: { spring: false },
+        reveal: { spring: false },
       },
     },
   };
@@ -325,10 +328,7 @@ function shapePatch(shape: ParadigmShape): ParadigmPatch {
   }
   // Capsule the interactive controls. Container and modal radii stay with the base.
   return {
-    controls: {
-      ...corners("full"),
-      tabs: { track: { corner: "full" } },
-    },
+    controls: corners("full"),
   };
 }
 
@@ -363,13 +363,14 @@ function strokePatch(stroke: ParadigmStroke): ParadigmPatch {
 
 function motionPatch(motion: ParadigmMotion): ParadigmPatch {
   if (motion === "instant") {
-    // `state` / `fast` / `default` / `slow` cannot be 0. Only the theme switch can.
+    // The timing roles cannot be 0. Only the theme switch can.
     return {
       motion: {
-        state: timing(40, "out-cubic"),
+        instant: timing(40, "out-cubic"),
         fast: timing(60, "out-cubic"),
-        default: timing(100, "out-cubic"),
+        base: timing(100, "out-cubic"),
         slow: timing(150, "out-cubic"),
+        slower: timing(220, "out-cubic"),
         presets: { themeSwitch: { kind: "none", duration: 0 } },
       },
     };
@@ -377,10 +378,11 @@ function motionPatch(motion: ParadigmMotion): ParadigmPatch {
   if (motion === "snappy") {
     return {
       motion: {
-        state: timing(80, "out-cubic"),
+        instant: timing(80, "out-cubic"),
         fast: timing(100, "out-cubic"),
-        default: timing(160, "out-cubic"),
+        base: timing(160, "out-cubic"),
         slow: timing(260, "out-cubic"),
+        slower: timing(400, "out-cubic"),
         presets: { themeSwitch: { kind: "fade", duration: 140 } },
       },
     };
@@ -388,10 +390,11 @@ function motionPatch(motion: ParadigmMotion): ParadigmPatch {
   if (motion === "fluid") {
     return {
       motion: {
-        state: timing(120, "standard"),
+        instant: timing(120, "standard"),
         fast: timing(140, "standard"),
-        default: timing(220, "standard"),
+        base: timing(220, "standard"),
         slow: timing(360, "standard"),
+        slower: timing(500, "standard"),
         presets: { themeSwitch: { kind: "dissolve", duration: 280 } },
       },
     };
@@ -399,10 +402,11 @@ function motionPatch(motion: ParadigmMotion): ParadigmPatch {
   // zeta = 34 / (2 * sqrt(420 * 1)) ≈ 0.83, inside [0.55, 1.5].
   return {
     motion: {
-      state: timing(80, "point-to-point"),
+      instant: timing(80, "point-to-point"),
       fast: timing(160, "point-to-point"),
-      default: timing(240, "point-to-point"),
+      base: timing(240, "point-to-point"),
       slow: timing(380, "point-to-point"),
+      slower: timing(500, "point-to-point"),
       spring: { stiffness: 420, damping: 34, mass: 1 },
       presets: {
         popoverEnter: { spring: true },
@@ -429,7 +433,7 @@ function feedbackPatch(feedback: ParadigmFeedback): ParadigmPatch {
       controls: {
         field: {
           edge: { sides: false, bottom: "primary-ink" },
-          focus: { line: true, width: 2, color: "primary-ink" },
+          focus: { line: true, width: 2, shape: "edge" },
         },
       },
     };
@@ -444,7 +448,7 @@ function feedbackPatch(feedback: ParadigmFeedback): ParadigmPatch {
   }
   return {
     feedback: { focus: { style: "outline", width: 2, offset: 2 } },
-    controls: { field: { focus: { line: false, width: 2, color: "ring" } } },
+    controls: { field: { focus: { line: false, width: 2, shape: "ring" } } },
   };
 }
 

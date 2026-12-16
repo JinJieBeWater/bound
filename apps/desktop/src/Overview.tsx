@@ -78,7 +78,6 @@ export function Overview() {
             </Row>
           ))}
           <Row>
-            <IconButton icon={X} size="xs" accessibilityLabel="xs" />
             <IconButton icon={Search} size="sm" accessibilityLabel="sm" tooltip={tooltipBubble("sm", { shortcut: "mod+k" })} />
             <IconButton icon={Trash2} accessibilityLabel="md" />
             <IconButton icon={Trash2} disabled accessibilityLabel="禁用" />

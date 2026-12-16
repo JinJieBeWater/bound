@@ -26,7 +26,7 @@ import { createBlurEnter, motionClass } from "./motion";
 import { SurfaceFrame } from "./surface";
 
 /** A look drawn as classes and the style that is left: what `lookClasses` returns for a text. */
-export interface DialogTextLook {
+interface DialogTextLook {
   /** The ink, as a class. */
   class: string;
   /** The type and the layout. */
@@ -89,11 +89,15 @@ export interface PopupPositioning {
 /** How far a popup slides out of its trigger's edge as it comes in when the theme preset specifies no offset. */
 const ENTER_DISTANCE = 4;
 
+/** How far a popup slides in: the preset's offset, else `ENTER_DISTANCE`. */
+const popInDistance = (fromY: number, distance?: number): number =>
+  distance ?? (fromY !== 0 ? Math.abs(fromY) : ENTER_DISTANCE);
+
 /** The dot of a choice in a menu, and the corners that make it round: 6 points across. */
 const DOT = 6;
 
 /** Options of `popupSurface`. */
-export interface PopupSurfaceOptions {
+interface PopupSurfaceOptions {
   /**
    * Draw the overlay's elevation: its shadow and Android elevation. Default `true`; `false` for a
    * palette laid inline on a page, whose shadow belongs to the container that floats it.
@@ -135,7 +139,7 @@ export function popupSurface(o?: PopupSurfaceOptions): ViewStyle {
 }
 
 /** Options of `popoverSurface`. */
-export interface PopoverSurfaceOptions {
+interface PopoverSurfaceOptions {
   /** Its width; unset, as wide as its content. */
   width?: number;
   /** A small note (a line or two): 12 points of padding, its rows 4 apart. */
@@ -204,12 +208,11 @@ export function listPadding(): ViewStyle {
   };
 }
 
-/** The grabber's geometry: one 36×5 pill in every theme, the platforms' common size (M3's drag
+/** The grabber's width: one 36×5 pill in every theme, the platforms' common size (M3's drag
  * handle is 32×4; theme contract v2 keeps one grabber rather than a per-theme table). */
-/** The grabber pill's width in points. */
-export const SHEET_GRABBER_WIDTH = 36;
+const SHEET_GRABBER_WIDTH = 36;
 /** The grabber pill's height in points: one 5-point pill in every theme. */
-export const SHEET_GRABBER_HEIGHT = 5;
+const SHEET_GRABBER_HEIGHT = 5;
 
 /** A bottom sheet's grabber: a pill centered at its top edge in the theme's border color. */
 export function sheetGrabber(): ViewStyle {
@@ -256,20 +259,13 @@ const origins: Record<PopupSide, string> = {
  * optional spring, and scale) while sliding `distance` points out of its trigger's edge. Reduced
  * motion lands it at once.
  */
-/** A popup's initial scale, or none on Windows: the Windows host sizes a popup's window to its
- * drawn area every frame (12 points of motion room); a tall popup's scale changes that area past
- * the room, so the card resizes once. Fade and slide stay inside it. */
-function popupFromScale(fromScale: number): number {
-  return platform.os === "windows" ? 1 : fromScale;
-}
-
 function popIn(side: PopupSide = "bottom", distance?: number): MotionSpec {
   const preset = motion.preset("popoverEnter");
-  const resolved = distance ?? (preset.fromY !== 0 ? Math.abs(preset.fromY) : ENTER_DISTANCE);
+  const resolved = popInDistance(preset.fromY, distance);
   return motion.enterSpec("popoverEnter", {
     side,
     distance: resolved,
-    fromScale: popupFromScale(preset.fromScale),
+    fromScale: preset.fromScale,
   });
 }
 
@@ -286,7 +282,7 @@ export function popInStyles(
 ): { style: ViewStyle; starting?: ViewStyle } {
   if (terminal || reduceMotion()) return { style: {} };
   const preset = motion.preset("popoverEnter");
-  const resolved = distance ?? (preset.fromY !== 0 ? Math.abs(preset.fromY) : ENTER_DISTANCE);
+  const resolved = popInDistance(preset.fromY, distance);
   const away = side === "top" || side === "left" ? resolved : -resolved;
   const slide = side === "top" || side === "bottom" ? { translateY: away } : { translateX: away };
   const blurred = preset.fromBlur > 0;
@@ -301,7 +297,7 @@ export function popInStyles(
     },
     starting: {
       opacity: 0,
-      transform: [{ scale: popupFromScale(preset.fromScale) }, slide],
+      transform: [{ scale: preset.fromScale }, slide],
       ...(blurred ? { filter: `blur(${preset.fromBlur}px)` } : {}),
     },
   };
@@ -351,11 +347,11 @@ export const menuIndicator = "group";
 
 /**
  * A mark's classes: it fades and grows in from 75 % as the item around it is checked and goes the
- * same way, over the theme's `motion.state` (at once with reduced motion); its `group-checked:`
+ * same way, over the theme's `motion.instant` (at once with reduced motion); its `group-checked:`
  * classes follow the indicator part around it (`menuIndicator`).
  */
 function menuMarkClass(): string {
-  return `scale-75 items-center justify-center opacity-0 ${motionClass("all")} group-checked:scale-100 group-checked:opacity-100`;
+  return `scale-75 items-center justify-center opacity-0 ${motionClass(["opacity", "transform"])} group-checked:scale-100 group-checked:opacity-100`;
 }
 
 /**

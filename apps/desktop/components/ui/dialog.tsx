@@ -1,5 +1,5 @@
-// A card dialog: the look (`dialogCard`, `dialogTitle`, `dialogText`) at the top, and the parts that
-// wear it below. `nsh/base`'s `Dialog` is the box; what this file adds is its card.
+// A card dialog: the parts that wear the look (`dialogCard`, `dialogTitle`, `dialogText`), then the
+// look below. `nsh/base`'s `Dialog` is the box; what this file adds is its card.
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
 import type { JSX, StyleProp, TextProps, ViewProps, ViewStyle } from "nsh";
@@ -38,7 +38,7 @@ import { joinClass, lookClasses } from "../../lib/ui/look";
 import { createBlurEnter } from "../../lib/ui/motion";
 import { backdrop, dialogText, dialogTitle } from "../../lib/ui/popup";
 import { createOpenState, inputSource, type OpenState, type ChangeDetails } from "../../lib/ui/state";
-import { dialogPage, hostMaterial, SurfaceFrame, titleBarInset } from "../../lib/ui/surface";
+import { BODY_BLEED, dialogPage, hostMaterial, SurfaceFrame, titleBarInset } from "../../lib/ui/surface";
 import { AsText, partTestID, pointer } from "../../lib/ui/utils";
 
 /** Why a dialog's open state changed (`onOpenChange`'s `details.reason`): `nsh/base`'s reasons,
@@ -101,9 +101,11 @@ export type DialogContentProps = Omit<
    * edge, with heights it rests at — is `Sheet`.
    */
   systemPresentation?: "fullScreen";
-  /** The card's width, never wider than 90% of the window (default 360 with a pointer, 320 on a touch screen).
-   * @default 360
-   */
+  /** The first control takes the keyboard focus once the card is shown, on the desktops and the
+   * web (default: the base's, first focusable in the panel). Leave it unset on a phone. */
+  autoFocus?: boolean;
+  /** The card's width, never wider than 90% of the window. Default 360 with a pointer, 320 on a touch
+   * screen. */
   width?: number;
   /**
    * The body scrolls inside the card's height cap (default), between the header and the footer.
@@ -115,32 +117,35 @@ export type DialogContentProps = Omit<
   class?: string;
   /** The card's own style, over its look's (`boxStyle` places the box it sits in). */
   style?: StyleProp<ViewStyle>;
-  /** Where the card's box sits and how wide it is, over the shell's centering and its 90% cap. */
+  /** Where the card's box sits and how wide it is, over the shell's centering and its 90% cap.
+   * Numeric `height` and `maxHeight` are clamped to the box's viewport cap (the window inside the
+   * safe areas, 24 points clear of either edge, and above the software keyboard); non-numeric
+   * values and the other keys pass through as given. */
   boxStyle?: StyleProp<ViewStyle>;
   children?: JSX.Element;
 };
 
 /**
- * What opens the dialog: a `Button` the trigger draws (a string child is its label, `size="icon"` a
- * square one, `icon` the glyph in it), or any other single element as the trigger itself (its own
- * press, no view in between). An element child keeps its own look and press, so the button props
- * (`variant`, `size`, `icon`, `pending`, `disabled`, `expanded`) do not reach it; `class`,
- * `classList`, `style`, `testID` and the accessibility props stay on it as given.
+ * What opens the dialog: a `Button` the trigger draws (a string child is its label, `icon` its
+ * glyph, and an `icon` with no children a square icon button), or any other single element as the
+ * trigger itself (its own press, no view in between). An element child keeps its own look and
+ * press, so the button props (`variant`, `size`, `icon`, `pending`, `disabled`, `expanded`) do
+ * not reach it; `class`, `classList`, `style`, `testID` and the accessibility props stay on it
+ * as given.
  */
 export type DialogTriggerProps = Omit<ButtonProps, "children" | "size"> & {
-  /** `icon`: a square `Button`, its width the default button's height, from `icon` (or an element
-   * child) and named by `accessibilityLabel` or a string child; `sm` … `lg`: a `Button`, its
-   * string child the label. Default `default`.
+  /** The button's size, for its string child or its icon-only square (`sm` … `lg` match
+   * `IconButton`'s heights). Default `default`.
    * @default "default"
    */
-  size?: ButtonSize | "icon";
-  /** A string is the button's label (or, at `size="icon"`, its name); any other single element
-   * is the trigger itself. */
+  size?: ButtonSize;
+  /** A string is the button's label (or, for an icon with no children, `accessibilityLabel`
+   * names it); any other single element is the trigger itself. */
   children?: string | JSX.Element;
 };
 
-/** What closes the dialog: as `DialogTrigger` (`size="icon"` closes it with a glyph); `onPress`
- * runs before it closes. */
+/** What closes the dialog: as `DialogTrigger` (an `icon` with no children closes it with a
+ * square button); `onPress` runs before it closes. */
 export type DialogCloseProps = DialogTriggerProps & {
   /** Runs before the dialog closes. */
   onPress?: () => void;
@@ -166,8 +171,8 @@ export type DialogDescriptionProps = Omit<TextProps, "children"> & {
 
 /** The heading block of the card, above the body: a title and its description, and an action. */
 export type DialogHeaderProps = Omit<ViewProps, "children"> & {
-  /** Drawn at the heading's trailing edge, level with the title: a `DialogClose` at `size="icon"`,
-   * a switch. */
+  /** Drawn at the heading's trailing edge, level with the title: a `DialogClose` with an `icon`
+   * and no children, a switch. */
   action?: JSX.Element;
   children?: JSX.Element;
 };
@@ -281,13 +286,14 @@ export function DialogContent(props: DialogContentProps) {
     <>
       {ctx.header()}
       {props.scroll === false ? (
-        <View style={{ flexGrow: 1, flexShrink: 1 }}>{readBody()}</View>
+        <View style={CARD_BODY_FILL}>{readBody()}</View>
       ) : (
         // A drag on the body puts the keyboard away (a form's fields come and go in a dialog; the
         // body is where a finger lands when the reader wants to see what is under it).
         <Scroll
-          style={{ flexGrow: 1, flexShrink: 1 }}
-          contentStyle={{ gap: 12 }}
+          scrollsToTop={false}
+          style={{ ...CARD_BODY_FILL, margin: -BODY_BLEED }}
+          contentStyle={{ gap: 12, padding: BODY_BLEED }}
           keyboardDismissMode="on-drag"
         >
           {readBody()}
@@ -317,7 +323,9 @@ export function DialogContent(props: DialogContentProps) {
       // A page is the system's surface: its look is worn inside, by the frame below, not by a
       // `class` or a `style` the system box would ignore.
       style={
-        presented() ? undefined : [dialogBox(props.width ?? cardWidth), props.boxStyle ?? null]
+        presented()
+          ? undefined
+          : [dialogBox(props.width ?? cardWidth), clampedBoxStyle(props.boxStyle ?? null)]
       }
     >
       <If
@@ -335,7 +343,7 @@ export function DialogContent(props: DialogContentProps) {
         <View
           testID={partTestID(props.testID, "page")}
           class={joinClass(page().class, props.class)}
-          style={[page().style, props.style ?? null, props.boxStyle ?? null]}
+          style={[page().style, props.style ?? null, clampedBoxStyle(props.boxStyle ?? null)]}
         >
           {content}
         </View>
@@ -346,8 +354,9 @@ export function DialogContent(props: DialogContentProps) {
 
 /**
  * The heading block above the card's body: the title and its description, 2 points apart, and an
- * `action` at its trailing edge (a `DialogClose` given `size="icon"`, a switch). It registers with
- * `DialogContent`, which draws it above the scrolling body, so the heading stays where it is.
+ * `action` at its trailing edge (a `DialogClose` given an `icon` and no children, a switch). It
+ * registers with `DialogContent`, which draws it above the scrolling body, so the heading stays
+ * where it is.
  */
 export function DialogHeader(props: DialogHeaderProps) {
   const ctx = useDialog();
@@ -361,7 +370,7 @@ export function DialogHeader(props: DialogHeaderProps) {
       style={[{ flexDirection: "row", alignItems: "flex-start", gap: 8 }, props.style ?? null]}
     >
       {/* bunsho: Vega's 8 between the title and its text. */}
-      <View style={{ flexGrow: 1, flexShrink: 1, gap: 8 }}>{props.children}</View>
+      <View style={{ ...CARD_BODY_FILL, gap: 8 }}>{props.children}</View>
       {props.action ?? null}
     </View>,
   );
@@ -401,7 +410,7 @@ export function DialogTitle(props: DialogTitleProps) {
       classList={props.classList}
       style={[dialogTitle().rest, props.style ?? null]}
     >
-      {typeof kids === "string" ? readKids() : kids}
+      {readKids()}
     </AsText>
   );
 }
@@ -427,7 +436,7 @@ export function DialogDescription(props: DialogDescriptionProps) {
       classList={props.classList}
       style={[dialogText().rest, props.style ?? null]}
     >
-      {typeof kids === "string" ? readKids() : kids}
+      {readKids()}
     </AsText>
   );
 }
@@ -462,10 +471,13 @@ export function DialogFooter(props: DialogFooterProps) {
   return null;
 }
 
-// Shared dialog primitives
 // `image-viewer` wears `dialogPage` (`lib/surface`). `sheet` wears the title and the text.
 
 // Private helpers
+
+/** The card's body takes the room the card leaves between its header and footer, and can shrink
+ * below its content's height so the body scrolls or clips instead of pushing the card open. */
+const CARD_BODY_FILL = { flexGrow: 1, flexShrink: 1, minHeight: 0 } as const;
 
 /** A card's width where the app gives none: 360 points with a pointer, 320 on a touch screen
  * (upstream's dialog demo, `el-dialog`; never wider than 90% of the window).
@@ -484,21 +496,43 @@ const cardWidth = pointer ? 360 : 320;
  * it leaves, whichever of the home indicator and the keyboard is taller, so a
  * dialog with a field keeps its title and its footer in sight.
  */
+function dialogCap(): number {
+  // Above the software keyboard, which the fields in a dialog's body raise: the cap is what the
+  // keyboard leaves, read as a frame so it follows the height as it animates (a `calc()` of it
+  // could not be combined with the safe areas in one value). Floored at 0 so a keyboard on a short
+  // window cannot make it negative.
+  return Math.max(
+    0,
+    windowSize().height -
+      safeArea().top -
+      titleBarInset("top") -
+      Math.max(safeArea().bottom, keyboardFrame().height) -
+      48,
+  );
+}
+
 function dialogBox(width: number): ViewStyle {
   return {
     margin: "auto",
     width,
     maxWidth: "90%",
     alignSelf: "center",
-    // Above the software keyboard, which the fields in a dialog's body raise: the cap is what the
-    // keyboard leaves, read as a frame so it follows the height as it animates (a `calc()` of it
-    // could not be combined with the safe areas in one value).
-    maxHeight:
-      windowSize().height -
-      safeArea().top -
-      titleBarInset("top") -
-      Math.max(safeArea().bottom, keyboardFrame().height) -
-      48,
+    maxHeight: dialogCap(),
+  };
+}
+
+/** An app's `boxStyle` with numeric heights clamped to the box's viewport cap; every other key and
+ * non-numeric value passes through as given. Read where the style is applied so it follows the
+ * window, the safe areas and the keyboard. */
+function clampedBoxStyle(style: StyleProp<ViewStyle>): ViewStyle {
+  const flat = flattened(style);
+  const cap = dialogCap();
+  const clamp = <T extends ViewStyle["height"]>(value: T): T =>
+    (typeof value === "number" ? Math.min(value, cap) : value) as T;
+  return {
+    ...flat,
+    ...(flat.maxHeight !== undefined ? { maxHeight: clamp(flat.maxHeight) } : null),
+    ...(flat.height !== undefined ? { height: clamp(flat.height) } : null),
   };
 }
 

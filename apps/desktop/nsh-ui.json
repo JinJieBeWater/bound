@@ -1,5 +1,5 @@
 {
-  "registry": "https://raw.githubusercontent.com/aningdev/shadcn-nsh/v0.20.0/public/r/{name}.json",
+  "registry": "https://raw.githubusercontent.com/aningdev/shadcn-nsh/04dc5d2c009d136e2e95731ac416d476d26ac96b/public/r/{name}.json",
   "theme": "theme-shadcn",
   "aliases": {
     "components": "./components",

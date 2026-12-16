@@ -6,6 +6,8 @@
 
 import type { AccessibilityState, ImageStyle, TextStyle, ViewProps, ViewStyle } from "nsh";
 
+import { type Live, read } from "./utils";
+
 /**
  * A selection's highlight as a class on the view around the text (`selection:bg-*`): the primary at
  * 25%, the tint `editorClasses.selection` gives a chosen passage and the one every field hands its
@@ -266,7 +268,7 @@ export function lookClasses<T extends ViewStyle | TextStyle | ImageStyle>(
 }
 
 /** The sides a stroke class names: the two logical ones mirror, the four physical ones do not. */
-export type StrokeSide = "all" | "top" | "right" | "bottom" | "left" | "start" | "end";
+type StrokeSide = "all" | "top" | "right" | "bottom" | "left" | "start" | "end";
 
 /**
  * Each side's style key, as `lookClasses` writes it. A lookup table, not a style: the physical keys
@@ -302,11 +304,13 @@ export function hairlineSize(width: number, axis: "height" | "width" = "height")
   return `${axis === "height" ? "h" : "w"}-[${width}px]`;
 }
 
-/** A value, or a function read where it is used (so a spread keeps following a signal). */
-type OrGetter<T> = T | undefined | (() => T | undefined);
+/** A resolved colour as a Tailwind arbitrary value (its spaces become underscores). */
+export function arbitraryValue(value: string): string {
+  return value.replace(/\s+/g, "_");
+}
 
-const read = <T>(value: OrGetter<T>): T | undefined =>
-  typeof value === "function" ? (value as () => T | undefined)() : value;
+/** A value, or a function read where it is used (so a spread keeps following a signal). */
+type OrGetter<T> = Live<T | undefined>;
 
 /**
  * What a self-drawn part tells assistive technology: its `accessibilityState`, plus — for a layer

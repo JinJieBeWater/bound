@@ -9,7 +9,7 @@ import { signal } from "nsh";
  * A box as a layout pass or a view reports it: the size, and where its top-left sits on the page
  * (a layout event may omit the position; a measured view states it).
  */
-export type MeasureBounds = {
+type MeasureBounds = {
   width: number;
   height: number;
   pagePosition?: { x: number; y: number };

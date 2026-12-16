@@ -4,7 +4,7 @@ import type { JSX, TextProps, TextStyle, ViewProps, ViewStyle } from "nsh";
 import { cleanup, context, signal, split, Text, View } from "nsh";
 
 import { colors, controlHeight, font, stroke, terminal } from "../../lib/ui/theme";
-import { disabledStyle } from "../../lib/ui/feedback";
+import { disabledClass } from "../../lib/ui/feedback";
 import {
   FieldStateProvider,
   type JoinedFieldState,
@@ -14,7 +14,7 @@ import {
   pressLabelTarget,
   useLabelPublish,
 } from "../../lib/ui/field-state";
-import { inkClass, joinClass, lookStateClass } from "../../lib/ui/look";
+import { inkClass, joinClass } from "../../lib/ui/look";
 import { controlSize, density, narrowWindow } from "../../lib/ui/sizes";
 
 /**
@@ -89,9 +89,6 @@ export type FieldErrorProps = ViewProps & {
   errors?: Array<{ message?: string } | undefined>;
 };
 
-/** The set a `FieldLegend` names, through the text it registers. */
-const FieldSetContext = context<{ setLegend: (text: string | null) => void } | null>(null);
-
 /** A set of related fields. Its `FieldLegend` names it for screen readers; an app's own
  * `accessibilityLabel` wins. */
 export function FieldSet(props: FieldSetProps) {
@@ -105,7 +102,7 @@ export function FieldSet(props: FieldSetProps) {
         accessibilityLabel={props.accessibilityLabel ?? legend() ?? undefined}
         class={props.class}
         classList={props.classList}
-        style={[fieldFamilyLook().set, props.style ?? null]}
+        style={[fieldFamilyLook.set, props.style ?? null]}
       >
         {props.children}
       </View>
@@ -123,7 +120,7 @@ export function FieldLegend(props: FieldLegendProps) {
       {...rest}
       class={joinClass(inkClass(colors.foreground), props.class)}
       classList={props.classList}
-      style={[fieldFamilyLook().legend(props.variant ?? "legend"), props.style ?? null]}
+      style={[fieldFamilyLook.legend(props.variant ?? "legend"), props.style ?? null]}
     >
       {(() => {
         // Read once, where it is drawn: a legend that is `t("…")` is read again when the locale
@@ -144,7 +141,7 @@ export function FieldGroup(props: FieldGroupProps) {
       {...rest}
       class={props.class}
       classList={props.classList}
-      style={[fieldFamilyLook().group, props.style ?? null]}
+      style={[fieldFamilyLook.group, props.style ?? null]}
     >
       {props.children}
     </View>
@@ -178,7 +175,7 @@ export function Field(props: FieldProps) {
         role="group"
         class={props.class}
         classList={props.classList}
-        style={[fieldFamilyLook().field(horizontal()), props.style ?? null]}
+        style={[fieldFamilyLook.field(horizontal()), props.style ?? null]}
       >
         {props.children}
       </View>
@@ -204,7 +201,7 @@ export function FieldContent(props: FieldContentProps) {
         {...rest}
         class={props.class}
         classList={props.classList}
-        style={[fieldFamilyLook().content, props.style ?? null]}
+        style={[fieldFamilyLook.content, props.style ?? null]}
       >
         {props.children}
       </View>
@@ -242,7 +239,7 @@ export function FieldLabel(props: FieldLabelProps) {
       class={joinClass(fieldStateClass(colors.foreground, field), props.class)}
       classList={props.classList}
       style={[
-        field.horizontal() ? fieldFamilyLook().labelInRow : fieldFamilyLook().title,
+        field.horizontal() ? fieldFamilyLook.labelInRow : fieldFamilyLook.title,
         props.style ?? null,
       ]}
     >
@@ -259,7 +256,7 @@ export function FieldTitle(props: FieldTitleProps) {
       {...rest}
       class={joinClass(fieldStateClass(colors.foreground, useFieldState()), props.class)}
       classList={props.classList}
-      style={[fieldFamilyLook().title, props.style ?? null]}
+      style={[fieldFamilyLook.title, props.style ?? null]}
     >
       {props.children}
     </Text>
@@ -279,7 +276,7 @@ export function FieldDescription(props: FieldDescriptionProps) {
       }}
       class={joinClass(fieldStateClass(colors.mutedForeground, useFieldState()), props.class)}
       classList={props.classList}
-      style={[fieldFamilyLook().description, props.style ?? null]}
+      style={[fieldFamilyLook.description, props.style ?? null]}
     >
       {props.children}
     </Text>
@@ -291,34 +288,17 @@ export function FieldSeparator(props: FieldSeparatorProps) {
   const [, rest] = split(props, ["class", "classList", "style", "children"]);
   // children-lint: a string word and its kind; the word is re-read when it changes.
   const readKids = () => props.children;
-  const kids = readKids();
   return (
     <View
       {...rest}
       class={joinClass(inkClass(colors.mutedForeground), props.class)}
       classList={props.classList}
-      style={[fieldFamilyLook().separator, props.style ?? null]}
+      style={[fieldFamilyLook.separator, props.style ?? null]}
     >
-      <If
-        when={kids != null}
-        else={
-          <View
-            style={fieldFamilyLook().separatorLine}
-            class={fieldFamilyLook().separatorLineClass}
-          />
-        }
-      >
-        <View
-          style={fieldFamilyLook().separatorLine}
-          class={fieldFamilyLook().separatorLineClass}
-        />
-        <Text style={fieldFamilyLook().separatorText}>
-          {typeof kids === "string" ? readKids() : kids}
-        </Text>
-        <View
-          style={fieldFamilyLook().separatorLine}
-          class={fieldFamilyLook().separatorLineClass}
-        />
+      <If when={readKids() != null} else={separatorLine()}>
+        {separatorLine()}
+        <Text style={fieldFamilyLook.separatorText}>{readKids()}</Text>
+        {separatorLine()}
       </If>
     </View>
   );
@@ -341,13 +321,13 @@ export function FieldError(props: FieldErrorProps) {
     const next = readKids();
     if (next != null) return next;
     const list = messages();
-    if (list.length === 1) return <Text style={fieldFamilyLook().errorText}>{list[0]}</Text>;
+    if (list.length === 1) return <Text style={fieldFamilyLook.errorText}>{list[0]}</Text>;
     return (
       <Each of={list} key={(message: string) => message}>
         {(message) => (
-          <View style={fieldFamilyLook().errorRow}>
-            <Text style={fieldFamilyLook().errorText}>•</Text>
-            <Text style={fieldFamilyLook().errorMessage}>{message()}</Text>
+          <View style={fieldFamilyLook.errorRow}>
+            <Text style={fieldFamilyLook.errorText}>•</Text>
+            <Text style={fieldFamilyLook.errorMessage}>{message()}</Text>
           </View>
         )}
       </Each>
@@ -368,7 +348,7 @@ export function FieldError(props: FieldErrorProps) {
         // macOS and the web read a `role="alert"` by themselves; TalkBack reads
         // this change through the live region (`docs` of the field page).
         android={{ accessibilityLiveRegion: "assertive" }}
-        style={[fieldFamilyLook().error, props.style ?? null]}
+        style={[fieldFamilyLook.error, props.style ?? null]}
       >
         {content()}
       </View>
@@ -383,13 +363,13 @@ export function FieldError(props: FieldErrorProps) {
  * disabled. A part's `Text` has no disabled state of its own (the field around it has), so the class
  * is read where the part is drawn and changes with the field. */
 function fieldStateClass(color: string, state?: JoinedFieldState): string {
-  const ink = state?.invalid() ? colors.destructive : color;
-  const fade =
-    state?.disabled() && !state.invalid() ? lookStateClass(disabledStyle(), true) : undefined;
+  const off = !!state?.disabled();
+  const ink = !off && state?.invalid() ? colors.destructive : color;
+  const fade = off ? disabledClass("") : undefined;
   return joinClass(inkClass(ink), fade) ?? "";
 }
 
-/** The label style a look wears, reading a wrapping field's state when there is one. */
+/** The label style a look wears. */
 function fieldStateTextLabel(): TextStyle {
   return {
     fontSize: controlSize.label,
@@ -439,94 +419,93 @@ interface FieldFamilyLook {
  * reads the window through `narrowWindow`, so it is vertical below 600 points
  * and horizontal above.
  */
-function fieldFamilyLook(): FieldFamilyLook {
-  // Read where it is drawn, as every part below: a look kept in a `const` follows the scheme.
-  const label = (): TextStyle => {
+const fieldFamilyLook: FieldFamilyLook = {
+  get set(): ViewStyle {
     return {
-      fontSize: controlSize.label,
-      fontWeight: font.weight("label"),
+      flexDirection: "column",
+      gap: setGap(),
+      width: "100%",
     };
-  };
-  return {
-    get set(): ViewStyle {
-      return {
-        flexDirection: "column",
-        gap: setGap(),
-        width: "100%",
-      };
-    },
-    get group(): ViewStyle {
-      return {
-        flexDirection: "column",
-        alignItems: "stretch",
-        gap: setGap(),
-        width: "100%",
-      };
-    },
-    field: (horizontal: boolean): ViewStyle =>
-      horizontal
-        ? {
-            flexDirection: "row",
-            alignItems: "center",
-            gap: rowGap,
-            width: "100%",
-          }
-        : {
-            flexDirection: "column",
-            alignItems: "stretch",
-            gap: labelGap(),
-            width: "100%",
-          },
-    get content(): ViewStyle {
-      return { flexGrow: 1, flexShrink: 1, minWidth: 0, flexDirection: "column", gap: 4 };
-    },
-    legend: (variant: FieldLegendVariant): TextStyle => ({
-      ...label(),
-      fontSize: variant === "legend" ? controlSize.label + 1 : controlSize.label,
-    }),
-    get title(): TextStyle {
-      return { ...fieldStateTextLabel(), alignSelf: "flex-start" };
-    },
-    get labelInRow(): TextStyle {
-      return { ...fieldStateTextLabel(), flexShrink: 0 };
-    },
-    get description(): TextStyle {
-      return { fontSize: density.note };
-    },
-    get separator(): ViewStyle {
-      return {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 8,
-        minHeight: separatorMinHeight(),
-      };
-    },
-    get separatorLine(): ViewStyle {
-      return { flexGrow: 1, height: stroke.hairline };
-    },
-    /** The hairline's ink, as a class (`separatorLine` keeps its layout). */
-    get separatorLineClass(): string {
-      return inkClass(colors.line);
-    },
-    get separatorText(): TextStyle {
-      return { fontSize: density.note };
-    },
-    get error(): ViewStyle {
-      return { flexDirection: "column", gap: 2 };
-    },
-    get errorRow(): ViewStyle {
-      return { flexDirection: "row", alignItems: "flex-start", gap: 6 };
-    },
-    get errorText(): TextStyle {
-      return { fontSize: density.note };
-    },
-    get errorMessage(): TextStyle {
-      return { fontSize: density.note, flexShrink: 1, minWidth: 0 };
-    },
-  };
-}
+  },
+  get group(): ViewStyle {
+    return {
+      flexDirection: "column",
+      alignItems: "stretch",
+      gap: setGap(),
+      width: "100%",
+    };
+  },
+  field: (horizontal: boolean): ViewStyle =>
+    horizontal
+      ? {
+          flexDirection: "row",
+          alignItems: "center",
+          gap: rowGap,
+          width: "100%",
+        }
+      : {
+          flexDirection: "column",
+          alignItems: "stretch",
+          gap: labelGap(),
+          width: "100%",
+        },
+  get content(): ViewStyle {
+    return { flexGrow: 1, flexShrink: 1, minWidth: 0, flexDirection: "column", gap: 4 };
+  },
+  legend: (variant: FieldLegendVariant): TextStyle => ({
+    ...fieldStateTextLabel(),
+    fontSize: variant === "legend" ? controlSize.label + 1 : controlSize.label,
+  }),
+  get title(): TextStyle {
+    return { ...fieldStateTextLabel(), alignSelf: "flex-start" };
+  },
+  get labelInRow(): TextStyle {
+    return { ...fieldStateTextLabel(), flexShrink: 0 };
+  },
+  get description(): TextStyle {
+    return { fontSize: density.note };
+  },
+  get separator(): ViewStyle {
+    return {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      minHeight: separatorMinHeight(),
+    };
+  },
+  get separatorLine(): ViewStyle {
+    return { flexGrow: 1, height: stroke.hairline };
+  },
+  /** The hairline's ink, as a class (`separatorLine` keeps its layout). */
+  get separatorLineClass(): string {
+    return inkClass(colors.line);
+  },
+  get separatorText(): TextStyle {
+    return { fontSize: density.note };
+  },
+  get error(): ViewStyle {
+    return { flexDirection: "column", gap: 2 };
+  },
+  get errorRow(): ViewStyle {
+    return { flexDirection: "row", alignItems: "flex-start", gap: 6 };
+  },
+  get errorText(): TextStyle {
+    return { fontSize: density.note };
+  },
+  get errorMessage(): TextStyle {
+    return { fontSize: density.note, flexShrink: 1, minWidth: 0 };
+  },
+};
 
 // Private helpers & looks
+
+/** The hairline on either side of a separator's label. */
+const separatorLine = () => (
+  <View style={fieldFamilyLook.separatorLine} class={fieldFamilyLook.separatorLineClass} />
+);
+
+/** The set a `FieldLegend` names, through the text it registers. */
+const FieldSetContext = context<{ setLegend: (text: string | null) => void } | null>(null);
 
 /** The gap between a label and the control beside it. */
 const rowGap = 12;

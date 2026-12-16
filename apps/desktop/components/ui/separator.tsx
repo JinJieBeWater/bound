@@ -27,15 +27,14 @@ export type SeparatorProps = Omit<ViewProps, "children"> & {
    * Default `true`: a line drawn for the eye only, hidden from screen readers. `false` exposes it
    * so they can reach it — `nsh` has no `separator` role, so it is a `group` (a boundary between
    * groups of related content); give it an `accessibilityLabel` saying what it divides.
-
-    * @default true
+   * @default true
    */
   decorative?: boolean;
 };
 
 /**
- * A separator, after shadcn/ui's: one point thick, in the theme's edge color, as wide as its
- * container across or as tall as its row down. It draws no text and takes no presses;
+ * A separator, after shadcn/ui's: a hairline thick in the theme's divider color (`colors.line`),
+ * as wide as its container across or as tall as its row down. It draws no text and takes no presses;
  * `orientation` is the way it runs. Decorative by default — a separator is usually a line of the
  * layout, and a screen reader should walk from one group of content to the next without stopping
  * on it; `decorative={false}` keeps it in the accessibility tree.
@@ -58,7 +57,7 @@ export function Separator(props: SeparatorProps) {
 // Private helpers
 
 /**
- * A separator's look: a hairline one point thick in the theme's divider color (`colors.line`),
+ * A separator's look: a hairline in the theme's divider color (`colors.line`),
  * across the content as `horizontal`, as tall as its row as `vertical`, and never shrunk by a
  * tight row. The color is a class, so the app's own `class` restyles the line; the geometry stays
  * style.

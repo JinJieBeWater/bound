@@ -135,7 +135,7 @@ export const shadcn = defineTheme({
     field: {
       face: { light: "background", dark: "input" },
       hover: { edge: "muted-foreground" },
-      focus: { color: "ring" },
+      focus: { shape: "ring" },
     },
     choice: {
       corner: { pointer: 4, touch: 6 },
@@ -155,7 +155,10 @@ export const shadcn = defineTheme({
         face: { light: "background", dark: "foreground" },
         gradient: null,
         edge: "transparent",
-        checked: { face: { light: "background", dark: "primary-foreground" }, edge: "transparent" },
+        checked: {
+          face: { light: "background", dark: "primary-foreground" },
+          edge: "transparent",
+        },
       },
     },
     track: {
@@ -174,8 +177,7 @@ export const shadcn = defineTheme({
     },
     popup: { corner: "control" },
     list: {
-      item: { edge: "none" },
-      option: { highlight: "accent", edge: "none" },
+      option: { highlight: "accent" },
     },
     tabs: {
       // shadcn's strip keeps the base well's inset shade; only the gallery's strip is flat.

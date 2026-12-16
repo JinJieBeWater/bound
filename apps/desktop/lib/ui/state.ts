@@ -236,7 +236,7 @@ export function createItemRegistry<T extends RegisteredItem>(initial: T[] = []):
 const COPIED_FOR = 2000;
 
 /** What `useCopied` hands a copy button. */
-export interface Copied {
+interface Copied {
   /** Whether the copy just happened: the label and the glyph read it. */
   readonly copied: () => boolean;
   /** The text is on the clipboard: show the confirmation for `COPIED_FOR`, then take it back. */

@@ -1,5 +1,5 @@
 /**
- * The 14 control recipes, resolved from the active spec by a typed resolver per slot.
+ * The 19 control recipes, resolved from the active spec by a typed resolver per slot.
  *
  * Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
  */
@@ -221,7 +221,7 @@ const RESOLVERS: ResolverMap = {
       shadow: f.shade === "none" ? "none" : (surfaceShadow(f.shade) ?? "none"),
       focusLine: f.focus.line,
       focusWidth: f.focus.width,
-      focusUsesRing: f.focus.color === "ring",
+      focusRing: f.focus.shape === "ring",
     };
   },
   choice(c) {
@@ -434,7 +434,7 @@ const RESOLVERS: ResolverMap = {
       hoverClass: paintClass(c.list.item.hover, "bg", "hover"),
       hover,
       highlightInk: pairedInk(resolveColor(highlight), "accent") ?? colors.foreground,
-      selectedInk: colors.foreground,
+      selectedInk: pairedInk(resolveColor(selected), "accent") ?? colors.foreground,
       option: {
         highlightClass: (withEdge = true) =>
           (withEdge && optionEdgeCls ? `${optionEdgeCls} ` : "") + optionBgCls,
@@ -524,7 +524,8 @@ export interface ResolvedControlMap {
     readonly shadow: ViewStyle["boxShadow"];
     readonly focusLine: boolean;
     readonly focusWidth: number;
-    readonly focusUsesRing: boolean;
+    /** The keys show as the theme's focus ring (in `primary-ink`), not the two-stroke edge. */
+    readonly focusRing: boolean;
   };
   choice: {
     readonly size: number;

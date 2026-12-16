@@ -6,11 +6,10 @@
 import type { AccessibilityState, JSX, ViewRef } from "nsh";
 import { cleanup, context, effect, signal, untracked } from "nsh";
 
-import type { Live } from "./utils";
-import { read } from "./utils";
+import { type Live, read } from "./utils";
 
 /** The state a wrapping `Field` contributes to its parts and controls. */
-export interface FieldState {
+interface FieldState {
   /** The field lays its label out beside the control. */
   horizontal: Live<boolean>;
   /** The field's value does not pass the app's checks. */
@@ -24,7 +23,7 @@ export interface FieldState {
 }
 
 /** The views that describe a field's controls: filled by `FieldDescription` and `FieldError` as they mount. */
-export interface FieldDescribeSlot {
+interface FieldDescribeSlot {
   /** The help line's view, when one is mounted. */
   description(): ViewRef | undefined;
   /** The error's view, when one is mounted and shows a message. */
@@ -36,7 +35,7 @@ export interface FieldDescribeSlot {
 }
 
 /** A field's control ids: filled by the controls as they mount, read by its label. */
-export interface FieldTargetSlot {
+interface FieldTargetSlot {
   /** The ids of the controls mounted in the field. */
   ids(): string[];
   /** Adds a control's id while it is mounted; the returned function removes it. */
@@ -55,7 +54,7 @@ export interface JoinedFieldState {
 }
 
 /** `FieldStateProvider`'s props: the state and the field's parts. */
-export interface FieldStateProviderProps extends FieldState {
+interface FieldStateProviderProps extends FieldState {
   /** The field's parts and controls. */
   children?: JSX.Element;
 }
@@ -116,8 +115,10 @@ export function useFieldState(): JoinedFieldState {
   };
 }
 
-/** Joins a control's own state with the field's: either one marks it. */
-/** The control's own flags are accessors: a value read here would keep the one it had at mount. */
+/**
+ * Joins a control's own state with the field's: either one marks it. The control's own flags are
+ * accessors: a value read here would keep the one it had at mount.
+ */
 export function joinFieldState(own: { invalid?: () => boolean; disabled?: () => boolean }) {
   const field = useFieldState();
   return {
@@ -178,7 +179,7 @@ export function useFieldDescribe(part: "description" | "error"): (view: ViewRef 
 // Label targets
 
 /** What a label's press asks its control to do. */
-export interface LabelTarget {
+interface LabelTarget {
   /** Takes the keyboard focus: a text field, a select's trigger, a slider. */
   focus?: () => void;
   /** Asks for the control's next value through its own change event: a checkbox, a switch, a radio. */

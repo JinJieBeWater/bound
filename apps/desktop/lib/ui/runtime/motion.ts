@@ -21,13 +21,21 @@ import {
 } from "../schema";
 import { activeSpec, cache } from "./state";
 
+/** CSS easing function string for a theme timing role. */
+export type CssTimingFunction =
+  | "linear"
+  | `cubic-bezier(${number}, ${number}, ${number}, ${number})`;
+
 /** Timing curve configuration ready for NSH `animate()` or CSS transitions. */
 export interface Timing {
   readonly duration: number;
   readonly timingFunction: EasingCurve;
+  /** The same easing as a CSS `animation-timing-function` / `transition-timing-function` value. */
+  readonly cssTimingFunction?: CssTimingFunction;
 }
 
 const EASINGS: Record<keyof typeof EASING_BEZIERS, EasingCurve> = {
+  linear: Easing.linear,
   "out-cubic": Easing.out(Easing.cubic),
   "in-cubic": Easing.in(Easing.cubic),
   "in-out-cubic": Easing.inOut(Easing.cubic),
@@ -41,9 +49,13 @@ const EASINGS: Record<keyof typeof EASING_BEZIERS, EasingCurve> = {
 };
 
 function resolveTiming(spec: TimingSpec): Timing {
+  const [x1, y1, x2, y2] = EASING_BEZIERS[spec.easing];
+  const cssTimingFunction: CssTimingFunction =
+    spec.easing === "linear" ? "linear" : `cubic-bezier(${x1}, ${y1}, ${x2}, ${y2})`;
   return {
     duration: spec.duration,
     timingFunction: EASINGS[spec.easing],
+    cssTimingFunction,
   };
 }
 
@@ -56,10 +68,28 @@ const motionRole = (read: () => TimingSpec): Timing => {
     get timingFunction() {
       return current().timingFunction;
     },
+    get cssTimingFunction() {
+      return current().cssTimingFunction;
+    },
   };
 };
 
+export type MotionTimingRole = "instant" | "fast" | "base" | "slow" | "slower";
 export type MotionPresetName = "popoverEnter" | "dialogEnter";
+
+/** A leaving element plays one step faster than its entrance. */
+const EXIT_ROLE: Record<MotionTimingRole, MotionTimingRole> = {
+  instant: "instant",
+  fast: "instant",
+  base: "fast",
+  slow: "base",
+  slower: "slow",
+};
+
+/** Exit timing role for an entrance timing role. */
+export function exitRole(role: MotionTimingRole): MotionTimingRole {
+  return EXIT_ROLE[role];
+}
 export type EnterSide = "top" | "bottom" | "left" | "right";
 
 /**
@@ -70,7 +100,7 @@ function resolveSpringSetting(
   setting: boolean | SpringRole | undefined,
 ): MotionSpringSpec | undefined {
   if (!setting || reduceMotion()) return undefined;
-  if (setting === true) return activeSpec().motion.spring;
+  if (setting === true) return activeSpec().motion.spring ?? undefined;
   return motion.springOf(setting);
 }
 
@@ -89,7 +119,7 @@ function presetSpec(
   if (reduceMotion()) {
     return { duration: 0, keyframes: { opacity: [1, 1] } };
   }
-  const distance = options?.distance ?? (p.fromY !== 0 ? Math.abs(p.fromY) : 0);
+  const distance = options?.distance ?? Math.abs(p.fromY);
   const fromScale = options?.fromScale ?? p.fromScale;
   const side = options?.side ?? (p.fromY < 0 ? "top" : "bottom");
   const away =
@@ -98,7 +128,9 @@ function presetSpec(
         ? distance
         : -distance
       : p.fromY !== 0
-        ? p.fromY
+        ? p.fromY < 0
+          ? -distance
+          : distance
         : -distance;
   const axis = side === "top" || side === "bottom" ? "translateY" : "translateX";
   const frames = <T extends number>(from: T, to: number): [number, number] =>
@@ -118,22 +150,32 @@ function presetSpec(
 
 /** Motion timing channels, optional spring, CSS transition helper, and enter/indicator presets. */
 export const motion = {
+  instant: motionRole(() => activeSpec().motion.instant),
   fast: motionRole(() => activeSpec().motion.fast),
-  default: motionRole(() => activeSpec().motion.default),
+  base: motionRole(() => activeSpec().motion.base),
   slow: motionRole(() => activeSpec().motion.slow),
-  state: motionRole(() => activeSpec().motion.state),
-  /** Press sink timing (`presets.press.timing`), falling back to `motion.state`. */
+  slower: motionRole(() => activeSpec().motion.slower),
+  /** Press sink timing (`presets.press.timing`), falling back to `motion.instant`. */
   pressTiming: motionRole(
-    () => activeSpec().motion.presets.press?.timing ?? activeSpec().motion.state,
+    () => activeSpec().motion.presets.press?.timing ?? activeSpec().motion.instant,
   ),
+  /** Looping spinner rotation. */
+  spin: motionRole(() => activeSpec().motion.presets.spin),
+  /** Looping pulse (skeletons, pending titles, streaming carets). */
+  pulse: motionRole(() => activeSpec().motion.presets.pulse),
+  /** Indeterminate bar sweep, back and forth across the track. */
+  sweep: motionRole(() => activeSpec().motion.presets.sweep),
+  /** Attention shake for rejected input. */
+  shake: motionRole(() => activeSpec().motion.presets.shake),
   get spring(): MotionSpringSpec | undefined {
-    return activeSpec().motion.spring;
+    return activeSpec().motion.spring ?? undefined;
   },
   /** Named spring, or `motion.spring` when the role is omitted or that role is unset. */
   springOf(role?: SpringRole): MotionSpringSpec | undefined {
     const spec = activeSpec().motion;
-    if (role && spec.springs?.[role]) return spec.springs[role];
-    return spec.spring;
+    const roleSpring = role ? spec.springs?.[role] : undefined;
+    if (roleSpring) return roleSpring;
+    return spec.spring ?? undefined;
   },
   /** NSH `transitionTimingFunction: spring(...)`. Mass 1 (the default) is omitted. */
   springCss(spring: MotionSpringSpec): `spring(${string})` {
@@ -160,8 +202,8 @@ export const motion = {
       /** Blur radius in points the preset starts from (`0` for none). NSH has no blur channel, so the surface applies it as `filter`. */
       fromBlur: reduced ? 0 : (p.fromBlur ?? 0),
       role: p.timing,
-      /** Timing role the exit plays on: `fast` when the preset asks for it, else the enter's own. */
-      exitRole: p.exitTiming === "fast" ? ("fast" as const) : p.timing,
+      /** Timing role the exit plays on: one step faster than the entrance. */
+      exitRole: exitRole(p.timing),
       timing: motion[p.timing],
       spring: resolveSpringSetting(p.spring),
     };
@@ -178,7 +220,7 @@ export const motion = {
     return presetSpec(name, options, false);
   },
   /**
-   * The exit of a preset: the enter run backwards on the preset's exit timing, with no spring (a
+   * The exit of a preset: the enter run backwards one timing step faster, with no spring (a
    * spring settles slowly, and a leaving surface should be gone quickly).
    */
   exitSpec(
@@ -211,7 +253,7 @@ export const motion = {
   },
   transition(
     properties: string,
-    role: "state" | "fast" | "default" | "slow" | "press" = "state",
+    role: MotionTimingRole | "press" = "instant",
     spring?: MotionSpringSpec,
   ): ViewStyle {
     if (reduceMotion()) return { transitionProperty: "none" };
@@ -230,7 +272,7 @@ export const motion = {
     } else {
       const spec =
         role === "press"
-          ? (activeSpec().motion.presets.press?.timing ?? activeSpec().motion.state)
+          ? (activeSpec().motion.presets.press?.timing ?? activeSpec().motion.instant)
           : activeSpec().motion[role];
       const [x1, y1, x2, y2] = EASING_BEZIERS[spec.easing];
       out = {
@@ -248,7 +290,7 @@ export const motion = {
 export function animate(
   value: AnimatedValue,
   to: number,
-  config: Timing & { readonly spring?: MotionSpringSpec } = motion.default,
+  config: Timing & { readonly spring?: MotionSpringSpec } = motion.base,
 ): Promise<{ finished: boolean }> {
   if (reduceMotion()) {
     value.set(to);

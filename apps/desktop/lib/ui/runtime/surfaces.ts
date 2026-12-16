@@ -30,8 +30,6 @@ import { activeSpec, cache, isDark, readMode, terminal } from "./state";
 /** Default edge width in points for the track/thumb edge shadow helpers: one point, on whole device pixels. */
 export const EDGE_WIDTH = 1;
 
-export type ElevationLevel = "sm" | "md" | "lg" | "xl";
-
 /** Where a glass surface is drawn: in a view, a popup, or an inline slot. */
 export type GlassHost = "view" | "popup" | "slot";
 
@@ -79,29 +77,20 @@ function elevationScale(): ElevationScale {
   return m.scale;
 }
 
-/** Single shadow step (`sm | md | lg | xl`), or `"none"`. */
-export function elevation(level: ElevationLevel): string {
-  const m = cache();
-  const cached = m.elevations.get(level);
-  if (cached !== undefined) return cached;
-  const value = elevationScale()[level] ?? "none";
-  m.elevations.set(level, value);
-  return value;
-}
-
 export function resolveShadow(shadow: ShadowExpr | undefined): string | undefined {
   if (shadow === undefined) return undefined;
   if (shadow === null) return "none";
   if (typeof shadow === "string") {
     if (shadow in elevationScale()) {
-      return elevationScale()[shadow as ShadowPart] ?? "none";
+      return resolveTokenAliases(elevationScale()[shadow as ShadowPart] ?? "none");
     }
     return resolveTokenAliases(shadow);
   }
   const scale = elevationScale();
   const parts = shadow
     .map((part) => scale[part])
-    .filter((s): s is string => typeof s === "string" && s.length > 0);
+    .filter((s): s is string => typeof s === "string" && s.length > 0)
+    .map((s) => resolveTokenAliases(s));
   return parts.length > 0 ? parts.join(", ") : "none";
 }
 
@@ -120,9 +109,9 @@ export interface ResolvedSurface {
    * a layer resolved from a spec alone (`control("tabs").indicator`).
    */
   readonly role?: SurfaceRole;
-  /** The glass this layer declares, resolved for the active appearance; `null` for opaque layers. */
+  /** The glass this layer declares, resolved for the active appearance; `null` when it declares none. */
   readonly glass: GlassSpec | null;
-  /** How the glass draws in this host, or `"opaque"` when there is no glass. */
+  /** How the glass draws in this host, or `"opaque"` when there is no glass to draw. */
   readonly glassMode: GlassMode;
 }
 
@@ -163,9 +152,7 @@ function macosMaterial(role: SurfaceRole | undefined): MacOsBackdrop {
 const px = (n: number): string => (n === 0 ? "0" : `${n}px`);
 
 /** A sheen entry as an inset `boxShadow` part: `inset 0 1px 0 <color>`. */
-function sheenShadow(sheen: SheenSpec): string | null {
-  const color = resolveColor(sheen.color);
-  if (!color) return null;
+function sheenShadow(sheen: SheenSpec, color: string): string {
   const spread = sheen.spread ? ` ${px(sheen.spread)}` : "";
   return `inset ${px(sheen.x ?? 0)} ${px(sheen.y)} ${px(sheen.blur)}${spread} ${color}`;
 }
@@ -292,15 +279,10 @@ function compileSurfaceLayer0(layer: SurfaceLayer, options: CompileOptions = {})
     return color ? [{ s, color }] : [];
   });
   if (lights.length > 0) {
-    const highlight = lights.map(({ s }) => sheenShadow(s)).join(", ");
+    const highlight = lights.map(({ s, color }) => sheenShadow(s, color)).join(", ");
     const existing = style.boxShadow;
     if (typeof existing === "string" && existing !== "none") {
       style.boxShadow = `${highlight}, ${resolveTokenAliases(existing)}`;
-    } else if (Array.isArray(existing)) {
-      style.boxShadow = [
-        ...lights.map(({ s, color }) => ({ x: s.x ?? 0, y: s.y, color, inset: true as const })),
-        ...existing,
-      ];
     } else {
       style.boxShadow = highlight;
     }

@@ -6,26 +6,27 @@ import { reduceMotion, split, View, Text, type ViewProps } from "nsh";
 import {
   colors,
   control,
+  font,
   motion,
+  rounded,
+  stroke,
   terminal,
   TERMINAL_ROW,
   toneColor,
   toneTint,
   type Tone,
-  rounded,
-  font,
-  stroke,
 } from "../../lib/ui/theme";
 import { joinClass, lookClasses } from "../../lib/ui/look";
 import { cssMotion } from "../../lib/ui/motion";
+import { tabularNumerals } from "../../lib/ui/numerals";
 import { CAPSULE_TEXT_CAP, capsuleHeight } from "../../lib/ui/sizes";
 import { type Live, read } from "../../lib/ui/utils";
 
 /** A badge's variants: `default`, the tone's tint; `outline`, an edge in the tone's color. */
 export type BadgeVariant = "default" | "outline";
 
-/** A badge's size: `sm` 18 points tall, `default` 20. */
-export type BadgeSize = "sm" | "default";
+/** A badge's size: `sm` 18 points tall, `default` 20, `lg` 22. */
+export type BadgeSize = "sm" | "default" | "lg";
 
 /**
  * The props of `Badge`: the label and the tone, plus every view prop (`style`,
@@ -41,7 +42,7 @@ export type BadgeProps = Omit<ViewProps, "children"> & {
    * @default "default"
    */
   variant?: BadgeVariant;
-  /** `default`: 20 points tall; `sm`: 18, to sit beside a smaller row (a tool card's 32 pt tile).
+  /** `default`: 20 points tall; `sm`: 18, to sit beside a smaller row (a tool card's 32 pt tile); `lg`: 22, for a larger label.
    * @default "default"
    */
   size?: BadgeSize;
@@ -52,7 +53,7 @@ export type BadgeProps = Omit<ViewProps, "children"> & {
  * shadcn/ui's secondary badge: 20 points tall, flat, no shadow; a neutral
  * badge on a wash of grey in the text color, a toned one on its
  * tone's tint in the tone's color, and as `variant="outline"` an edge in
- * the tone's color. `size` is the bar's height: 20, or 18 at `sm`. The
+ * the tone's color. `size` is the bar's height: 20, 18 at `sm`, or 22 at `lg`. The
  * children are the label; `tone` is read where it is drawn, so a function
  * follows a value the app changes. The label follows the system text size
  * up to `CAPSULE_TEXT_CAP` and the capsule grows with it. Its fill, edge and
@@ -75,7 +76,7 @@ export function Badge(props: BadgeProps) {
       borderColor: outline() ? toneColor(tone()) : "transparent",
       // A change of tone (a window turning active) crosses over.
       transitionProperty: reduceMotion() ? "none" : "background-color, border-color, color",
-      ...cssMotion(motion.state),
+      ...cssMotion(motion.instant),
     });
   // The word's ink rides the host, so an app's `text-*` wins over the look's. A neutral badge's
   // word is the text's, over a wash of grey that reads on a card and in a well alike.
@@ -90,12 +91,12 @@ export function Badge(props: BadgeProps) {
       <Text
         // The pill cannot grow far: the label follows the system size, but only so far, and the
         // capsule takes the same step so the word is never cut.
+        class={tabularNumerals}
         maxFontSizeMultiplier={CAPSULE_TEXT_CAP}
         style={{
           fontSize: size().font,
           fontWeight: font.weight("label"),
           numberOfLines: 1,
-          fontVariant: ["tabular-nums"],
         }}
       >
         {props.children}
@@ -114,4 +115,7 @@ export function Badge(props: BadgeProps) {
 const badgeSizes: Record<BadgeSize, { height: number; font: number; pad: number }> = {
   sm: { height: 18, font: 11, pad: 6 },
   default: { height: 20, font: 12, pad: 8 },
+  // No theme step exists above the default badge: the default-to-sm step (2 points of height, 1 of
+  // label, 2 of padding) is continued symmetrically for `lg`.
+  lg: { height: 22, font: 13, pad: 10 },
 };

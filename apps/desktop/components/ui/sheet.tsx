@@ -1,7 +1,7 @@
 // A sheet: the panel (`sheetPanel`) and the parts that wear it. The grabber is this file's own.
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
 
-import type { JSX, StyleProp, TextProps, ViewProps, ViewStyle } from "nsh";
+import type { JSX, Signal, StyleProp, TextProps, ViewProps, ViewStyle } from "nsh";
 import {
   cleanup,
   context,
@@ -14,16 +14,12 @@ import {
   View,
   windowSize,
 } from "nsh";
-import type { Signal } from "nsh";
 import {
   Sheet as BaseSheet,
   type OpenChangeReason,
   type SheetProps as BaseSheetProps,
 } from "nsh/base";
 import { t } from "nsh/i18n";
-
-/** A height the sheet rests at (`detents`, `detent`), from `nsh/base`. */
-export type { SheetDetent } from "nsh/base";
 
 import {
   colors,
@@ -38,8 +34,11 @@ import { triggerAction, type ButtonProps, type ButtonSize } from "./button";
 import { joinClass, lookClasses } from "../../lib/ui/look";
 import { backdrop, dialogText, dialogTitle, sheetGrabber, sheetTopBand } from "../../lib/ui/popup";
 import { createOpenState, inputSource, type OpenState, type ChangeDetails } from "../../lib/ui/state";
-import { titleBarInset } from "../../lib/ui/surface";
+import { BODY_BLEED, titleBarInset } from "../../lib/ui/surface";
 import { AsText } from "../../lib/ui/utils";
+
+/** A height the sheet rests at (`detents`, `detent`), from `nsh/base`. */
+export type { SheetDetent } from "nsh/base";
 
 /** The edge of the screen a sheet comes from. */
 export type SheetSide = "bottom" | "top" | "left" | "right";
@@ -76,10 +75,17 @@ export type SheetContentProps = Omit<
   | "footer"
   | "footerClass"
   | "footerStyle"
-  | "grabberClass"
-  | "grabberStyle"
-  | "grabberContent"
 > & {
+  /** The first control takes the keyboard focus once the panel is shown (default true; the base's
+   * behavior). A sheet that opens for reading rather than typing can pass `false`. */
+  autoFocus?: boolean;
+  /** The grabber's classes, over the theme's sheet look. */
+  grabberClass?: string | null;
+  /** The grabber's inline style, over the theme's sheet look. */
+  grabberStyle?: StyleProp<ViewStyle>;
+  /** Decoration inside the grabber, above the scrolling items: acts as a drag handle for the
+   * sheet's detents; the theme's look draws the pill by default. */
+  grabberContent?: JSX.Element;
   /** The edge it comes from (default `bottom`).
    * @default "bottom"
    */
@@ -98,15 +104,16 @@ export type SheetContentProps = Omit<
 };
 
 /**
- * What opens the sheet: a string is a `Button`'s label, anything else a pressable of its own.
- * An element child keeps its own look and press, so the button props (`variant`, `size`, `icon`,
- * `pending`, `disabled`, `expanded`) do not reach it; `class`, `classList`, `style`, `testID` and the
+ * What opens the sheet: a string is a `Button`'s label, an `icon` with no children a square icon
+ * button named by `accessibilityLabel`, anything else a pressable of its own. An element child
+ * keeps its own look and press, so the button props (`variant`, `size`, `icon`, `pending`,
+ * `disabled`, `expanded`) do not reach it; `class`, `classList`, `style`, `testID` and the
  * accessibility props land on whichever node the child is.
  */
 export type SheetTriggerProps = Omit<ButtonProps, "children" | "size"> & {
-  /** A `Button`'s size; `icon` is the square the panel's heading holds (drawn from a string child,
-   * which becomes its accessible name). */
-  size?: ButtonSize | "icon";
+  /** The button's size, for its string child or its icon-only square (`sm` … `lg` match
+   * `IconButton`'s heights). */
+  size?: ButtonSize;
   children?: string | JSX.Element;
 };
 
@@ -193,20 +200,23 @@ export function Sheet(props: SheetProps) {
 
 /** Opens the sheet, after its own `onPress`. */
 export function SheetTrigger(props: SheetTriggerProps) {
-  const ctx = useSheet();
-  const press = () => {
-    void props.onPress?.();
-    ctx.setOpen(true, { reason: "triggerPress", source: inputSource() });
-  };
-  return triggerAction(props, press, ctx.open);
+  return sheetToggle(props, true, "triggerPress");
 }
 
 /** Closes the sheet, after its own `onPress`. */
 export function SheetClose(props: SheetCloseProps) {
+  return sheetToggle(props, false, "closePress");
+}
+
+function sheetToggle(
+  props: SheetTriggerProps,
+  open: boolean,
+  reason: "triggerPress" | "closePress",
+) {
   const ctx = useSheet();
   const press = () => {
     void props.onPress?.();
-    ctx.setOpen(false, { reason: "closePress", source: inputSource() });
+    ctx.setOpen(open, { reason, source: inputSource() });
   };
   return triggerAction(props, press, ctx.open);
 }
@@ -260,8 +270,9 @@ export function SheetContent(props: SheetContentProps) {
       side={side()}
       grabber={props.grabber ?? (props.detents !== undefined && side() === "bottom")}
       grabberAccessibilityLabel={props.grabberAccessibilityLabel ?? t("ui.sheet.grabber")}
-      grabberClass={grabber().class}
-      grabberStyle={grabber().rest}
+      grabberClass={joinClass(grabber().class, props.grabberClass)}
+      grabberStyle={[grabber().rest, props.grabberStyle ?? null]}
+      grabberContent={props.grabberContent}
       accessibilityLabel={props.accessibilityLabel ?? ctx.title() ?? undefined}
       accessibilityDescription={props.accessibilityDescription ?? ctx.description() ?? undefined}
       open={ctx.open()}
@@ -279,8 +290,8 @@ export function SheetContent(props: SheetContentProps) {
       {/* One position draws the body, scrolling or not, so the children are made inside it and
           the panel's ink reaches their text. */}
       <Body
-        style={{ flexGrow: 1, flexShrink: 1 }}
-        contentStyle={{ gap: 14 }}
+        style={{ flexGrow: 1, flexShrink: 1, margin: -BODY_BLEED }}
+        contentStyle={{ gap: 14, padding: BODY_BLEED }}
         keyboardDismissMode="on-drag"
       >
         {props.children}
@@ -351,13 +362,7 @@ export function SheetTitle(props: SheetTitleProps) {
   ]);
   // children-lint: a string title and its kind; the text is re-read when it changes.
   const readKids = () => props.children;
-  const kids = readKids();
-  const text = typeof kids === "string" ? kids : null;
-  if (ctx.title() !== text) ctx.setTitle(text);
-  effect(() => {
-    const next = readKids();
-    ctx.setTitle(typeof next === "string" ? next : null);
-  });
+  syncSheetText(() => ctx.title(), ctx.setTitle, readKids);
   return (
     <AsText
       {...rest}
@@ -367,7 +372,7 @@ export function SheetTitle(props: SheetTitleProps) {
       classList={props.classList}
       style={[dialogTitle().rest, props.style ?? null]}
     >
-      {typeof kids === "string" ? readKids() : kids}
+      {readKids()}
     </AsText>
   );
 }
@@ -379,13 +384,7 @@ export function SheetDescription(props: SheetDescriptionProps) {
   const [, rest] = split(props, ["children", "class", "classList", "style"]);
   // children-lint: a string description and its kind; the text is re-read when it changes.
   const readKids = () => props.children;
-  const kids = readKids();
-  const text = typeof kids === "string" ? kids : null;
-  if (ctx.description() !== text) ctx.setDescription(text);
-  effect(() => {
-    const next = readKids();
-    ctx.setDescription(typeof next === "string" ? next : null);
-  });
+  syncSheetText(() => ctx.description(), ctx.setDescription, readKids);
   return (
     <AsText
       {...rest}
@@ -393,7 +392,7 @@ export function SheetDescription(props: SheetDescriptionProps) {
       classList={props.classList}
       style={[dialogText().rest, props.style ?? null]}
     >
-      {typeof kids === "string" ? readKids() : kids}
+      {readKids()}
     </AsText>
   );
 }
@@ -495,6 +494,21 @@ export function sheetPanel(side: SheetSide): ViewStyle {
 }
 
 // Private helpers
+
+/** Keeps a sheet's dialog title or description in step with its string child, now and when it changes. */
+function syncSheetText(
+  current: () => string | null,
+  set: (text: string | null) => void,
+  readKids: () => string | JSX.Element | undefined,
+): void {
+  const kids = readKids();
+  const text = typeof kids === "string" ? kids : null;
+  if (current() !== text) set(text);
+  effect(() => {
+    const next = readKids();
+    set(typeof next === "string" ? next : null);
+  });
+}
 
 /** The body of a sheet that does not scroll: its children, as given. */
 function Unscrolled(props: { children?: JSX.Element }) {

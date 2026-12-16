@@ -13,8 +13,7 @@
 # `%{name}` patterns that differ between them.
 #
 # A numbered family folds its number into the last part, as a key is at most three parts:
-# `ui.calendar.month1` … `month12`, `ui.calendar.weekday0` … `weekday6`, `weekdayShort0` …
-# `weekdayShort6` (`scripts/lint/boundary.test.ts` checks the shape).
+# `ui.calendar.weekday0` … `weekday6`, `weekdayShort0` … `weekdayShort6` (`scripts/lint/boundary.test.ts` checks the shape).
 _version: 2
 
 # The words more than one component says.
@@ -108,246 +107,6 @@ ui.calendar.nextMonth:
   de: Nächster Monat
   fr: Mois suivant
   es: Mes siguiente
-
-ui.calendar.month1:
-  en: January
-  zh: 一月
-  zh-Hant: 一月
-  ja: 1月
-  ko: 1월
-  de: Januar
-  fr: janvier
-  es: enero
-
-ui.calendar.monthShort1:
-  en: Jan
-  zh: 1月
-  zh-Hant: 1月
-  ja: 1月
-  ko: 1월
-  de: Jan.
-  fr: janv.
-  es: ene.
-
-ui.calendar.month2:
-  en: February
-  zh: 二月
-  zh-Hant: 二月
-  ja: 2月
-  ko: 2월
-  de: Februar
-  fr: février
-  es: febrero
-
-ui.calendar.monthShort2:
-  en: Feb
-  zh: 2月
-  zh-Hant: 2月
-  ja: 2月
-  ko: 2월
-  de: Feb.
-  fr: févr.
-  es: feb.
-
-ui.calendar.month3:
-  en: March
-  zh: 三月
-  zh-Hant: 三月
-  ja: 3月
-  ko: 3월
-  de: März
-  fr: mars
-  es: marzo
-
-ui.calendar.monthShort3:
-  en: Mar
-  zh: 3月
-  zh-Hant: 3月
-  ja: 3月
-  ko: 3월
-  de: März
-  fr: mars
-  es: mar.
-
-ui.calendar.month4:
-  en: April
-  zh: 四月
-  zh-Hant: 四月
-  ja: 4月
-  ko: 4월
-  de: April
-  fr: avril
-  es: abril
-
-ui.calendar.monthShort4:
-  en: Apr
-  zh: 4月
-  zh-Hant: 4月
-  ja: 4月
-  ko: 4월
-  de: Apr.
-  fr: avr.
-  es: abr.
-
-ui.calendar.month5:
-  en: May
-  zh: 五月
-  zh-Hant: 五月
-  ja: 5月
-  ko: 5월
-  de: Mai
-  fr: mai
-  es: mayo
-
-ui.calendar.monthShort5:
-  en: May
-  zh: 5月
-  zh-Hant: 5月
-  ja: 5月
-  ko: 5월
-  de: Mai
-  fr: mai
-  es: may.
-
-ui.calendar.month6:
-  en: June
-  zh: 六月
-  zh-Hant: 六月
-  ja: 6月
-  ko: 6월
-  de: Juni
-  fr: juin
-  es: junio
-
-ui.calendar.monthShort6:
-  en: Jun
-  zh: 6月
-  zh-Hant: 6月
-  ja: 6月
-  ko: 6월
-  de: Juni
-  fr: juin
-  es: jun.
-
-ui.calendar.month7:
-  en: July
-  zh: 七月
-  zh-Hant: 七月
-  ja: 7月
-  ko: 7월
-  de: Juli
-  fr: juillet
-  es: julio
-
-ui.calendar.monthShort7:
-  en: Jul
-  zh: 7月
-  zh-Hant: 7月
-  ja: 7月
-  ko: 7월
-  de: Juli
-  fr: juil.
-  es: jul.
-
-ui.calendar.month8:
-  en: August
-  zh: 八月
-  zh-Hant: 八月
-  ja: 8月
-  ko: 8월
-  de: August
-  fr: août
-  es: agosto
-
-ui.calendar.monthShort8:
-  en: Aug
-  zh: 8月
-  zh-Hant: 8月
-  ja: 8月
-  ko: 8월
-  de: Aug.
-  fr: août
-  es: ago.
-
-ui.calendar.month9:
-  en: September
-  zh: 九月
-  zh-Hant: 九月
-  ja: 9月
-  ko: 9월
-  de: September
-  fr: septembre
-  es: septiembre
-
-ui.calendar.monthShort9:
-  en: Sep
-  zh: 9月
-  zh-Hant: 9月
-  ja: 9月
-  ko: 9월
-  de: Sept.
-  fr: sept.
-  es: sept.
-
-ui.calendar.month10:
-  en: October
-  zh: 十月
-  zh-Hant: 十月
-  ja: 10月
-  ko: 10월
-  de: Oktober
-  fr: octobre
-  es: octubre
-
-ui.calendar.monthShort10:
-  en: Oct
-  zh: 10月
-  zh-Hant: 10月
-  ja: 10月
-  ko: 10월
-  de: Okt.
-  fr: oct.
-  es: oct.
-
-ui.calendar.month11:
-  en: November
-  zh: 十一月
-  zh-Hant: 十一月
-  ja: 11月
-  ko: 11월
-  de: November
-  fr: novembre
-  es: noviembre
-
-ui.calendar.monthShort11:
-  en: Nov
-  zh: 11月
-  zh-Hant: 11月
-  ja: 11月
-  ko: 11월
-  de: Nov.
-  fr: nov.
-  es: nov.
-
-ui.calendar.month12:
-  en: December
-  zh: 十二月
-  zh-Hant: 十二月
-  ja: 12月
-  ko: 12월
-  de: Dezember
-  fr: décembre
-  es: diciembre
-
-ui.calendar.monthShort12:
-  en: Dec
-  zh: 12月
-  zh-Hant: 12月
-  ja: 12月
-  ko: 12월
-  de: Dez.
-  fr: déc.
-  es: dic.
 
 ui.calendar.weekdayShort0:
   en: Su
@@ -792,6 +551,16 @@ ui.combobox.remove:
   de: "%{title} entfernen"
   fr: Retirer %{title}
   es: Quitar %{title}
+
+ui.combobox.loading:
+  en: Searching…
+  zh: 正在搜索…
+  zh-Hant: 正在搜尋…
+  ja: 検索中…
+  ko: 검색 중…
+  de: Suche läuft…
+  fr: Recherche…
+  es: Buscando…
 
 ui.combobox.placeholder:
   en: Select…
@@ -1262,6 +1031,36 @@ ui.imageViewer.label:
   de: Bild
   fr: Image
   es: Imagen
+
+ui.imageViewer.resetZoom:
+  en: Reset zoom
+  zh: 重置缩放
+  zh-Hant: 重設縮放
+  ja: ズームをリセット
+  ko: 확대/축소 초기화
+  de: Zoom zurücksetzen
+  fr: Réinitialiser le zoom
+  es: Restablecer zoom
+
+ui.imageViewer.zoomIn:
+  en: Zoom in
+  zh: 放大
+  zh-Hant: 放大
+  ja: 拡大
+  ko: 확대
+  de: Vergrößern
+  fr: Zoom avant
+  es: Acercar
+
+ui.imageViewer.zoomOut:
+  en: Zoom out
+  zh: 缩小
+  zh-Hant: 縮小
+  ja: 縮小
+  ko: 축소
+  de: Verkleinern
+  fr: Zoom arrière
+  es: Alejar
 
 ui.input.clear:
   en: Clear

@@ -18,10 +18,11 @@ import {
   shape,
 } from "./theme";
 import { disabledClass, fillInkClass, pressedClass } from "./feedback";
-import { fieldSize } from "./field-look";
+import { fieldSize, type FieldSize } from "./field-look";
 import { Check, ChevronRight, Icon, X } from "./icons";
 import { inkClass, joinClass, lookClasses, strokeWidthClass, weightClass } from "./look";
 import { motionClass } from "./motion";
+import { tabularNumerals } from "./numerals";
 import {
   backdrop,
   itemRadius,
@@ -33,11 +34,10 @@ import {
   sheetTopBand,
 } from "./popup";
 import { controlSize } from "./sizes";
-import type { Live } from "./utils";
-import { pointer, read } from "./utils";
+import { type Live, pointer, read } from "./utils";
 
 /** Options of `listPopup` and `listPopupProps`. */
-export interface ListboxPopupOptions {
+interface ListboxPopupOptions {
   /** With a pointer, at least this wide (the titles whole); a sheet spans the window anyway. */
   minWidth?: number;
   /** The room around what the popup holds, in place of a list's (`listPadding`): a calendar's. */
@@ -55,8 +55,7 @@ export interface ListboxPopupOptions {
  * 96% to full size, 4 points of slide, 150 ms); on a touch screen a sheet
  * at the bottom, its top corners rounded, at most 70% of the window high,
  * which slides up on its own. Not the raised finish: that is a control's,
- * and a theme may make it a tint over what is behind it (Solid Glass),
- * which a list floating over the page cannot be.
+ * and a theme may make it a tint over what is behind it, which a list floating over the page cannot be.
  */
 export function listPopup(o?: ListboxPopupOptions): ViewStyle {
   if (pointer) {
@@ -176,9 +175,11 @@ export const clearInset = (): number =>
   TRIGGER_BORDER + triggerPadding() + controlSize.check / 4 - controlSize.clear / 2;
 
 /** Options of `clearButtonLook`. */
-export interface ClearButtonOptions {
+interface ClearButtonOptions {
   /** Over a `Picker`'s end, where its chevron was (a select's, a date picker's); in the row otherwise (a combobox's). */
   over?: boolean;
+  /** The field's step whose height centers the button over its end. */
+  size?: FieldSize;
 }
 
 /**
@@ -196,7 +197,7 @@ export function clearButtonLook(o?: ClearButtonOptions) {
         : o?.over
           ? {
               position: "absolute",
-              top: (fieldSize.height - controlSize.clear) / 2,
+              top: (fieldSize(o?.size).height - controlSize.clear) / 2,
               end: clearInset(),
               width: controlSize.clear,
               height: controlSize.clear,
@@ -272,10 +273,9 @@ export function OptionRow(props: {
       </View>
       <If when={props.note}>
         <Text
-          class="text-muted-foreground"
+          class={joinClass("text-muted-foreground", tabularNumerals)}
           style={{
             fontSize: font.size("detail"),
-            fontVariant: ["tabular-nums"],
           }}
         >
           {props.note}

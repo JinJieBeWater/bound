@@ -77,7 +77,7 @@ export function ListItem(props: ListItemProps) {
           <If when={props.icon}>
             {(icon) => (
               <View
-                class={motionClass("transform", motion.default)}
+                class={motionClass("transform", motion.base)}
                 style={props.expanded === undefined ? undefined : { transform: [{ rotate: props.expanded ? "90deg" : "0deg" }] }}
               >
                 <Icon icon={icon()} size={14} tint={token("fg3")} />

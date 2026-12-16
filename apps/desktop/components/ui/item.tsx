@@ -1,11 +1,12 @@
 // An item: the look (`itemLook`) and the ten parts that wear it.
 
 import type { TextProps, TextStyle, ViewProps, ViewStyle } from "nsh";
-import { split, Text, View } from "nsh";
+import { context, split, Text, View } from "nsh";
 
 import {
   colors,
   control,
+  controlHeight,
   font,
   metrics,
   rounded,
@@ -25,8 +26,12 @@ import { controlSize, density } from "../../lib/ui/sizes";
  */
 export type ItemVariant = "default" | "outline" | "muted";
 
-/** A row's size: `default`, room for a title, a description and a control, or `sm`, one line tighter. */
-export type ItemSize = "default" | "sm";
+/** A row's size: `sm`, one line tighter; `default`, room for a title, a description and a control;
+ * `lg`, roomier with larger title and description. */
+export type ItemSize = "sm" | "default" | "lg";
+
+/** The size a row's parts take from the `Item` around them (default when drawn alone). */
+const ItemSizeContext = context<() => ItemSize>(() => "default");
 
 /**
  * What sits before an item's content: `default` (anything the app draws — an avatar, a status
@@ -56,7 +61,8 @@ export type ItemProps = ViewProps & {
    * @default "default"
    */
   variant?: ItemVariant;
-  /** Default `default`, room for a title and a description; `sm` is one line tighter.
+  /** Default `default`, room for a title and a description; `sm` is one line tighter; `lg` is
+   * roomier with the next type roles up.
    * @default "default"
    */
   size?: ItemSize;
@@ -149,9 +155,9 @@ export function Item(props: ItemProps) {
     "style",
     "children",
   ]);
+  const size = (): ItemSize => props.size ?? "default";
   // The row's surface, edge and corners are classes, so an app's `class` restyles them.
-  const look = () =>
-    lookClasses(itemLook.item(props.variant ?? "default", props.size ?? "default"));
+  const look = () => lookClasses(itemLook.item(props.variant ?? "default", size()));
   return (
     <View
       {...rest}
@@ -161,7 +167,7 @@ export function Item(props: ItemProps) {
       classList={props.classList}
       style={[look().rest, props.style ?? null]}
     >
-      {props.children}
+      <ItemSizeContext.Provider value={size}>{props.children}</ItemSizeContext.Provider>
     </View>
   );
 }
@@ -169,8 +175,9 @@ export function Item(props: ItemProps) {
 /** An item's media: plain, an icon's tile, or a frame that clips an image. */
 export function ItemMedia(props: ItemMediaProps) {
   const [, rest] = split(props, ["variant", "class", "classList", "style", "children"]);
+  const size = ItemSizeContext();
   // The tile's fill, edge and corners are classes, so an app's `class` restyles them.
-  const look = () => lookClasses(itemLook.media(props.variant ?? "default"));
+  const look = () => lookClasses(itemLook.media(props.variant ?? "default", size()));
   return (
     <View
       {...rest}
@@ -201,7 +208,8 @@ export function ItemContent(props: ItemContentProps) {
 /** An item's title. */
 export function ItemTitle(props: ItemTitleProps) {
   const [, rest] = split(props, ["class", "classList", "style", "children"]);
-  const look = () => lookClasses(itemLook.title);
+  const size = ItemSizeContext();
+  const look = () => lookClasses(itemLook.title(size()));
   return (
     <Text
       {...rest}
@@ -220,7 +228,8 @@ export function ItemTitle(props: ItemTitleProps) {
 /** A quieter line under an item's title. */
 export function ItemDescription(props: ItemDescriptionProps) {
   const [, rest] = split(props, ["class", "classList", "style", "children"]);
-  const look = () => lookClasses(itemLook.description);
+  const size = ItemSizeContext();
+  const look = () => lookClasses(itemLook.description(size()));
   return (
     <Text
       {...rest}
@@ -282,7 +291,7 @@ export function ItemFooter(props: ItemFooterProps) {
 
 /** An item's parts as the styles they wear: spread each one. */
 interface ItemLook {
-  /** A list of items: a column, its rows `density.gap + 4` apart. */
+  /** A list of items: a column, its rows `density.gap` apart. */
   readonly group: ViewStyle;
   /** A hairline between items, room above and below it. */
   readonly separator: ViewStyle;
@@ -290,11 +299,11 @@ interface ItemLook {
   item(variant: ItemVariant, size: ItemSize): ViewStyle;
   /** What sits before the content: the icon's tile or the image's frame, out of the row's
    * selection (art and an icon say nothing a copy needs). */
-  media(variant: ItemMediaVariant): ViewStyle;
+  media(variant: ItemMediaVariant, size: ItemSize): ViewStyle;
   /** The title and its description: a column that takes the room the row leaves. */
   readonly content: ViewStyle;
-  readonly title: TextStyle;
-  readonly description: TextStyle;
+  title(size: ItemSize): TextStyle;
+  description(size: ItemSize): TextStyle;
   /** The controls at the row's end: a button or a menu, out of the row's selection. */
   readonly actions: ViewStyle;
   /** A line across the row before its content (a title and a trailing word). */
@@ -322,12 +331,14 @@ const itemLook: ItemLook = {
   },
   item: (variant: ItemVariant, size: ItemSize): ViewStyle =>
     terminal ? terminalItem() : pointerItem(variant, size),
-  media: (variant: ItemMediaVariant): ViewStyle => {
+  media: (variant: ItemMediaVariant, size: ItemSize): ViewStyle => {
     if (terminal || variant === "default") return plainMedia();
-    // A control's box plus 12; read here so a theme switch redraws the tile.
-    const iconTile = controlSize.control + 12;
+    // A control's box plus 12; `lg` takes the next icon role and height step (no larger theme
+    // value exists above the default tile). Read here so a theme switch redraws the tile.
+    const lift = size === "lg" ? controlHeight.lg - controlHeight.md : 0;
+    const iconTile = (size === "lg" ? metrics.icon.lg : controlSize.control) + 12;
     // A row's own least height less 8.
-    const imageTile = controlSize.row - 8;
+    const imageTile = controlSize.row - 8 + lift;
     return variant === "icon" ? iconMedia(iconTile) : imageMedia(imageTile);
   },
   get content(): ViewStyle {
@@ -342,22 +353,20 @@ const itemLook: ItemLook = {
       gap: 2,
     };
   },
-  get title(): TextStyle {
-    return {
-      alignSelf: "flex-start",
-      fontSize: controlSize.label,
-      fontWeight: font.weight("label"),
-      color: colors.foreground,
-    };
-  },
-  get description(): TextStyle {
-    return {
-      fontSize: controlSize.detail,
-      color: colors.mutedForeground,
-      // Two lines, as shadcn's `line-clamp-2`: a third is cut with an ellipsis.
-      numberOfLines: 2,
-    };
-  },
+  title: (size: ItemSize): TextStyle => ({
+    alignSelf: "flex-start",
+    // `lg` steps from the label role to the title role; the terminal keeps its grid size.
+    fontSize: size === "lg" && !terminal ? font.size("title") : controlSize.label,
+    fontWeight: font.weight("label"),
+    color: colors.foreground,
+  }),
+  description: (size: ItemSize): TextStyle => ({
+    // `lg` steps from detail to body; the terminal keeps its grid size.
+    fontSize: size === "lg" && !terminal ? font.size("body") : controlSize.detail,
+    color: colors.mutedForeground,
+    // Two lines, as shadcn's `line-clamp-2`: a third is cut with an ellipsis.
+    numberOfLines: 2,
+  }),
   get actions(): ViewStyle {
     // A row of controls: they take presses, not part of a copy of the row.
     return {
@@ -381,11 +390,14 @@ const itemLook: ItemLook = {
 
 // Private helpers & looks
 
-/** A row's padding and gaps: `sm` takes four points off each. */
+/** A row's padding and gaps: `sm` takes four points off, `lg` adds four; no larger density step
+ * exists, so `lg` continues the sm/default difference symmetrically. */
 const rowBox = (size: ItemSize) =>
   size === "sm"
     ? { paddingVertical: density.pad - 4, paddingHorizontal: density.pad, gap: 10 }
-    : { paddingVertical: density.pad, paddingHorizontal: density.pad, gap: density.gap + 2 };
+    : size === "lg"
+      ? { paddingVertical: density.pad + 4, paddingHorizontal: density.pad, gap: density.gap + 6 }
+      : { paddingVertical: density.pad, paddingHorizontal: density.pad, gap: density.gap + 2 };
 
 /** A list of items with a pointer or a touch screen: a column, `density.gap` apart. */
 function pointerGroup(): ViewStyle {

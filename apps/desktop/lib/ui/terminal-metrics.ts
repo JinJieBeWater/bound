@@ -1,7 +1,7 @@
 /**
  * Terminal idiom sizes for the standard control scale.
  *
- * `controlHeight` and `metrics` in `theme.ts` call these so a terminal reads the character grid
+ * `controlHeight` and `metrics` in `runtime/metrics.ts` call these so a terminal reads the character grid
  * while every other idiom keeps the active tier's object unchanged.
  */
 

@@ -4,7 +4,7 @@
 import type { ViewProps, ViewStyle } from "nsh";
 import { reduceMotion, split, View } from "nsh";
 
-import { alpha, control, iconSize } from "../../lib/ui/theme";
+import { alpha, control, iconSize, motion as themeMotion } from "../../lib/ui/theme";
 import { joinClass, lookClasses } from "../../lib/ui/look";
 
 /** A spinner's size, on the theme's icon tiers: the ring's diameter is `iconSize`'s `sm`, `md` or
@@ -60,13 +60,9 @@ const MIN_STROKE = 1.5;
  * most, so a smaller ring thins down to `MIN_STROKE` and no further. */
 const STROKE_SHARE = 8;
 
-/** One turn, in milliseconds: fast enough to read as work going on, slow enough not to blur. */
-const TURN_MS = 800;
-
 /** The color of the ring behind the arc: the tone at the `spinner` recipe's `trackOpacity`,
  * transparent where the theme draws no ring. */
 function grooveColor(tint: string): string {
-  // The theme states this opacity: `control("spinner").trackOpacity`.
   const opacity = control("spinner").trackOpacity;
   return opacity <= 0 ? "transparent" : alpha(tint, opacity);
 }
@@ -81,8 +77,8 @@ function spinnerRing(diameter: () => number, stroke: () => number, tint: string)
     borderColor: grooveColor(tint),
     borderTopColor: tint,
     animationName: reduceMotion() ? undefined : "spin",
-    animationDuration: TURN_MS,
-    animationTimingFunction: "linear",
+    animationDuration: themeMotion.spin.duration,
+    animationTimingFunction: themeMotion.spin.cssTimingFunction ?? "linear",
     animationIterationCount: "infinite",
   };
 }

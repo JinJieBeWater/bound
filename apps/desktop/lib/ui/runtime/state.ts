@@ -5,8 +5,10 @@
  */
 import type { Theme, ViewStyle } from "nsh";
 import {
+  accentColor,
   colorScheme,
   computed,
+  effect,
   pixelRatio,
   platform,
   reduceMotion,
@@ -15,6 +17,7 @@ import {
   signal,
 } from "nsh";
 
+import { withSystemAccent } from "../accent";
 import { presetTheme } from "../preset";
 import type {
   AppTheme,
@@ -27,7 +30,7 @@ import type {
   TieredOrFlat,
 } from "../schema";
 import type { ResolvedControlMap } from "./controls";
-import type { ElevationLevel, ResolvedSurface } from "./surfaces";
+import type { ResolvedSurface } from "./surfaces";
 
 /** Terminal idiom metrics (`16x8` character grid points). */
 export const terminal = platform.idiom === "terminal";
@@ -43,17 +46,52 @@ export const isDark = () => colorScheme() !== "light";
 
 const selected = signal<AppTheme | null>(null);
 
-/** Active runtime `AppTheme` (`selectTheme`), or the build-time preset when `null`. */
-export const activeTheme = (): AppTheme => selected() ?? presetTheme;
+/** Active runtime `AppTheme` (`selectTheme`), or the build-time preset when `null`, with the system
+ * accent applied when the theme follows it. */
+export const activeTheme = (): AppTheme =>
+  withSystemAccent(selected() ?? presetTheme, systemAccent());
 
 /** Active `ThemeSpec` (reactive). */
 export const activeSpec = (): ThemeSpec => activeTheme().spec;
 
+/**
+ * The platform's accent, read only where it is the user's own setting. On the web it is the
+ * browser's `AccentColor`, which a page cannot tell apart from the browser default, so a theme there
+ * keeps its own primary. `null` also on iOS and the terminal, where NSH reports none.
+ */
+function systemAccent(): string | null {
+  return platform.os === "web" ? null : accentColor();
+}
+
+let selectedTheme: AppTheme | null = null;
+/** The theme whose `theme.json` was last handed to `setTheme`; `null` is the build-time preset. */
+let applied: AppTheme | null = null;
+
+/**
+ * Hand NSH the compiled tokens of `theme` (or the preset) under the current system accent. The
+ * preset untouched by the accent is `setTheme(null)`; nothing is set when the result is unchanged.
+ */
+function applyTokens(theme: AppTheme | null): void {
+  const effective = withSystemAccent(theme ?? presetTheme, systemAccent());
+  const next = theme === null && effective === presetTheme ? null : effective;
+  if (next === applied) return;
+  applied = next;
+  setTheme(next ? (next.theme as unknown as Theme) : null);
+}
+
 /** Switch the active theme at runtime (`null` restores the build-time preset). */
 export function selectTheme(theme: AppTheme | null): void {
-  setTheme(theme ? (theme.theme as unknown as Theme) : null);
+  selectedTheme = theme;
+  applyTokens(theme);
   selected.set(theme);
 }
+
+// The system accent reaches the class tokens too: this runs once at start (a preset that follows the
+// system takes it from the first frame) and again whenever the platform's accent changes.
+effect(() => {
+  void systemAccent();
+  applyTokens(selectedTheme);
+});
 
 /** Current runtime theme ID, or `null` when showing the build-time preset. */
 export function currentTheme(): string | null {
@@ -72,6 +110,7 @@ export function currentTheme(): string | null {
 let epochs = 0;
 const epoch = computed(() => {
   void selected();
+  void systemAccent();
   void colorScheme();
   void reduceMotion();
   void shadersAvailable();
@@ -97,7 +136,6 @@ interface Memo {
   readonly merged: WeakMap<SurfaceSpec, SurfaceLayer>;
   readonly controls: CachedControls;
   readonly washes: Map<string, ViewStyle>;
-  readonly elevations: Map<ElevationLevel, string>;
   readonly transitions: Map<string, ViewStyle>;
   scale?: ElevationScale;
 }
@@ -117,7 +155,6 @@ const newMemo = (): Memo => ({
   merged: new WeakMap(),
   controls: {},
   washes: new Map(),
-  elevations: new Map(),
   transitions: new Map(),
 });
 

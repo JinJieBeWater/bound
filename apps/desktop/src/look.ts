@@ -28,7 +28,7 @@ export const column = "w-full max-w-(--w-col) pt-(--page-inset)";
 /** Rows moving for the next change (a volume folding, a chapter added or gone, the sidebar going): base, and none with
  * reduced motion. */
 export function animateLayout() {
-  if (!reduceMotion()) LayoutAnimation.configureNext(LayoutAnimation.create(themeMotion.default.duration, "easeInEaseOut", "opacity"));
+  if (!reduceMotion()) LayoutAnimation.configureNext(LayoutAnimation.create(themeMotion.base.duration, "easeInEaseOut", "opacity"));
 }
 
 /** The space between paragraphs of prose. */

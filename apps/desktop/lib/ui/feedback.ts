@@ -13,16 +13,16 @@ import {
   RING_SEPARATOR,
   type FocusRingValues,
 } from "./theme";
-import { lookClasses, stateClass, type LookVariant } from "./look";
+import { arbitraryValue, lookClasses, stateClass, type LookState, type LookVariant } from "./look";
 
 /** The states a focus ring can hang on. */
-export type FocusState = "focus" | "focus-within" | "focus-visible";
+type FocusState = "focus" | "focus-within" | "focus-visible";
 
 /** The theme role a ring draws in: the accent `ring`, a field's `primary-ink`, or the danger tone. */
-export type FocusTone = "ring" | "primary-ink" | "destructive";
+type FocusTone = "ring" | "primary-ink" | "destructive";
 
 /** Options of `focusRingClass`. */
-export interface FocusRingClassOptions {
+interface FocusRingClassOptions {
   /** The role the ring draws in: `ring` by default. */
   tone?: FocusTone;
   /** Where the ring sits; the theme's offset by default. */
@@ -43,16 +43,13 @@ const activeRing = (values?: FocusRingValues): FocusRingValues =>
 const ringOffset = (ring: FocusRingValues, o?: { offset?: number; inset?: boolean }): number =>
   o?.inset ? -ring.width : (o?.offset ?? ring.offset);
 
-/** A resolved colour as a Tailwind arbitrary value (its spaces become underscores). */
-const arbitraryColor = (color: string): string => color.replace(/\s+/g, "_");
-
 /**
  * The same ring as classes in `state`, for a node that takes only classes: generated from the
  * theme's style, width and offset, so a Material outline keeps its offset and a WinUI double ring
  * its separator. `rest` keeps the ring invisible at rest (a field whose edge fades into it).
  */
 export function focusRingClass(
-  state: FocusState = "focus-visible",
+  state: FocusState | `group-${FocusState}` = "focus-visible",
   o?: FocusRingClassOptions,
 ): string {
   const ring = activeRing(o?.values);
@@ -76,22 +73,9 @@ export function focusRingClass(
     // At rest the base offset is the plain one; the ring's own offset and its separator show
     // with the state. With no rest states, the base offset already carries `focusOffset`.
     if (o?.rest) parts.push(`${state}:outline-offset-[${focusOffset}px]`);
-    parts.push(`${state}:shadow-[0_0_0_${RING_SEPARATOR}px_${arbitraryColor(inner)}]`);
+    parts.push(`${state}:shadow-[0_0_0_${RING_SEPARATOR}px_${arbitraryValue(inner)}]`);
   }
   return parts.join(" ");
-}
-
-/**
- * A disabled control's content fade: `feedback.disabled.contentOpacity` (50%, 40%, 38% or 36%,
- * whichever the theme states), for a control that keeps its face.
- */
-export function disabledStyle(): ViewStyle {
-  return { opacity: feedback.disabled.contentOpacity };
-}
-
-/** The fade where the theme keeps the face, nothing where `disabledFace()` replaces it. */
-export function disabledFade(): ViewStyle {
-  return feedback.disabled.replaceFace ? {} : disabledStyle();
 }
 
 /**
@@ -108,15 +92,46 @@ export function disabledFace(): ViewStyle | null {
  * node that takes only classes.
  */
 export function disabledClass(state = "disabled"): string {
-  return `${state}:opacity-[${feedback.disabled.contentOpacity}]`;
+  const fade = `opacity-[${feedback.disabled.contentOpacity}]`;
+  return state ? `${state}:${fade}` : fade;
+}
+
+/** The disabled fade as a class where the theme keeps the face, nothing where `disabledFace()` replaces it. */
+export function disabledFadeClass(state = "disabled"): string {
+  return feedback.disabled.replaceFace ? "" : disabledClass(state);
 }
 
 /**
- * A pressed row's dim as a class in `state` (`active`, or `group-active` for a mark inside a
- * pressed row), at `feedback.passive.pressedOpacity`, for a node that takes only classes.
+ * The whole disabled look as classes: the theme's replacing face, where the component has one,
+ * plus the shared content fade where the theme dims instead of replacing the face.
  */
-export function pressedClass(state = "active"): string {
+export function disabledFaceClass(
+  face: ViewStyle | null | undefined,
+  state: LookState = "disabled",
+): string {
+  const faceClass = face ? lookClasses(face, state).class : "";
+  return [faceClass, disabledFadeClass(state)].filter(Boolean).join(" ");
+}
+
+/**
+ * A pressed row's dim as a class, at `feedback.passive.pressedOpacity`, for a node that takes only
+ * classes. The `enabled:` variant keeps it off while disabled, so disabled wins over pressed even
+ * when a static item class carries both states.
+ */
+export function pressedClass(state = "enabled:active"): string {
   return `${state}:opacity-[${feedback.passive.pressedOpacity}]`;
+}
+
+/**
+ * A state class while the control is enabled, and none while it is disabled: disabled wins over
+ * hover, active and the other lower states that would otherwise stack another state class on it.
+ */
+export function enabledStateClass(
+  disabled: boolean,
+  style: ViewStyle | null | undefined,
+  state: LookState,
+): string | undefined {
+  return disabled ? undefined : lookClasses(style, state).class;
 }
 
 /**

@@ -32,7 +32,7 @@ export const read = <T,>(v: Live<T> | undefined): T | undefined =>
  * What `AsText` takes: the text props, which a string or number child's `Text` wears, and any
  * child to draw. An element child is drawn as it is, so the props of the text do not reach it.
  */
-export type AsTextProps = Omit<TextProps, "children"> & {
+type AsTextProps = Omit<TextProps, "children"> & {
   children?: string | number | JSX.Element;
 };
 

@@ -1,5 +1,5 @@
 /**
- * Shared glass hairline used by themes that draw glass edges.
+ * Shared glass hairline and glass level table used by themes that draw glass.
  *
  * Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
  */

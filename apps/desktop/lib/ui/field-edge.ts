@@ -18,7 +18,7 @@ import {
   type ResolvedControlMap,
 } from "./theme";
 import { focusRingClass } from "./feedback";
-import { lookClasses } from "./look";
+import { arbitraryValue, lookClasses } from "./look";
 import { motionClass } from "./motion";
 
 /** A field's resolved frame (`control("field")`). */
@@ -175,17 +175,16 @@ function fieldFocusLine(state: EdgeFocus): string {
   return line;
 }
 
-/** The focus colour for a field: `destructive` when invalid, `ring` when `field.focus.colour` names it, else `primary-ink`. */
-export function fieldFocusTone(field: FieldLook, invalid = false): string {
-  if (invalid) return colors.destructive;
-  const look = fieldDrawn(field);
-  if (look.focusLine) return colors.primaryInk;
-  if (look.focusUsesRing) return colors.ring;
-  return colors.primaryInk;
+/**
+ * The focus colour for a field: `destructive` when invalid, else `primary-ink` in every theme — the
+ * caret's ink, the field taking the keys. A control's keyboard focus is `ring`; a field's never is.
+ */
+export function fieldFocusTone(_field: FieldLook, invalid = false): string {
+  return invalid ? colors.destructive : colors.primaryInk;
 }
 
 /**
- * A field whose focus is its accent ink outline (`field.focus.color: primary-ink`): two control strokes wide,
+ * A field whose focus is its accent ink outline (`field.focus.shape: edge`): two control strokes wide,
  * one stroke inside the edge, both read from `stroke.control` rather than written as a number.
  */
 const accentFocus = (): FocusRingValues => ({
@@ -208,7 +207,7 @@ export function fieldFocusEdge(field: FieldLook, tone: string): ViewStyle {
       borderBottomWidth: look.focusWidth,
     };
   }
-  if (!look.focusUsesRing) {
+  if (!look.focusRing) {
     const ring = accentFocus();
     return {
       outlineStyle: "solid",
@@ -248,7 +247,6 @@ const FOCUS_CLASSES = {
   focus: {
     border: {
       "primary-ink": "focus:border-primary-ink",
-      ring: "focus:border-ring",
       destructive: "focus:border-destructive",
     },
     bottom: {
@@ -258,12 +256,10 @@ const FOCUS_CLASSES = {
     hoverBorder: {
       hover: {
         "primary-ink": "hover:focus:border-primary-ink",
-        ring: "hover:focus:border-ring",
         destructive: "hover:focus:border-destructive",
       },
       "enabled:hover": {
         "primary-ink": "enabled:hover:focus:border-primary-ink",
-        ring: "enabled:hover:focus:border-ring",
         destructive: "enabled:hover:focus:border-destructive",
       },
     },
@@ -281,7 +277,6 @@ const FOCUS_CLASSES = {
   "focus-within": {
     border: {
       "primary-ink": "focus-within:border-primary-ink",
-      ring: "focus-within:border-ring",
       destructive: "focus-within:border-destructive",
     },
     bottom: {
@@ -291,12 +286,10 @@ const FOCUS_CLASSES = {
     hoverBorder: {
       hover: {
         "primary-ink": "hover:focus-within:border-primary-ink",
-        ring: "hover:focus-within:border-ring",
         destructive: "hover:focus-within:border-destructive",
       },
       "enabled:hover": {
         "primary-ink": "enabled:hover:focus-within:border-primary-ink",
-        ring: "enabled:hover:focus-within:border-ring",
         destructive: "enabled:hover:focus-within:border-destructive",
       },
     },
@@ -318,7 +311,7 @@ export function fieldHoverEdgeClass(variant: "hover" | "enabled:hover" | "" = "h
   const color = control("field").hoverEdge;
   if (color === null) return "";
   const prefix = variant === "" ? "" : `${variant}:`;
-  return `${prefix}border-[color:${color.replace(/\s+/g, "_")}]`;
+  return `${prefix}border-[color:${arbitraryValue(color)}]`;
 }
 
 /**
@@ -336,22 +329,20 @@ export function wellEdgeClasses(o: EdgeOptions): string {
   const own = o.rest === "border-input";
   const line = drawn.focusLine;
   const borderless = drawn.width === 0;
-  const usesRing = !line && drawn.focusUsesRing;
-  const lineTone = o.invalid ? "destructive" : "primary-ink";
-  const ringTone = o.invalid ? "destructive" : usesRing ? "ring" : "primary-ink";
+  const usesRing = !line && drawn.focusRing;
+  // A field's focus is always the caret's ink, or the danger tone while invalid.
+  const tone = o.invalid ? "destructive" : "primary-ink";
   const hoverEdge = own && (split || borderless) ? false : o.hover === true;
   // A field whose sides and bottom differ keeps both: the side color all round, the bottom's over it.
   const restClass =
     borderless && own ? "" : own ? (split ? `${sides} ${drawn.bottomClass}` : sides) : o.rest;
-  const focusEdge = line ? classes.bottom[lineTone] : classes.border[ringTone];
-  const hoverFocusEdge = line
-    ? classes.hoverBottom[hover][lineTone]
-    : classes.hoverBorder[hover][ringTone];
+  const focusEdge = line ? classes.bottom[tone] : classes.border[tone];
+  const hoverFocusEdge = line ? classes.hoverBottom[hover][tone] : classes.hoverBorder[hover][tone];
   const ring =
     terminal || line
       ? ""
       : focusRingClass(focus, {
-          tone: ringTone,
+          tone,
           values: usesRing ? undefined : accentFocus(),
           rest: true,
         });

@@ -6,6 +6,7 @@ import type { StyleProp, TextStyle, ViewStyle } from "nsh";
 import {
   createMotion,
   effect,
+  motions,
   reduceMotion,
   ScreenTransition,
   shadersAvailable,
@@ -31,15 +32,18 @@ import { type Live, read } from "./utils";
  * A role gives its own duration and its curve as `cubic-bezier`. A named curve
  * (`Easing.out(Easing.cubic)`) has no CSS spelling, so it falls back to `ease-out`.
  * A spring uses NSH's `spring()` timing, which settles on its own, so it sets no duration.
+ * Under reduced motion the transition is switched off outright.
  */
 export function cssMotion(
   m: Timing,
   spring?: MotionSpringSpec,
 ): {
+  transitionProperty?: ViewStyle["transitionProperty"];
   transitionDuration?: number;
-  transitionTimingFunction: ViewStyle["transitionTimingFunction"];
+  transitionTimingFunction?: ViewStyle["transitionTimingFunction"];
 } {
-  if (spring && !reduceMotion()) {
+  if (reduceMotion()) return { transitionProperty: "none" };
+  if (spring) {
     return { transitionTimingFunction: themeMotion.springCss(spring) };
   }
   const curve = m.timingFunction;
@@ -51,23 +55,49 @@ export function cssMotion(
   };
 }
 
+/** The property groups NSH's transition utilities name: `transition-colors`, `-opacity`, `-transform`, `-shadow`. */
+export type MotionProperty = "colors" | "opacity" | "transform" | "shadow";
+
 /**
  * A theme motion role as a class for a node that takes only classes: `transition-<property>
- * duration-[…] ease-…`, off under reduced motion. `property` is the utility's suffix (`colors`,
- * `transform`, `opacity`, `all`). A named curve has no CSS spelling, so it falls back to
- * `ease-out` as `cssMotion` does; a spring is not expressible in a class either.
+ * duration-[…] ease-…`, off under reduced motion. `property` is one of NSH's property groups, or
+ * several of them: a node keeps only its last `transition-*` class, so the groups a node eases go
+ * in one call, which names them all as `transition` (colors, opacity, shadow, transform and filter)
+ * on one timing. NSH has no arbitrary `transition-[…]` list, and `all` is never meant. A named curve
+ * has no CSS spelling, so it falls back to `ease-out` as `cssMotion` does; a spring is not
+ * expressible in a class either.
  */
-export function motionClass(property = "all", timing: Timing = themeMotion.state): string {
+export function motionClass(
+  property: MotionProperty | readonly MotionProperty[],
+  timing: Timing = themeMotion.instant,
+): string {
+  const groups = typeof property === "string" ? [property] : property;
+  const utility = groups.length === 1 ? `transition-${groups[0]}` : "transition";
   const curve = timing.timingFunction;
   const ease = Array.isArray(curve) ? `ease-[cubic-bezier(${curve.join(",")})]` : "ease-out";
-  return `transition-${property} duration-[${timing.duration}ms] ${ease} motion-reduce:transition-none`;
+  return `${utility} duration-[${timing.duration}ms] ${ease} motion-reduce:transition-none`;
+}
+
+/**
+ * A looping theme animation as an inline style: the spinner's `spin`, or the `pulse` of a skeleton
+ * and a pending title, over the theme's `motion.spin` / `motion.pulse`, still under reduced motion.
+ */
+export function loopMotionStyle(name: "spin" | "pulse"): ViewStyle {
+  if (reduceMotion()) return {};
+  const timing = name === "spin" ? themeMotion.spin : themeMotion.pulse;
+  return {
+    animationName: name,
+    animationDuration: timing.duration,
+    animationTimingFunction: timing.cssTimingFunction ?? "linear",
+    animationIterationCount: "infinite",
+  };
 }
 
 /**
  * A `style`'s transition for a press's sink: `transform`, and `also` (more
  * of CSS's property names the control's states change, as
  * `"background-color, opacity"`) alike, over the theme's `motion.presets.press.timing`
- * (falling back to `motion.state`).
+ * (falling back to `motion.instant`).
  */
 export function pressTransition(also?: string): ViewStyle {
   const spring = themeMotion.pressSpring;
@@ -87,7 +117,7 @@ export function buttonStateTransition(): ViewStyle {
 }
 
 /** Options of `pressSink`. */
-export interface PressSinkOptions {
+interface PressSinkOptions {
   /** How far this press sinks, over the theme's: an app's own depth (a big picture at 80%). */
   readonly scale?: Live<number | undefined>;
   /** Use the theme's `press.compactScale`: a small control sinks deeper than a button. */
@@ -181,7 +211,13 @@ export function createRejectShake(tick: () => number | undefined): {
     const current = ++generation;
     shaking.set(true);
     played.update((count) => count + 1);
-    void Promise.resolve(motion.play("shake")).then(
+    void Promise.resolve(
+      motion.play({
+        ...motions.shake,
+        duration: themeMotion.shake.duration,
+        easing: themeMotion.shake.timingFunction,
+      }),
+    ).then(
       () => {
         if (current === generation) shaking.set(false);
       },
@@ -283,7 +319,7 @@ export function ThemeTransition(props: ThemeTransitionProps) {
 }
 
 /** A theme enter preset's blur on one surface. */
-export interface BlurEnter {
+interface BlurEnter {
   /** Starts the entrance over: blurred at once, sharp over the preset's timing. */
   readonly play: () => void;
   /** The `filter` and its transition, to lay on the surface; empty where the preset has no blur. */

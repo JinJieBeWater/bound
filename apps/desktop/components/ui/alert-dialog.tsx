@@ -2,9 +2,8 @@
 // title, a message and button labels, drawn by the platform. There is no card, no scrim and no look
 // of this library to change; the app decides when it shows and what it does with the answer.
 
-import type { JSX } from "nsh";
+import type { JSX, Signal } from "nsh";
 import { cleanup, context, effect, signal, untracked } from "nsh";
-import type { Signal } from "nsh";
 import {
   AlertDialog as BaseAlertDialog,
   type AlertDialogInput,
@@ -63,14 +62,14 @@ export type AlertDialogContentProps = {
 
 /**
  * Opens the alert: `Button`'s props without its press (the trigger's own press opens the alert).
- * A string child wears a `Button`; `size="icon"` draws the square a heading holds, named by a
- * string child. Any other element presses where it lies, and keeps its own look and press, so the
- * button props do not reach it; `class`, `classList`, `style`, `testID` and the accessibility
- * props land on whichever node the child is.
+ * A string child wears a `Button`; an `icon` with no children draws the square icon button a
+ * heading holds, named by `accessibilityLabel`. Any other element presses where it lies, and keeps
+ * its own look and press, so the button props do not reach it; `class`, `classList`, `style`,
+ * `testID` and the accessibility props land on whichever node the child is.
  */
 export type AlertDialogTriggerProps = Omit<ButtonProps, "children" | "onPress" | "size"> & {
-  /** A `Button`'s size; `icon` is a square, named by a string child. */
-  size?: ButtonSize | "icon";
+  /** A `Button`'s size, for the string child's button or the icon-only square. */
+  size?: ButtonSize;
   children?: string | JSX.Element;
 };
 

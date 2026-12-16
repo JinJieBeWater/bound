@@ -368,7 +368,7 @@ type IconPathOf<P> = (d: string) => P;
  * For an app that draws an icon into a canvas of its own — several icons in one bitmap, a canvas
  * it exports or measures — rather than through `Icon`.
  */
-export interface IconCanvas<P> {
+interface IconCanvas<P> {
   beginPath(): void;
   moveTo(x: number, y: number): void;
   lineTo(x: number, y: number): void;
@@ -501,7 +501,7 @@ function svgElement(tag: string, attrs: IconNode[number][1]) {
 }
 
 /** What `iconImage` writes besides the icon itself. */
-export type IconImageOptions = {
+type IconImageOptions = {
   /** The stroke in the icon's 24-unit box (2 by default, lucide's own). */
   weight?: number;
   /**
@@ -570,11 +570,10 @@ export type IconProps = {
 /**
  * An icon, drawn in `tint` at `size`: a lucide node stroked in its 24-unit box, or an image (an
  * icon set's SVG) tinted through its alpha. In the terminal, which draws no icons, a check is a
- * mark (`✓`); any other icon, node or image, shows nothing there.
+ * mark (`✓`) for the states it stands for (a chosen option, the command in effect, a step done);
+ * any other icon, node or image, shows nothing there.
  */
 export function Icon(props: IconProps) {
-  // The terminal draws no icons; a check is a mark there too (a chosen
-  // option, the command in effect, a step done), so it keeps its glyph.
   return (
     <If
       when={terminal && props.icon === Check}

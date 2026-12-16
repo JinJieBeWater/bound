@@ -6,6 +6,7 @@
  */
 
 export type {
+  AccentSource,
   AnyColorKey,
   AppTheme,
   ColorExpr,

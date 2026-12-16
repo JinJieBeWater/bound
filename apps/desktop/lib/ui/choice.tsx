@@ -1,5 +1,7 @@
-import type { AnimatedValue, ViewStyle } from "nsh";
+// What a checkbox and a radio share: the choice recipe's well, edge, press, fill and tile.
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
+
+import type { AnimatedValue, ViewStyle } from "nsh";
 import { reduceMotion, View } from "nsh";
 
 import {
@@ -19,15 +21,14 @@ import {
   tints,
 } from "./theme";
 import type { ResolvedControlMap } from "./theme";
-// What a checkbox and a radio share: the choice recipe's well, edge, press, fill and tile.
-import { disabledStyle } from "./feedback";
+import { disabledClass } from "./feedback";
 import { Check, Icon, Minus, type IconNode } from "./icons";
 import { lookClasses } from "./look";
 import { compactSinkClass, cssMotion, motionClass, pressSink } from "./motion";
 import { type Live, read } from "./utils";
 
 /** A choice control resolved recipe (`control("choice")`). */
-export type ChoiceLook = ResolvedControlMap["choice"];
+type ChoiceLook = ResolvedControlMap["choice"];
 
 /**
  * The choice resting recipe, read where the control is drawn so it follows `selectTheme`.
@@ -58,7 +59,7 @@ export const choiceWell = (o?: { disabled?: boolean; look?: ChoiceLook }): ViewS
 /**
  * The press feedback of a box or a ring: it sinks to the theme's `press.compactScale` while its
  * row is pressed (the row is the `group`: give it `class="group"`), and eases back over
- * `motion.presets.press.timing` (falling back to `motion.state`); still with reduced motion, and
+ * `motion.presets.press.timing` (falling back to `motion.instant`); still with reduced motion, and
  * still at all on a theme that draws no press.
  */
 export const choiceSink = (): string =>
@@ -104,7 +105,7 @@ export function choiceInvalidFocus(invalid: boolean, ring: ViewStyle): ViewStyle
 }
 
 /** Options of `choiceTileLook`: the card's disabled state, rejection and extra style. */
-export interface ChoiceTileOptions {
+interface ChoiceTileOptions {
   /** No hover and no press; dimmed to half. Pass the same value to the control's `disabled`. */
   disabled?: Live<boolean | undefined>;
   /** Rejected by the app: the card's edge and focus ring take the danger tone. */
@@ -115,7 +116,7 @@ export interface ChoiceTileOptions {
 
 /** The props `choiceTileLook` gives a choice card: its fill, edge, corner, ink and disabled opacity
  * as classes (so an app's `class` restyles them), and the rest as style. */
-export interface ChoiceTileLook {
+interface ChoiceTileLook {
   readonly class: string;
   readonly style: ViewStyle | undefined;
   readonly hoverStyle: ViewStyle | undefined;
@@ -232,7 +233,7 @@ export function choiceTileLook(on: Live<boolean>, o?: ChoiceTileOptions): Choice
     const timed =
       glide.spring && !reduceMotion()
         ? cssMotion(glide.timing, glide.spring)
-        : cssMotion(motion.state);
+        : cssMotion(motion.instant);
     return {
       flex: 1,
       minWidth: 0,
@@ -240,7 +241,12 @@ export function choiceTileLook(on: Live<boolean>, o?: ChoiceTileOptions): Choice
       paddingTop: 14,
       ...rounded(shape.control),
       borderWidth: stroke.control,
-      borderColor: read(o?.invalid) ? colors.destructive : on ? colors.primaryInk : colors.border,
+      borderColor:
+        !read(o?.disabled) && read(o?.invalid)
+          ? colors.destructive
+          : on
+            ? colors.primaryInk
+            : colors.border,
       backgroundColor: on ? tints.primary : colors.secondary,
       boxShadow: on ? "none" : surfaceShadow("raised"),
       transitionProperty: reduceMotion()
@@ -250,8 +256,9 @@ export function choiceTileLook(on: Live<boolean>, o?: ChoiceTileOptions): Choice
       ...(read(o?.style) ?? {}),
     };
   };
-  const ring = (): ViewStyle => choiceInvalidFocus(!!read(o?.invalid), feedback.focusRing());
-  const disabled = (): string => lookClasses(disabledStyle(), "disabled").class;
+  const ring = (): ViewStyle =>
+    choiceInvalidFocus(!read(o?.disabled) && !!read(o?.invalid), feedback.focusRing());
+  const disabled = (): string => disabledClass();
   const hover = (): ViewStyle | undefined =>
     read(o?.disabled) || lit() ? undefined : { borderColor: colors.mutedForeground };
   return {

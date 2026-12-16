@@ -22,7 +22,7 @@ import {
   type ChoiceVariant,
   choiceInvalidFocus,
 } from "../../lib/ui/choice";
-import { disabledStyle } from "../../lib/ui/feedback";
+import { disabledClass } from "../../lib/ui/feedback";
 import { joinFieldState, useFieldControl } from "../../lib/ui/field-state";
 import { selectionHaptic } from "../../lib/ui/haptics";
 import { inkClass, joinClass, lookClasses, lookStateClass } from "../../lib/ui/look";
@@ -296,21 +296,23 @@ export function Checkbox(props: CheckboxProps) {
       ask(!indeterminate() && checked() === true ? false : true, { reason: "itemPress" });
     },
   });
+  const round = () => Boolean(props.round);
+  const lit = () => markOf(checked()) !== null;
   const options: ChoiceOptions = {
     scale,
-    round: () => Boolean(props.round),
+    round,
     disabled: field.disabled,
     invalid: field.invalid,
-    lit: () => markOf(checked()) !== null,
+    lit,
   };
   const look = checkboxLook(options);
   const tile = () => props.variant === "tile";
-  const card = choiceTileLook(() => markOf(checked()) !== null, {
+  const card = choiceTileLook(lit, {
     disabled: field.disabled,
     invalid: field.invalid,
   });
   /** The focus ring as classes (`focus-visible:`), the rest as style. */
-  const ring = () => choiceInvalidFocus(field.invalid(), feedback.focusRing());
+  const ring = () => choiceInvalidFocus(field.invalid() && !field.disabled(), feedback.focusRing());
   return (
     <BaseCheckbox
       {...rest}
@@ -327,7 +329,7 @@ export function Checkbox(props: CheckboxProps) {
           "group",
           inkClass(colors.foreground),
           tile() ? card.class : lookClasses(ring(), "focus-visible").class,
-          tile() ? null : lookClasses(disabledStyle(), "disabled").class,
+          tile() ? null : disabledClass(),
         ]
           .filter(Boolean)
           .join(" "),
@@ -350,13 +352,13 @@ export function Checkbox(props: CheckboxProps) {
             // Read here, where the mark is made, so it follows a value the app changes.
             mark={markOf(checked())}
             scale={scale}
-            round={() => Boolean(props.round)}
+            round={round}
           />
         )
       }
     >
       {/* The page's ink, as a class on the row, so an app's `text-…` restyles it. */}
-      <AsText>{typeof kids === "string" ? readKids() : kids}</AsText>
+      <AsText>{readKids()}</AsText>
     </BaseCheckbox>
   );
 }
@@ -418,14 +420,15 @@ function checkboxLook(o?: ChoiceOptions): CheckboxLook {
   };
   return {
     get indicatorClass(): string {
+      const faceStyle = choiceFaceStyle(face());
       const cls = [
         choiceSink(),
         lookClasses(box()).class,
         // Rejected, the box keeps the danger edge; chosen, the face's own edge covers it.
         lookStateClass({ borderColor: colors.destructive }, !!read(o?.invalid)),
-        lookClasses(choiceFaceStyle(face()), "checked").class,
+        lookClasses(faceStyle, "checked").class,
         // A mixed value is `indeterminate:`, not `checked:`, and wears the same face.
-        lookClasses(choiceFaceStyle(face()), "indeterminate").class,
+        lookClasses(faceStyle, "indeterminate").class,
       ]
         .filter(Boolean)
         .join(" ");

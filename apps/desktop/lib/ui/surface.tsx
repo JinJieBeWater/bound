@@ -27,6 +27,15 @@ import { lookClasses } from "./look";
 import { density } from "./sizes";
 
 /**
+ * How far a panel's scrolling body reaches past its content on every side: the scroll view's clip
+ * edge sits this far outside the content, so a control at the edge keeps its shadow, its border and
+ * its focus ring (a raised stepper button at a sheet's side). The content stays where it was: the
+ * body's margin takes the room back and its content's padding gives it again. 0 in the terminal,
+ * whose cells draw no shadows.
+ */
+export const BODY_BLEED = terminal ? 0 : 8;
+
+/**
  * How many points content pinned to a window edge clears the hidden title bar's area: the bar's
  * height on `top` and `bottom` whenever it has one, and on `left` or `right` only when the
  * window's controls sit at that end. All 0 off the desktops, with a system title bar, in full
@@ -42,7 +51,7 @@ export function titleBarInset(edge: "top" | "bottom" | "left" | "right"): number
 }
 
 /** Options of `cardSurface`. */
-export interface CardSurfaceOptions {
+interface CardSurfaceOptions {
   /** Padded as a `Card`'s content (`density.pad`: 14 with a pointer, 16 on
    * a touch screen): rows (`listRow`) need it, their hover fill reaching
    * into it. Space other content with a `gap` (`density.gap`). */
@@ -83,14 +92,12 @@ export function cardSurface(o?: CardSurfaceOptions): ViewStyle {
   };
 }
 
-/** The Tailwind radius steps a bare `rounded-*` names, in points. */
+/** The Tailwind radius steps a bare `rounded-*` names, in points. The theme's `md`, `lg` and
+ * `xl` steps read its radius tokens instead, so they are not listed here. */
 const RADIUS_STEP: Record<string, number> = {
   none: 0,
   xs: 2,
   sm: 4,
-  md: 6,
-  lg: 8,
-  xl: 12,
   "2xl": 16,
   "3xl": 24,
 };
@@ -119,9 +126,9 @@ const RADIUS_SIDES: Record<string, readonly number[]> = {
 /** The radius a `rounded-*` value names, or `undefined` for one this library does not read. */
 function classRadius(value: string): number | undefined {
   if (value === "full") return CAPSULE_RADIUS;
-  if (value === "(--radius)" || value === "(--radius-md)") return shape.control;
-  if (value === "(--radius-lg)") return shape.container;
-  if (value === "(--radius-xl)") return shape.modal;
+  if (value === "md" || value === "(--radius)" || value === "(--radius-md)") return shape.control;
+  if (value === "lg" || value === "(--radius-lg)") return shape.container;
+  if (value === "xl" || value === "(--radius-xl)") return shape.modal;
   if (value.startsWith("[") && value.endsWith("]")) {
     const raw = value.slice(1, -1);
     const rem = raw.endsWith("rem");
@@ -188,7 +195,7 @@ function drawnSurface(look: ResolvedSurface, nested = false): ResolvedSurface {
 }
 
 /** What a host view of a surface takes: its style and its platform material props. */
-export interface HostMaterial {
+interface HostMaterial {
   /** Fill, edge, shadow, corners and backdrop. */
   readonly style: ViewStyle;
   /** Platform props to spread on the host view (`ios`, `macos`, `android`). */
@@ -207,7 +214,7 @@ export function hostMaterial(look: ResolvedSurface, nested = false): HostMateria
 }
 
 /** Props of `SurfaceFrame`: every view prop, plus the surface to paint. */
-export interface SurfaceFrameProps extends Omit<ViewProps, "children"> {
+interface SurfaceFrameProps extends Omit<ViewProps, "children"> {
   /** The resolved surface to paint (`surface(role)`). */
   readonly look: ResolvedSurface;
   /** Content drawn in the surface. Read once. */
@@ -376,7 +383,7 @@ export function ProgressiveBlur(props: ProgressiveBlurProps) {
 }
 
 /** Options of `toolbarTrack`. */
-export interface ToolbarTrackOptions {
+interface ToolbarTrackOptions {
   /** A column of tools (a `Toolbar`'s `axis="vertical"`). */
   vertical?: boolean;
 }

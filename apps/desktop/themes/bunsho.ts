@@ -87,16 +87,16 @@ export const bunsho = defineTheme({
   },
   // A button's corner follows its size: 8 at md, half that at sm.
   controls: { button: { corner: { sm: 4, md: 8, lg: 8 } } },
-  // instant 120 / fast 180 / base 240 / slow 360; slower (500) is the shelf's alone, in `src/look.ts`.
   motion: {
-    state: { duration: 120, easing: "out-cubic" },
+    instant: { duration: 120, easing: "out-cubic" },
     fast: { duration: 180, easing: "out-cubic" },
-    default: { duration: 240, easing: "out-cubic" },
+    base: { duration: 240, easing: "out-cubic" },
     slow: { duration: 360, easing: "out-cubic" },
+    slower: { duration: 500, easing: "out-cubic" },
     presets: {
       popoverEnter: { fromScale: 0.97, fromY: 0, timing: "fast" },
-      dialogEnter: { fromScale: 0.97, fromY: 10, timing: "slow", exitTiming: "fast" },
-      indicatorGlide: { timing: "default" },
+      dialogEnter: { fromScale: 0.97, fromY: 10, timing: "slow" },
+      indicatorGlide: { timing: "base" },
       press: { timing: { duration: 180, easing: "soft-settle" } },
       themeSwitch: { kind: "none", duration: 0 },
     },

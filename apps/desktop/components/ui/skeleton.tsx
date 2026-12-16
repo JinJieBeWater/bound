@@ -3,7 +3,7 @@
 import type { ViewProps, ViewStyle } from "nsh";
 import { createMotion, reduceMotion, split, token, View } from "nsh";
 
-import { rounded, shape, terminal } from "../../lib/ui/theme";
+import { motion, rounded, shape, terminal } from "../../lib/ui/theme";
 import { joinClass, lookClasses } from "../../lib/ui/look";
 
 /**
@@ -24,7 +24,13 @@ export function Skeleton(props: SkeletonProps) {
   const [, rest] = split(props, ["class", "classList", "style"]);
   // The breathing runs only while motion is allowed, read where the style is applied: a system
   // setting turned on after mount stills it.
-  const pulse = terminal ? null : createMotion({ enter: "glow" });
+  const pulse = terminal
+    ? null
+    : createMotion({
+        enter: "glow",
+        duration: motion.pulse.duration,
+        easing: motion.pulse.timingFunction,
+      });
   const pulseStyle = (): ViewStyle | null => (pulse && !reduceMotion() ? pulse.style : null);
   // The block's fill and corners are classes, so an app's `class` restyles them; the breathing
   // stays the component's own style.

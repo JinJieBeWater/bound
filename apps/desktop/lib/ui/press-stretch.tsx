@@ -10,7 +10,7 @@ import { type Live, read } from "./utils";
 /**
  * Options of `pressStretch`.
  */
-export interface PressStretchOptions {
+interface PressStretchOptions {
   /** Use the theme's compact press depth (`press.compactScale`) rather than a button's. */
   readonly compact?: boolean;
   /** The depth this press sinks to, read each time it starts (a pressable's own `scale`). */
@@ -29,7 +29,7 @@ export interface PressStretchOptions {
  * and takes the theme's sink (`press.scale` / `press.compactScale`), the same as a theme that sets
  * both values to `0`.
  */
-export interface PressStretch {
+interface PressStretch {
   /** Whether the theme asks for a stretch and motion is allowed: draw the content counter-scale. */
   readonly on: boolean;
   /** A press went down: measure the control, then grow toward the mouse pointer the press is at. */
@@ -166,7 +166,7 @@ export function pressStretch(o?: PressStretchOptions): PressStretch {
     apply();
   };
 
-  const on = () => !terminal && !reduceMotion() && (press.stretch !== 0 || press.follow !== 0);
+  const on = pressStretchOwnsPress;
 
   const down = () => {
     if (pressed) return;
@@ -222,7 +222,7 @@ export function pressStretch(o?: PressStretchOptions): PressStretch {
           { scaleY: v.scaleY },
         ],
         // The animated values own the transform; the rest of a press still eases over
-        // `motion.state` as the look states it.
+        // `motion.instant` as the look states it.
         transitionProperty: "background-color, border-color, box-shadow, opacity",
       };
     },
@@ -278,11 +278,12 @@ export interface PressStretchLook {
   readonly activeStyle?: ViewStyle;
   readonly focusVisibleStyle?: ViewStyle;
   readonly disabledStyle?: ViewStyle;
+  readonly disabledClass?: string;
   readonly hitSlop?: ViewProps["hitSlop"];
 }
 
 /** The props of a stretching control the shell passed in, which its look sits under. */
-export type PressStretchControlProps = Pick<
+type PressStretchControlProps = Pick<
   ViewProps,
   | "ref"
   | "onMouseMove"
@@ -300,7 +301,7 @@ export type PressStretchControlProps = Pick<
 };
 
 /** Options of `pressStretchControl`. */
-export interface PressStretchControlOptions {
+interface PressStretchControlOptions {
   /** Whether a press may start the stretch, beyond not being disabled (a pending button's is not). */
   readonly pressable?: () => boolean;
   /** The press went down (`true`) or ended (`false`), for a look that draws a pressed state. */
@@ -343,13 +344,13 @@ export function pressStretchControl(
       return [look.hoverStyle ?? null, props.hoverStyle ?? null];
     },
     get activeStyle() {
-      return [look.activeStyle ?? null, props.activeStyle ?? null];
+      return props.disabled ? null : [look.activeStyle ?? null, props.activeStyle ?? null];
     },
     get focusVisibleStyle() {
       return [look.focusVisibleStyle ?? null, props.focusVisibleStyle ?? null];
     },
     get disabledStyle() {
-      return [look.disabledStyle ?? null, props.disabledStyle ?? null];
+      return props.disabledStyle ?? null;
     },
   };
 }

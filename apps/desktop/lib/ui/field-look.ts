@@ -20,7 +20,7 @@ import {
   TERMINAL_COLUMN,
   TERMINAL_ROW,
 } from "./theme";
-import { disabledClass, disabledFace, disabledFade } from "./feedback";
+import { disabledClass, disabledFace } from "./feedback";
 import {
   type EdgeFocus,
   wellEdgeClasses,
@@ -76,31 +76,69 @@ export function buttonTriggerEdge(color: string): ViewStyle {
 
 // `fieldLook` is the well; the recipe is `control("field")`.
 
+/** A field's size: the button scale's three steps, `default` the middle. */
+export type FieldSize = "sm" | "default" | "lg";
+
+/** A field's height, text size and side padding. */
+export interface FieldSizeMetrics {
+  readonly height: number;
+  readonly font: number;
+  readonly pad: number;
+}
+
+const fieldSizes: Record<FieldSize, FieldSizeMetrics> = {
+  sm: {
+    get height() {
+      return terminal ? 3 * TERMINAL_ROW : controlHeight.sm;
+    },
+    get font() {
+      return terminal ? 13 : font.size("detail");
+    },
+    // density: the field's own side padding, one step under its default; no `metrics` step is
+    // 8/12 (`control.padding` is 8/8).
+    pad: terminal ? 2 * TERMINAL_COLUMN - 1 : pointer ? 8 : 12,
+  },
+  default: {
+    get height() {
+      return terminal ? 3 * TERMINAL_ROW : controlHeight.md;
+    },
+    get font() {
+      return terminal ? 13 : font.size("label");
+    },
+    // density: NSH Gallery's field text, 10 points in with a pointer and 14 on touch; no
+    // `metrics.control` padding is 10/14.
+    pad: terminal ? 2 * TERMINAL_COLUMN - 1 : pointer ? 10 : 14,
+  },
+  lg: {
+    get height() {
+      return terminal ? 3 * TERMINAL_ROW : controlHeight.lg;
+    },
+    get font() {
+      return terminal ? 13 : font.size("title");
+    },
+    // density: a roomier field, 12 points in with a pointer and 16 on touch.
+    pad: terminal ? 2 * TERMINAL_COLUMN - 1 : pointer ? 12 : 16,
+  },
+};
+
 /**
- * A text field's sizes, shared by every single-line field and picker
- * trigger (an input, a number input, a select, a combobox, a palette's
- * trigger): the theme's middle control height (`controlHeight.md`, 28 with a
- * pointer and 40 on a touch screen, 32 / 44 in Apple's metrics), text 14 and 10
- * points in from its edges with a pointer (shadcn's `text-sm`), text 15 and 14 in
- * on a touch screen. In the terminal a field is three rows (its border's and the
- * text's), the text one Cell inside the border's own column.
+ * A text field's metrics at `size`: the theme's control height at that step (`controlHeight.sm`,
+ * `.md` or `.lg` — the same step a `Button` of that size draws), the type role and the side
+ * padding. Shared by every field and picker trigger. In the terminal a field is three rows (its
+ * border's and the text's), the text one Cell inside the border's own column.
  */
-export const fieldSize = terminal
-  ? // The terminal's text is the character grid's size, not a type role's.
-    { height: 3 * TERMINAL_ROW, font: 13, pad: 2 * TERMINAL_COLUMN - 1 }
-  : {
-      /** The theme's middle control height, the one a `Button` of the default size draws. */
-      get height() {
-        return controlHeight.md;
-      },
-      /** The `label` role: 14 with a pointer, 15 on a touch screen. */
-      get font() {
-        return font.size("label");
-      },
-      // density: NSH Gallery's field text, 10 points in with a pointer and 14 on touch; no
-      // `metrics.control` padding is 10/14.
-      pad: pointer ? 10 : 14,
-    };
+export function fieldSize(size: FieldSize = "default"): FieldSizeMetrics {
+  return fieldSizes[size];
+}
+
+/**
+ * How much more (or less) side room a field at `size` keeps than at `default`: what a part with
+ * an inset of its own (a trigger's title, kept over its popup's rows; a joined field's text) adds
+ * to it, so each step keeps the default's alignment.
+ */
+export function fieldPadStep(size: FieldSize = "default"): number {
+  return fieldSize(size).pad - fieldSize().pad;
+}
 
 /** A field's variants: `default` the field's fill and edge, `ghost` neither until the keys are in it. */
 export type InputVariant = "default" | "ghost";
@@ -117,7 +155,7 @@ export interface FieldLookOptions {
   invalid?: Live<boolean>;
   /** Read-only: lies flat (no recess) on a quieter edge. */
   readOnly?: Live<boolean>;
-  /** Disabled: flat on the quieter edge, as read-only; `disabledStyle` dims it. */
+  /** Disabled: flat on the quieter edge, as read-only; the disabled class dims it. */
   disabled?: Live<boolean>;
   /** Focused: locks the focus ground and edge/ring and suppresses the hover. */
   focused?: Live<boolean>;
@@ -128,6 +166,8 @@ export interface FieldLookOptions {
   hasKeys?: Live<boolean>;
   /** Several lines: the content starts at the top, in a box at least one line tall. */
   multiline?: Live<boolean>;
+  /** The field's step: `sm`, `default` or `lg`. */
+  size?: Live<FieldSize | undefined>;
   /**
    * The state the well's edge answers: `focus` where the well itself takes the keys (a lone input,
    * a date field), `focus-within` (the default) around the control that has them (a group, a
@@ -140,9 +180,9 @@ export interface FieldLookOptions {
 
 /** Resolved boolean state flags of `FieldLookOptions`. */
 function fieldFlags(o: FieldLookOptions | undefined) {
-  const invalid = !!read(o?.invalid);
   const ghost = (read(o?.variant) ?? "default") === "ghost";
   const disabled = !!read(o?.disabled);
+  const invalid = !disabled && !!read(o?.invalid);
   const readOnly = !!read(o?.readOnly);
   const flat = readOnly || disabled;
   const focused = !!read(o?.focused);
@@ -229,7 +269,7 @@ export function fieldFrame(o: FieldLookOptions | undefined): ViewStyle {
       : field.hoverFace || field.focusFace
         ? "border-color, background-color, opacity"
         : "border-color, opacity",
-    ...cssMotion(motion.state),
+    ...cssMotion(motion.instant),
   };
 }
 
@@ -290,10 +330,6 @@ export function fieldLook(o?: FieldLookOptions) {
     get focusWithinStyle(): ViewStyle {
       return focusRest();
     },
-    get disabledStyle(): ViewStyle {
-      // A box drawn over to the disabled brushes dims nothing: its fill and its ink are the theme's.
-      return lookClasses(disabledFade(), "disabled").rest ?? {};
-    },
   };
 }
 
@@ -301,6 +337,8 @@ export function fieldLook(o?: FieldLookOptions) {
 export interface FieldTextOptions {
   /** Several lines: a least height and the padding above and below instead of a set height. */
   multiline?: boolean;
+  /** The field's step: `sm`, `default` or `lg`. */
+  size?: FieldSize;
   /** Inside a `fieldLook` well, whose 1-point edge is part of the field's height: the text is that much shorter, so the
    * whole field is as tall as a lone input, a select or a number input. */
   inWell?: boolean;
@@ -336,6 +374,7 @@ export function fieldTextClass(o?: FieldTextOptions): string {
  */
 export function fieldText(o?: FieldTextOptions): InputStyle {
   const field = fieldDrawn(control("field"));
+  const size = fieldSize(o?.size);
   // The well's edge above and below (0, 1, or 2 points depending on the theme's edges).
   const edge = o?.inWell && !terminal ? fieldEdgeThickness(field) : 0;
   const box = terminal
@@ -349,23 +388,23 @@ export function fieldText(o?: FieldTextOptions): InputStyle {
     : o?.multiline
       ? pointer
         ? {
-            minHeight: fieldSize.height - edge,
+            minHeight: size.height - edge,
             // density: NSH Gallery's multiline room, 7 points above and below with a pointer (a
             // field's text sits 10 in).
             paddingTop: 7 - edge / 2,
             paddingBottom: 7 - edge / 2,
           }
         : {
-            minHeight: fieldSize.height - edge,
+            minHeight: size.height - edge,
             // density: 13 points above and below on touch, under a field's 14-point text room.
             paddingTop: 13 - edge / 2,
             paddingBottom: 13 - edge / 2,
           }
-      : { height: fieldSize.height - edge };
+      : { height: size.height - edge };
   return {
     flex: 1,
-    paddingHorizontal: fieldSize.pad,
-    fontSize: fieldSize.font,
+    paddingHorizontal: size.pad,
+    fontSize: size.font,
     placeholderColor: colors.mutedForeground,
     caretColor: colors.primaryInk,
     selectionColor: colors.primaryInk,
@@ -382,12 +421,15 @@ export function fieldText(o?: FieldTextOptions): InputStyle {
  * runtime. The ground is `timeFieldStyle`, which a class cannot name (`field.face` depends on the mode and the
  * token expression).
  */
-export function timeFieldClass(): string {
+export function timeFieldClass(size: FieldSize = "default"): string {
   const field = control("field");
+  const metrics = fieldSize(size);
   return [
-    // density: NSH Gallery's time well, 32 points high and 8 in with a pointer, 44 and 12 on touch;
-    // the terminal's is one character row, two columns in.
-    terminal ? "h-4 px-2" : pointer ? "h-8 px-2" : "h-11 px-3",
+    // density: the terminal's is one character row, two columns in; elsewhere the field's height,
+    // and NSH Gallery's time well inset (8 points with a pointer, 12 on touch) moved by the step.
+    terminal
+      ? "h-4 px-2"
+      : `h-[${metrics.height}px] px-[${(pointer ? 8 : 12) + fieldPadStep(size)}px]`,
     fieldCornerClass(field),
     "items-center",
     fieldEdgeClass(field),
