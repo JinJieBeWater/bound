@@ -1,4 +1,5 @@
 import { BunshoRpcs } from "@bunsho/contracts";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { RpcClient, RpcSerialization } from "effect/rpc";
@@ -33,9 +34,12 @@ export function startServer(onLog: (line: string) => void): Promise<RunningServe
   });
 }
 
-/** The rpc client layer for a running server. */
+/**
+ * The rpc client layer for a running server. No ping timeout: the server's exit closes the socket at once, and while
+ * macOS asks whether bunsho may use 文稿 the server is blocked until the writer answers, its call still under way.
+ */
 export const ServerProtocol = (server: Pick<RunningServer, "port" | "token">) =>
-  RpcClient.layerProtocolSocket().pipe(
+  RpcClient.layerProtocolSocket({ pingTimeout: Duration.infinity }).pipe(
     Layer.provide(Socket.layerWebSocket(`ws://127.0.0.1:${server.port}/rpc/${server.token}`)),
     Layer.provide(Socket.layerWebSocketConstructorGlobal),
     Layer.provide(RpcSerialization.layerJson),
