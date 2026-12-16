@@ -1,5 +1,4 @@
 import { FileFailed, NoBookOpen, NotABook, type OpenedBook } from "@bunsho/contracts";
-import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -20,6 +19,7 @@ import { History } from "./History.ts";
 import { Manuscript } from "./Manuscript.ts";
 import { Lore } from "./Lore.ts";
 import { Plan } from "./Plan.ts";
+import { Preferences } from "./Preferences.ts";
 import { Search } from "./Search.ts";
 import { Shelf } from "./Shelf.ts";
 
@@ -29,10 +29,6 @@ import { Shelf } from "./Shelf.ts";
  * closes and lets go of the file.
  */
 
-/** Where new books go: ~/Documents/bunsho, or BUNSHO_BOOKS_DIR (the tests' folder). */
-const BooksDir = Config.String("BUNSHO_BOOKS_DIR").pipe(
-  Config.orElse(() => Config.map(Config.String("HOME"), (home) => `${home}/Documents/bunsho`)),
-);
 export const BookLayer = (file: string) =>
   Layer.mergeAll(Search.layer, History.layer, Drafts.layer, Agents.layer).pipe(
     Layer.provideMerge(Layer.mergeAll(Plan.layer, Lore.layer)),
@@ -54,6 +50,7 @@ const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const shelf = yield* Shelf;
+  const preferences = yield* Preferences;
   // Only these: the whole context would carry this layer's own Scope and keep every book open until the app quits.
   const app = Context.pick(FileSystem.FileSystem, Path.Path, DateTime.CurrentTimeZone)(
     yield* Effect.context<FileSystem.FileSystem | Path.Path | DateTime.CurrentTimeZone>(),
@@ -123,10 +120,9 @@ const make = Effect.gen(function* () {
     yield* shelf.opened(book.book.path, input.title);
   });
 
-  /** `~/Documents/bunsho/<title>.bunsho` (or under BUNSHO_BOOKS_DIR), or `<title> 2.bunsho` and on while that file exists. */
+  /** `<booksDir>/<title>.bunsho`, or `<title> 2.bunsho` and on while that file exists. */
   const suggestPath = Effect.fn("Library.suggestPath")(function* (input: { title: string }) {
-    const fail = (e: { message: string }) => new FileFailed({ path: "~/Documents/bunsho", detail: e.message });
-    const documents = yield* BooksDir.pipe(Effect.mapError(fail));
+    const documents = (yield* preferences.get()).booksDir;
     const name = input.title.replaceAll("/", "／").trim() || "未命名";
     let file = path.join(documents, `${name}.bunsho`);
     for (let n = 2; yield* Effect.orElseSucceed(fs.exists(file), () => false); n++) file = path.join(documents, `${name} ${n}.bunsho`);

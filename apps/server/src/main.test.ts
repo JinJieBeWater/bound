@@ -62,7 +62,7 @@ describe("server process", () => {
         ),
       ),
     );
-    expect(info.version).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(info).toEqual({ version: expect.stringMatching(/^\d+\.\d+\.\d+$/), dataDir: home });
 
     child.stdin.end();
     expect(await child.exited).toBe(0);

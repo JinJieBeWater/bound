@@ -9,6 +9,7 @@ import * as Schema from "effect/Schema";
 import * as Migrator from "effect/sql/Migrator";
 import * as SqlClient from "effect/sql/SqlClient";
 import { SqliteClient } from "@effect/sql-sqlite-bun";
+import { Preferences } from "./Preferences.ts";
 import * as Rows from "./Rows.ts";
 
 /**
@@ -24,6 +25,8 @@ const migrations = Migrator.fromRecord({
   "1_app": Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* sql`CREATE TABLE books (path TEXT PRIMARY KEY, title TEXT NOT NULL, opened_at TEXT NOT NULL)`;
+    // One preference a row, its value JSON: a value that no longer decodes falls back to its default alone.
+    yield* sql`CREATE TABLE preferences (key TEXT PRIMARY KEY, value TEXT NOT NULL)`;
   }),
 });
 
@@ -65,8 +68,9 @@ const make = Effect.gen(function* () {
 /** The app's root database `bunsho.sqlite` in the data folder: what belongs to the app, not to one book. */
 export class Shelf extends Context.Service<Shelf, Effect.Success<typeof make>>()("bunsho/Shelf") {
   // The root database's client stays inside this layer, so it never meets a book's `SqlClient`.
+  // Preferences reads only on request, after the migration has run.
   static readonly layer = (dataDir: string) =>
-    Layer.effect(Shelf, make).pipe(
+    Layer.mergeAll(Layer.effect(Shelf, make), Preferences.layer).pipe(
       Layer.provide(
         Layer.unwrap(
           Effect.gen(function* () {

@@ -7,10 +7,12 @@ import { ApplyChangeInput, ApplyResult, DocumentRef, NoSuchDocument } from "./ma
 import { ChangeNotFound, Draft, DraftNotFound, DraftReview, DraftSubmitted, EditNotApplicable } from "./drafts.ts";
 import { DiffSegment, Version, VersionNotFound, VersionRef } from "./history.ts";
 import { LoreEntry } from "./lore.ts";
+import { Preferences, PreferencesChange } from "./preferences.ts";
 import { ChapterOutline, NotInPlan, PlanUpdate, Trash, VolumeNotEmpty } from "./plan.ts";
 import { SearchHit } from "./search.ts";
 
-export const ServerInfo = Schema.Struct({ version: Schema.String });
+/** `dataDir` is the app's data folder, where its log is. */
+export const ServerInfo = Schema.Struct({ version: Schema.String, dataDir: Schema.String });
 export type ServerInfo = typeof ServerInfo.Type;
 
 /** Every failure a request can end with; each is a tagged error the client can match on. */
@@ -60,10 +62,14 @@ export class AppRpcs extends RpcGroup.make(
   rpc("CreateBook", { path: Schema.String, title: Schema.String }, OpenedBook),
   rpc("OpenBook", { path: Schema.String }, OpenedBook),
   query("CloseBook", Schema.Void),
-  /** Where a new book titled so goes: `~/Documents/bunsho/<title>.bunsho`, numbered when that file exists. */
+  /** Where a new book titled so goes: `<booksDir>/<title>.bunsho`, numbered when that file exists. */
   rpc("SuggestBookPath", { title: Schema.String }, Schema.String),
   /** Asks the writer for a `.bunsho` file with the system's open dialog; null when they cancel. */
   query("ChooseBook", Schema.NullOr(Schema.String)),
+  query("Preferences", Preferences),
+  rpc("SetPreferences", PreferencesChange.fields, Preferences),
+  /** Asks the writer for the folder new books go to, with the system's dialog; nothing changes when they cancel. */
+  query("ChooseBooksDir", Preferences),
 ) {}
 
 /** Requests on the open book; each fails `NoBookOpen` when none is. */

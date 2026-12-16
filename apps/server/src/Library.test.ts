@@ -9,6 +9,7 @@ import * as BookDb from "./BookDb.ts";
 import { Book } from "./BookDb.ts";
 import { Library } from "./Library.ts";
 import { Plan } from "./Plan.ts";
+import { Preferences } from "./Preferences.ts";
 import { AppTestLayer as TestLayer, tempDir } from "./testing.ts";
 
 const meta = (file: string) => {
@@ -187,6 +188,10 @@ describe("Library", () => {
       expect(file).toBe(`${elsewhere}/夜行.bunsho`);
       yield* library.create({ path: file, title: "夜行" });
       expect(yield* fs.exists(file)).toBe(true);
+      // The folder the writer chose in 设置 comes before either.
+      const chosen = `${yield* tempDir}/连载`;
+      yield* (yield* Preferences).set({ booksDir: chosen });
+      expect(yield* suggestIn).toBe(`${chosen}/夜行.bunsho`);
     }).pipe(Effect.provide(TestLayer), Effect.scoped),
   );
 });
