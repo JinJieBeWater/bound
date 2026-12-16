@@ -1,10 +1,24 @@
 import type { LoreEntry, PlanChapter, TextPart } from "@bunsho/contracts";
 import { cleanup, effect, Scroll, signal, Text, untracked, View, type Bounds, type ScrollRef } from "nsh";
-import { baseKeymap, createRichEditor, history, Input, redo, RichEditor, undo, type RichEditorSession } from "nsh/base";
+import {
+  baseKeymap,
+  createRichEditor,
+  history,
+  Input,
+  redo,
+  RichEditor,
+  search,
+  setSearchState,
+  setTextSelection,
+  undo,
+  type RichEditorSession,
+} from "nsh/base";
 import { call, watch } from "../client.ts";
 import { chineseNumber, groupDigits } from "./format.ts";
 import { docOf, offsetOf, positionOf, schema, textOf } from "./paragraphs.ts";
 import { column, paragraph, type } from "../look.ts";
+import { FindBar } from "./FindBar.tsx";
+import { pick, type Find, type Range } from "./find.ts";
 import { SelectionBar } from "./SelectionBar.tsx";
 import { TextSync } from "./textSync.ts";
 
@@ -49,6 +63,7 @@ export interface ChapterEditorProps {
   /** How many characters from the caret a search jump selects (its hit), 0 for none. */
   select: number;
   onCaret: (at: number) => void;
+  find: Find;
 }
 
 const boxOf = (coords: unknown): Bounds | undefined => {
@@ -104,7 +119,12 @@ export function ChapterEditor(props: ChapterEditorProps) {
       schema,
       doc: docOf(initial),
       selection: { type: "text", anchor, head },
-      plugins: [history(), baseKeymap(), { plugin: "keymap", bindings: { "Mod-z": undo(), "Shift-Mod-z": redo() } }],
+      plugins: [
+        history(),
+        baseKeymap(),
+        { plugin: "keymap", bindings: { "Mod-z": undo(), "Shift-Mod-z": redo() } },
+        search({ matchClass: "bg-hl", activeMatchClass: "bg-sel" }),
+      ],
     });
     return editor;
   };
@@ -127,9 +147,65 @@ export function ChapterEditor(props: ChapterEditorProps) {
     if (top + caret.size.height > viewport - 80) scrollTo(top - viewport / 2);
   };
 
+  // ⌘F: every hit of the word on the faint blue, the current one selected and brought into sight.
+  const find = props.find;
+  const hits = signal<Range[]>([]);
+  const at = signal<Range>({ from: 0, to: 0 });
+  const selectionNow = (): Range => {
+    const { anchor = 0, head = anchor } = editor?.selection ?? {};
+    return { from: Math.min(anchor, head), to: Math.max(anchor, head) };
+  };
+  const searchFor = (query: string) => {
+    if (editor === undefined) return [];
+    editor.run(setSearchState({ search: query, literal: true }));
+    return query === "" ? [] : editor.getMatchHighlights();
+  };
+  const go = (hit: Range | undefined) => {
+    if (editor === undefined || hit === undefined) return;
+    editor.run(setTextSelection(hit.from, hit.to));
+    const box = boxOf(editor.coordsAtPos(hit.from));
+    if (box === undefined || viewport === 0) return;
+    const top = textTop + box.origin.y;
+    if (top < offset || top + box.size.height > offset + viewport - 80) scrollTo(top - viewport / 2);
+  };
+  find.attach({
+    selected,
+    // With the bar closed (⌘G) the hits are found for the step alone and not left on the page.
+    step: (by) => {
+      if (find.opened() > 0) return go(pick(hits(), selectionNow(), by));
+      go(pick(searchFor(find.query()), selectionNow(), by));
+      searchFor("");
+    },
+  });
+  effect(() => {
+    const open = find.opened() > 0;
+    const query = find.query();
+    untracked(() => {
+      const found = open ? searchFor(query) : [];
+      if (!open && hits().length > 0) searchFor("");
+      hits.set(found);
+      go(pick(found, selectionNow(), 0));
+    });
+  });
+  const current = () => hits().findIndex((h) => h.from === at().from && h.to === at().to);
+
   return (
     <View class="flex-1">
-      <View desktop={{ windowDrag: true }} class="h-(--h-bar)" />
+      <View desktop={{ windowDrag: true }} class="h-(--h-bar) items-center">
+        <If when={find.opened() > 0}>
+          <View class="w-(--w-col) flex-row justify-end pt-1">
+            <FindBar
+              find={find}
+              at={current()}
+              total={hits().length}
+              onClose={() => {
+                barHidden.set(true);
+                editor?.focus();
+              }}
+            />
+          </View>
+        </If>
+      </View>
       <Scroll
         ref={(node: ScrollRef) => (page = node)}
         onLayout={(e) => (viewport = e.bounds.size.height)}
@@ -170,10 +246,12 @@ export function ChapterEditor(props: ChapterEditorProps) {
                 barHidden.set(true);
                 shown = textOf(editor.doc);
                 text.edit(shown);
+                if (find.opened() > 0) hits.set(editor.getMatchHighlights());
               }}
               onSelectionChange={(e) => {
                 if (editor === undefined) return;
                 const { from, to, head } = e.selection;
+                at.set({ from, to });
                 selection.set({ start: offsetOf(shown, from), end: offsetOf(shown, to) });
                 const first = boxOf(editor.pageCoordsAtPos(from));
                 const last = boxOf(editor.pageCoordsAtPos(to));
@@ -207,7 +285,7 @@ export function ChapterEditor(props: ChapterEditorProps) {
           </If>
         </View>
       </Scroll>
-      <If when={!barHidden() && !composing() && selected() !== "" ? selectionBox() : undefined}>
+      <If when={find.opened() === 0 && !barHidden() && !composing() && selected() !== "" ? selectionBox() : undefined}>
         {(anchor) => (
           <SelectionBar
             selected={selected()}

@@ -1,17 +1,20 @@
 import type { DiffSegment, PlanChapter, Version } from "@bunsho/contracts";
-import { effect, keymap, resource, Scroll, signal, Text, View } from "nsh";
+import { computed, effect, keymap, resource, Scroll, signal, Text, untracked, View, type ScrollRef } from "nsh";
 import { Button as Press } from "nsh/base";
 import { call, watch } from "../client.ts";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft } from "@/lib/ui/icons";
 import { chapterLabel, dayLabel, deltaLabel, timeLabel } from "./format.ts";
 import { column, paragraph, row, type } from "../look.ts";
+import { FindBar } from "./FindBar.tsx";
+import { cut, findAll, pick, type Find, type Range } from "./find.ts";
 import { markedParagraphs } from "./paragraphs.ts";
 
 export interface HistoryViewProps {
   chapter: PlanChapter;
   onExit: () => void;
   toast: (text: string, action?: { label: string; run: () => void }) => void;
+  find: Find;
 }
 
 /** A version's place in the list: its time, then whether it is the current one, who changed it (not the writer) and
@@ -28,21 +31,26 @@ function VersionRow(props: { version: Version; current: boolean; selected: boole
 }
 
 /** The text of a version with what it changed marked: what it added on a faint blue, what it took out struck through
- * and faint. */
-function Marked(props: { segments: ReadonlyArray<DiffSegment> }) {
+ * and faint; ⌘F's hits over that, the current one as a selection. `onPlaced` gets each paragraph's top. */
+function Marked(props: {
+  paragraphs: ReadonlyArray<ReadonlyArray<DiffSegment>>;
+  starts: ReadonlyArray<number>;
+  hits: ReadonlyArray<Range>;
+  current: Range | undefined;
+  onPlaced: (paragraph: number, top: number) => void;
+}) {
+  // A hit's ground replaces the added text's: one span takes one ground.
+  const look = (s: DiffSegment & { hit?: "hit" | "current" }) =>
+    [s.hit === "current" ? "bg-sel" : s.hit === "hit" ? "bg-hl" : s.kind === "added" ? "bg-ins" : "", s.kind === "removed" ? "text-fg3 line-through" : ""]
+      .filter((c) => c !== "")
+      .join(" ");
   return (
     <>
-      {markedParagraphs(props.segments).map((segments) => (
-        <Text class={`${type.prose} ${paragraph} text-fg`}>
-          {segments.map((s) =>
-            s.kind === "same" ? (
-              <Text>{s.text}</Text>
-            ) : s.kind === "added" ? (
-              <Text class="bg-ins">{s.text}</Text>
-            ) : (
-              <Text class="text-fg3 line-through">{s.text}</Text>
-            ),
-          )}
+      {props.paragraphs.map((segments, i) => (
+        <Text class={`${type.prose} ${paragraph} text-fg`} onLayout={(e) => props.onPlaced(i, e.bounds.origin.y)}>
+          {cut(segments, props.starts[i] ?? 0, props.hits, props.current).map((s) => (
+            <Text class={look(s)}>{s.text}</Text>
+          ))}
         </Text>
       ))}
     </>
@@ -82,6 +90,39 @@ export function HistoryView(props: HistoryViewProps) {
     },
   );
   keymap.bind("escape", () => props.onExit());
+
+  // ⌘F over the version shown, struck text too: what is on the page is what is found.
+  const find = props.find;
+  const paragraphs = computed(() => markedParagraphs(shown()?.marks ?? []));
+  const starts = computed(() => {
+    let at = 0;
+    return paragraphs().map((segments) => {
+      const start = at;
+      at += segments.reduce((n, s) => n + s.text.length, 0) + 1;
+      return start;
+    });
+  });
+  const hits = computed(() => findAll(paragraphs().map((segments) => segments.map((s) => s.text).join("")).join("\n"), find.query()));
+  const at = signal<Range | undefined>(undefined);
+  const current = () => hits().findIndex((h) => h.from === at()?.from && h.to === at()?.to);
+  let page: ScrollRef | undefined;
+  let offset = 0;
+  let viewport = 0;
+  let textTop = 0;
+  const tops: number[] = [];
+  const go = (hit: Range | undefined) => {
+    at.set(hit);
+    if (hit === undefined || page === undefined) return;
+    const top = textTop + (tops[starts().findLastIndex((start) => start <= hit.from)] ?? 0);
+    if (top < offset || top > offset + viewport - 80) page.scrollTo({ y: Math.max(0, top - viewport / 2), animated: false });
+  };
+  find.attach({ selected: () => "", step: (by) => go(pick(hits(), at() ?? { from: 0, to: 0 }, by)) });
+  // A new word (or ⌘F) goes to its first hit from the current one; closing leaves the current one marked, for ⌘G.
+  effect(() => {
+    if (find.opened() === 0) return;
+    const found = hits();
+    untracked(() => go(pick(found, at() ?? { from: 0, to: 0 }, 0)));
+  });
   effect(() => {
     if (versions()?.length === 0) props.onExit();
   });
@@ -136,7 +177,13 @@ export function HistoryView(props: HistoryViewProps) {
             </Button>
           </View>
         </View>
-        <Scroll class="flex-1" contentClass="items-center">
+        <Scroll
+          ref={(node: ScrollRef) => (page = node)}
+          onLayout={(e) => (viewport = e.bounds.size.height)}
+          onScroll={(e) => (offset = e.offset.y)}
+          class="flex-1"
+          contentClass="items-center"
+        >
           <View class={`${column} pb-24`}>
             <If when={shown()}>
               {(v) => (
@@ -145,14 +192,28 @@ export function HistoryView(props: HistoryViewProps) {
                   <If when={v().outline}>
                     <Text class={`mt-2 ${type.ui} text-fg2`}>{v().outline}</Text>
                   </If>
-                  <View class="mt-8">
-                    <Marked segments={v().marks} />
+                  <View class="mt-8" onLayout={(e) => (textTop = e.bounds.origin.y)}>
+                    <Marked
+                      paragraphs={paragraphs()}
+                      starts={starts()}
+                      hits={find.opened() > 0 ? hits() : hits().filter((h) => h === hits()[current()])}
+                      current={at()}
+                      onPlaced={(i, top) => (tops[i] = top)}
+                    />
                   </View>
                 </>
               )}
             </If>
           </View>
         </Scroll>
+        {/* The bar's row holds 恢复这一版 at the column's end, so the find bar floats over the text, 4 under the row. */}
+        <If when={find.opened() > 0}>
+          <View style={{ pointerEvents: "box-none" }} class="absolute inset-x-0 top-(--h-bar) items-center pt-1">
+            <View style={{ pointerEvents: "box-none" }} class="w-(--w-col) flex-row justify-end">
+              <FindBar find={find} at={current()} total={hits().length} onClose={() => {}} />
+            </View>
+          </View>
+        </If>
       </View>
       <View class="w-(--w-side) border-l border-line bg-side">
         <View desktop={{ windowDrag: true }} class="h-(--h-bar) justify-center px-5">

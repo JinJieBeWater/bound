@@ -55,9 +55,9 @@ export const bunsho = defineTheme({
       destructive: "#f87171",
     },
   },
-  // Buttons, inputs, tabs and rows 36 high, a button in a floating bar 32.
+  // Controls 32 high, 28 small (a floating bar's).
   metrics: {
-    height: { pointer: { sm: 32, md: 36, lg: 36 } },
+    height: { pointer: { sm: 28, md: 32, lg: 32 } },
     icon: { pointer: { sm: 14, md: 14, lg: 18 } },
   },
   elevation: { light: elevation(0.08), dark: elevation(0.4) },

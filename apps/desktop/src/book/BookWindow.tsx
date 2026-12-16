@@ -10,6 +10,7 @@ import { chapterLabel, chineseNumber, volumeLabel } from "./format.ts";
 import { type } from "../look.ts";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ChapterEditor } from "./ChapterEditor.tsx";
+import type { Find } from "./find.ts";
 import { readPlace, writePlace, type Place } from "./place.ts";
 import { HistoryView } from "./HistoryView.tsx";
 import { HomePage } from "./HomePage.tsx";
@@ -45,6 +46,8 @@ export interface BookWindowProps {
   /** 回收站 shows in the main area. */
   trash: () => boolean;
   setTrash: (on: boolean) => void;
+  /** ⌘F in the chapter or its history. */
+  find: Find;
 }
 
 /** One book's window: the sidebar (目录 | 设定) and the chapter being written. */
@@ -332,7 +335,7 @@ export function BookWindow(props: BookWindowProps) {
         <If when={!props.trash() && props.history() && view().kind === "chapter" ? current() : undefined}>
           {(chapter) => (
             <Each of={[chapter().id]} key={(id) => id}>
-              {() => <HistoryView chapter={chapter()} onExit={() => props.setHistory(false)} toast={toast} />}
+              {() => <HistoryView chapter={chapter()} onExit={() => props.setHistory(false)} toast={toast} find={props.find} />}
             </Each>
           )}
         </If>
@@ -344,6 +347,7 @@ export function BookWindow(props: BookWindowProps) {
                   caret={carets.get(chapter().id)}
                   select={selecting}
                   onCaret={caretMoved}
+                  find={props.find}
                   lore={lore() ?? []}
                   onSearch={(text) => props.setPalette(text)}
                   onOpenLore={(id) => {

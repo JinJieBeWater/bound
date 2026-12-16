@@ -324,6 +324,55 @@ test("opening another book shows that book, and what was just typed in the last 
   await app.waitUntil(() => app.value("id:chapter-title") === "甲章", { timeout: 10000 });
 });
 
+test("⌘F finds in the chapter: Return goes to the next hit, Esc puts the keys back on it, ⌘G goes on with the bar closed", async () => {
+  if (!dataDir) throw new Error("set BUNSHO_DATA_DIR and BUNSHO_BOOKS_DIR to one throwaway folder");
+  const app = await open("./App.tsx", { network: "live" });
+  await app.waitFor("id:new-book", { timeout: 20000 });
+  await app.press("id:new-book");
+  await app.type("id:new-title", "查找");
+  await app.press("id:create-book");
+  await app.waitFor("id:chapter-text", { timeout: 10000 });
+  await app.type("id:chapter-text", "陆衡的宅子在城东。\n陆衡给自己斟满。");
+
+  // From the caret at the end, the first hit is the one after it, round to the start.
+  await app.keyboard.press("mod+f");
+  await app.waitFor("id:find-input", { timeout: 10000 });
+  await app.type("id:find-input", "陆衡");
+  await app.waitUntil(() => app.texts().includes("1/2"), { timeout: 10000 });
+  await app.keyboard.press("enter");
+  await app.waitUntil(() => app.texts().includes("2/2"), { timeout: 10000 });
+  await app.setColorScheme("light");
+  await app.window("book").screenshot(`${dataDir}/find.png`);
+  await app.setColorScheme("dark");
+  await app.window("book").screenshot(`${dataDir}/find-dark.png`);
+  await app.setColorScheme("light");
+
+  // Esc: the bar goes and the keys are on the text, the current hit selected: ⌘X cuts it.
+  await app.keyboard.press("escape");
+  await app.waitUntil(() => app.count("id:find-bar") === 0, { timeout: 10000 });
+  await app.keyboard.press("mod+x");
+  await app.waitUntil(() => app.value("id:chapter-text") === "陆衡的宅子在城东。\n给自己斟满。", { timeout: 10000 });
+  // ⌘G with the bar closed goes on with the same word, to the one hit left.
+  await app.keyboard.press("mod+g");
+  await app.keyboard.press("mod+x");
+  await app.waitUntil(() => app.value("id:chapter-text") === "的宅子在城东。\n给自己斟满。", { timeout: 10000 });
+
+  // In the history too; its first Esc closes the bar, the next leaves the history.
+  await app.keyboard.press("alt+mod+y");
+  await app.waitFor("id:history", { timeout: 10000 });
+  await app.keyboard.press("mod+f");
+  await app.waitFor("id:find-input", { timeout: 10000 });
+  await app.clear("id:find-input");
+  await app.type("id:find-input", "宅子");
+  await app.waitUntil(() => app.texts().includes("1/1"), { timeout: 10000 });
+  await app.window("book").screenshot(`${dataDir}/find-history.png`);
+  await app.keyboard.press("escape");
+  await app.waitUntil(() => app.count("id:find-bar") === 0, { timeout: 10000 });
+  if (!app.shows("id:history")) throw new Error("the first Esc left the history");
+  await app.keyboard.press("escape");
+  await app.waitFor("id:chapter-text", { timeout: 10000 });
+});
+
 test("the page follows the caret while typing, a chapter opened again shows its text, and a jump brings its hit to the middle", async () => {
   if (!dataDir) throw new Error("set BUNSHO_DATA_DIR and BUNSHO_BOOKS_DIR to one throwaway folder");
   const app = await open("./App.tsx", { network: "live" });

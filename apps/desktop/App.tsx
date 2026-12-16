@@ -1,9 +1,10 @@
 import type { OpenedBook } from "@bunsho/contracts";
-import { effect, mount, signal, Text, token, View } from "nsh";
+import { computed, effect, mount, signal, Text, token, View } from "nsh";
 import { Application, Menu, Window } from "nsh/desktop";
 import { FilePlus, History, Library, Trash2 } from "@/components/icons";
-import { FolderOpen, PanelLeft } from "@/lib/ui/icons";
+import { ChevronDown, ChevronUp, FolderOpen, PanelLeft, Search } from "@/lib/ui/icons";
 import { call, connect } from "./src/client.ts";
+import { createFind } from "./src/book/find.ts";
 import { finishSaves } from "./src/book/textSync.ts";
 import { startServer, type RunningServer } from "./src/server.ts";
 import { BookWindow } from "./src/book/BookWindow.tsx";
@@ -26,6 +27,9 @@ function App() {
   const palette = signal<string | undefined>(undefined);
   const history = signal(false);
   const trash = signal(false);
+  const find = createFind();
+  // A computed, so the menu is built again only when the word comes or goes, not on each key typed in the find bar.
+  const noWord = computed(() => find.query() === "");
   let server: RunningServer | undefined;
 
   startServer((line) => console.log(`[server] ${line}`))
@@ -92,7 +96,19 @@ function App() {
       },
       {
         label: "编辑",
-        submenu: [{ role: "undo" }, { role: "redo" }, { type: "separator" }, { role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" }],
+        submenu: [
+          { role: "undo" },
+          { role: "redo" },
+          { type: "separator" },
+          { role: "cut" },
+          { role: "copy" },
+          { role: "paste" },
+          { role: "selectAll" },
+          { type: "separator" },
+          { label: "查找", shortcut: "cmd+f", disabled: book() === null, onSelect: find.open },
+          { label: "查找下一个", shortcut: "cmd+g", disabled: book() === null || noWord(), onSelect: () => find.step(1) },
+          { label: "查找上一个", shortcut: "shift+cmd+g", disabled: book() === null || noWord(), onSelect: () => find.step(-1) },
+        ],
       },
       {
         label: "显示",
@@ -144,6 +160,7 @@ function App() {
               setHistory={history.set}
               trash={trash}
               setTrash={trash.set}
+              find={find}
               commands={[
                 { id: "shelf", label: "书架", shortcut: "shift+mod+o", icon: Library, run: showShelf },
                 { id: "new-book", label: "新建书", shortcut: "mod+n", icon: FilePlus, run: newBook },
@@ -151,6 +168,9 @@ function App() {
                 { id: "sidebar", label: sidebar() ? "隐藏侧栏" : "显示侧栏", shortcut: "mod+b", icon: PanelLeft, run: () => sidebar.update((on) => !on) },
                 { id: "history", label: "历史版本", shortcut: "alt+mod+y", icon: History, run: () => history.set(true) },
                 { id: "trash", label: "回收站", icon: Trash2, run: () => trash.set(true) },
+                { id: "find", label: "查找", shortcut: "mod+f", icon: Search, run: find.open },
+                { id: "find-next", label: "查找下一个", shortcut: "mod+g", icon: ChevronDown, run: () => find.step(1) },
+                { id: "find-prev", label: "查找上一个", shortcut: "shift+mod+g", icon: ChevronUp, run: () => find.step(-1) },
               ]}
             />
               )}

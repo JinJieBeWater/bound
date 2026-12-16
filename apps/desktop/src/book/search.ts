@@ -1,5 +1,6 @@
 import type { LoreEntry, Plan, SearchHit } from "@bunsho/contracts";
 import { SYNOPSIS } from "@bunsho/contracts";
+import { findAll } from "./find.ts";
 import { chapterLabel, volumeLabel } from "./format.ts";
 
 /** Where a hit is, as the writer names it: 第十三章 告示, 第一卷 · 入城, 总纲, a lore entry's name. */
@@ -41,16 +42,13 @@ export const offsetOf = (text: string, line: number, column: number) =>
 
 /** A snippet split into the words that match `query` (ignoring case, as search does) and the text between. */
 export function markHits(snippet: string, query: string): Array<{ text: string; hit: boolean }> {
-  const needle = query.trim().toLowerCase();
-  if (needle === "") return [{ text: snippet, hit: false }];
-  const haystack = snippet.toLowerCase();
   const out: Array<{ text: string; hit: boolean }> = [];
   let from = 0;
-  for (let at = haystack.indexOf(needle); at !== -1; at = haystack.indexOf(needle, at + needle.length)) {
-    if (at > from) out.push({ text: snippet.slice(from, at), hit: false });
-    out.push({ text: snippet.slice(at, at + needle.length), hit: true });
-    from = at + needle.length;
+  for (const hit of findAll(snippet, query.trim())) {
+    if (hit.from > from) out.push({ text: snippet.slice(from, hit.from), hit: false });
+    out.push({ text: snippet.slice(hit.from, hit.to), hit: true });
+    from = hit.to;
   }
-  if (from < snippet.length) out.push({ text: snippet.slice(from), hit: false });
+  if (from < snippet.length || out.length === 0) out.push({ text: snippet.slice(from), hit: false });
   return out;
 }
