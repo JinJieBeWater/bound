@@ -152,10 +152,10 @@ export function HistoryView(props: HistoryViewProps) {
 
   return (
     <View testID="history" class="flex-1 flex-row">
-      <View class="flex-1">
-        <View desktop={{ windowDrag: true }} class="h-(--h-bar) items-center">
-          <View class="w-(--w-col) flex-1 flex-row items-center gap-3">
-            <Button variant="ghost" size="sm" icon={ChevronLeft} onPress={props.onExit} testID="history-exit" class="-ml-3">
+      <View class="flex-1 bg-background">
+        <View desktop={{ windowDrag: true }} class="h-(--h-bar) items-center px-6">
+          <View class="w-full max-w-(--w-col) flex-1 flex-row items-center gap-3">
+            <Button variant="ghost" size="sm" icon={ChevronLeft} onPress={props.onExit} testID="history-exit" class="-ml-2">
               回到正文
             </Button>
             <View class="flex-1" />
@@ -182,7 +182,7 @@ export function HistoryView(props: HistoryViewProps) {
           onLayout={(e) => (viewport = e.bounds.size.height)}
           onScroll={(e) => (offset = e.offset.y)}
           class="flex-1"
-          contentClass="items-center"
+          contentClass="items-center px-6"
         >
           <View class={`${column} pb-24`}>
             <If when={shown()}>
@@ -208,8 +208,8 @@ export function HistoryView(props: HistoryViewProps) {
         </Scroll>
         {/* The bar's row holds 恢复这一版 at the column's end, so the find bar floats over the text, 4 under the row. */}
         <If when={find.opened() > 0}>
-          <View style={{ pointerEvents: "box-none" }} class="absolute inset-x-0 top-(--h-bar) items-center pt-1">
-            <View style={{ pointerEvents: "box-none" }} class="w-(--w-col) flex-row justify-end">
+          <View style={{ pointerEvents: "box-none" }} class="absolute inset-x-0 top-(--h-bar) items-center px-6 pt-1">
+            <View style={{ pointerEvents: "box-none" }} class="w-full max-w-(--w-col) flex-row justify-end">
               <FindBar find={find} at={current()} total={hits().length} onClose={() => {}} />
             </View>
           </View>

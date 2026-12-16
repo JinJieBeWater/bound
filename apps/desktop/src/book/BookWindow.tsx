@@ -1,6 +1,6 @@
 import type { LoreEntry, OpenedBook, Plan, PlanChapter, PlanUpdate, PlanVolume, SearchHit } from "@bunsho/contracts";
 import { Button as Press, TitleBar } from "nsh/base";
-import { computed, effect, keymap, Scroll, signal, Text, untracked, View } from "nsh";
+import { computed, effect, keymap, Scroll, signal, Text, untracked, View, windowSize } from "nsh";
 import { Menu } from "nsh/desktop";
 import { call, watch } from "../client.ts";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { createToaster } from "@/components/ui/toast";
 import { chapterLabel, chineseNumber, volumeLabel } from "./format.ts";
 import { type } from "../look.ts";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { tooltipBubble } from "@/components/ui/tooltip";
 import { ChapterEditor } from "./ChapterEditor.tsx";
 import type { Find } from "./find.ts";
 import { readPlace, writePlace, type Place } from "./place.ts";
@@ -35,6 +36,8 @@ export function applyUpdate(plan: Plan | undefined, update: PlanUpdate): Plan | 
 export interface BookWindowProps {
   book: OpenedBook;
   sidebar: () => boolean;
+  /** The window got too narrow for the sidebar: it collapses, as ⌘B would. */
+  collapse: () => void;
   /** ⌘K: open with the query given, closed while undefined. */
   palette: () => string | undefined;
   setPalette: (query: string | undefined) => void;
@@ -57,6 +60,15 @@ export function BookWindow(props: BookWindowProps) {
   effect(() => {
     const update = updates();
     if (update !== undefined) plan.update((p) => applyUpdate(p, update));
+  });
+
+  // The column narrows from 640 to 480 first; under that the sidebar goes, and in history it goes before the versions.
+  const narrow = computed(() => windowSize().width < 280 + 480 + 48 + (props.history() ? 280 : 0));
+  let wasNarrow = untracked(narrow);
+  effect(() => {
+    const now = narrow();
+    if (now && !wasNarrow) untracked(props.collapse);
+    wasNarrow = now;
   });
 
   const tab = signal<"toc" | "lore" | "search">("toc");
@@ -257,19 +269,22 @@ export function BookWindow(props: BookWindowProps) {
     ]);
 
   return (
-    <View testID="book-window" class="flex-1 flex-row bg-background">
+    <View testID="book-window" class="flex-1 flex-row">
       <If when={props.sidebar()}>
-        <View class="w-(--w-side) border-r border-border bg-sidebar">
+        <View class="w-(--w-side) shrink-0 border-r border-border bg-sidebar">
           {/* The book's name shares the traffic lights' row; it opens the book's home, current while that shows. */}
           <TitleBar class="items-center pr-2">
             <Press
               testID="book-title"
+              tooltip={tooltipBubble("书的首页")}
+              accessibilityLabel={`${plan()?.title || props.book.title || "未命名"}，书的首页`}
+              accessibilityState={{ selected: view().kind === "home" && !props.trash() }}
               onPress={() => {
                 props.setTrash(false);
                 props.setHistory(false);
                 view.set({ kind: "home" });
               }}
-              class={`min-w-0 rounded-md px-2 py-1 ${view().kind === "home" && !props.trash() ? "bg-accent" : "hover:bg-hover"}`}
+              class={`min-w-0 rounded-sm px-2 py-1 ${view().kind === "home" && !props.trash() ? "bg-sidebar-accent" : "hover:bg-sidebar-hover active:bg-sidebar-press"}`}
             >
               <Text class={`line-clamp-1 ${type.ui} font-semibold text-foreground`}>
                 {plan()?.title || props.book.title || "未命名"}
@@ -318,7 +333,7 @@ export function BookWindow(props: BookWindowProps) {
           </Scroll>
         </View>
       </If>
-      <View class="flex-1">
+      <View class={`flex-1 ${props.history() && !props.trash() ? "" : "bg-background"}`}>
         <If when={props.trash() ? plan() : undefined}>
           {(p) => (
             <TrashPage plan={p} lore={lore} onExit={() => props.setTrash(false)} onRestored={announce} />

@@ -191,9 +191,9 @@ export function ChapterEditor(props: ChapterEditorProps) {
 
   return (
     <View class="flex-1">
-      <View desktop={{ windowDrag: true }} class="h-(--h-bar) items-center">
+      <View desktop={{ windowDrag: true }} class="h-(--h-bar) items-center px-6">
         <If when={find.opened() > 0}>
-          <View class="w-(--w-col) flex-row justify-end pt-1">
+          <View class="w-full max-w-(--w-col) flex-row justify-end pt-1">
             <FindBar
               find={find}
               at={current()}
@@ -211,7 +211,7 @@ export function ChapterEditor(props: ChapterEditorProps) {
         onLayout={(e) => (viewport = e.bounds.size.height)}
         onScroll={(e) => (offset = e.offset.y)}
         class="flex-1"
-        contentClass="items-center"
+        contentClass="items-center px-6"
       >
         <View class={`${column} pb-24`}>
           <View class="flex-row items-baseline gap-2">
@@ -298,8 +298,8 @@ export function ChapterEditor(props: ChapterEditorProps) {
         )}
       </If>
       {/* The count has a strip of its own under the text, its end on the column's; a failed save says so there. */}
-      <View class="h-8 items-center">
-        <View class="w-(--w-col) flex-row justify-end">
+      <View class="h-8 items-center px-6">
+        <View class="w-full max-w-(--w-col) flex-row justify-end">
           <If
             when={title.failed() || outline.failed() || text.failed()}
             else={

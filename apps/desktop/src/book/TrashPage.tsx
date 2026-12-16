@@ -61,14 +61,14 @@ export function TrashPage(props: { plan: () => Plan; lore: () => unknown; onExit
 
   return (
     <View testID="trash" class="flex-1">
-      <View desktop={{ windowDrag: true }} class="h-(--h-bar) items-center">
-        <View class="w-(--w-col) flex-1 flex-row items-center">
-          <Button variant="ghost" size="sm" icon={ChevronLeft} onPress={props.onExit} testID="trash-exit" class="-ml-3">
+      <View desktop={{ windowDrag: true }} class="h-(--h-bar) items-center px-6">
+        <View class="w-full max-w-(--w-col) flex-1 flex-row items-center">
+          <Button variant="ghost" size="sm" icon={ChevronLeft} onPress={props.onExit} testID="trash-exit" class="-ml-2">
             回到正文
           </Button>
         </View>
       </View>
-      <Scroll class="flex-1" contentClass="items-center">
+      <Scroll class="flex-1" contentClass="items-center px-6">
         <View class={`${column} pb-12`}>
           <Text class={`${type.title} text-foreground`}>回收站</Text>
           <If when={empty()}>

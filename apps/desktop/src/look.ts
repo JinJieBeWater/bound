@@ -20,7 +20,7 @@ export const type = {
 };
 
 /** The 640 column every page of the main area keeps to, its first line 88 from the window's top. */
-export const column = "w-(--w-col) pt-(--page-inset)";
+export const column = "w-full max-w-(--w-col) pt-(--page-inset)";
 
 /** The space between paragraphs of prose. */
 export const paragraph = "mb-(--gap-prose)";

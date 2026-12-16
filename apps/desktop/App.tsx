@@ -1,5 +1,5 @@
 import type { OpenedBook } from "@bunsho/contracts";
-import { computed, effect, mount, signal, Text, token, View } from "nsh";
+import { computed, effect, mount, signal, Storage, Text, token, View } from "nsh";
 import { Application, Menu, Window } from "nsh/desktop";
 import { FilePlus, History, Library, Trash2 } from "@/components/icons";
 import { ChevronDown, ChevronUp, FolderOpen, PanelLeft, Search } from "@/lib/ui/icons";
@@ -23,7 +23,13 @@ function App() {
   const shelfOpen = signal(true);
   const creating = signal(false);
   const choosing = signal(false);
+  // Open or collapsed is remembered for the book window; a collapse because the window got narrow is not.
   const sidebar = signal(true);
+  void Storage.getItem("sidebar").then((saved) => saved === "closed" && sidebar.set(false));
+  const toggleSidebar = () => {
+    sidebar.update((on) => !on);
+    void Storage.setItem("sidebar", sidebar() ? "open" : "closed");
+  };
   const palette = signal<string | undefined>(undefined);
   const history = signal(false);
   const trash = signal(false);
@@ -114,7 +120,7 @@ function App() {
         label: "显示",
         submenu: [
           { label: "搜索全书", shortcut: "cmd+k", disabled: book() === null, onSelect: () => palette.set("") },
-          { label: sidebar() ? "隐藏侧栏" : "显示侧栏", shortcut: "cmd+b", disabled: book() === null, onSelect: () => sidebar.update((on) => !on) },
+          { label: sidebar() ? "隐藏侧栏" : "显示侧栏", shortcut: "cmd+b", disabled: book() === null, onSelect: toggleSidebar },
           { label: "历史", shortcut: "alt+cmd+y", disabled: book() === null, onSelect: () => history.update((on) => !on) },
         ],
       },
@@ -130,6 +136,7 @@ function App() {
         open={shelfOpen()}
         onOpenChange={(e) => shelfOpen.set(e.open)}
         defaultSize={{ width: 1280, height: 800 }}
+        minSize={{ width: 760, height: 520 }}
         titleBar={{ style: "hidden", height: BAR }}
         restoreBounds
       >
@@ -143,6 +150,8 @@ function App() {
             id="book"
             title={open().title || "未命名"}
             defaultSize={{ width: 1280, height: 820 }}
+            minSize={{ width: 760, height: 520 }}
+            backdrop="sidebar"
             titleBar={{ style: "hidden", height: BAR }}
             restoreBounds
             onOpenChange={(e) => {
@@ -154,6 +163,7 @@ function App() {
             <BookWindow
               book={open()}
               sidebar={sidebar}
+              collapse={() => sidebar.set(false)}
               palette={palette}
               setPalette={palette.set}
               history={history}
@@ -165,7 +175,7 @@ function App() {
                 { id: "shelf", label: "书架", shortcut: "shift+mod+o", icon: Library, run: showShelf },
                 { id: "new-book", label: "新建书", shortcut: "mod+n", icon: FilePlus, run: newBook },
                 { id: "open", label: "打开书…", shortcut: "mod+o", icon: FolderOpen, run: openFromDisk },
-                { id: "sidebar", label: sidebar() ? "隐藏侧栏" : "显示侧栏", shortcut: "mod+b", icon: PanelLeft, run: () => sidebar.update((on) => !on) },
+                { id: "sidebar", label: sidebar() ? "隐藏侧栏" : "显示侧栏", shortcut: "mod+b", icon: PanelLeft, run: toggleSidebar },
                 { id: "history", label: "历史版本", shortcut: "alt+mod+y", icon: History, run: () => history.set(true) },
                 { id: "trash", label: "回收站", icon: Trash2, run: () => trash.set(true) },
                 { id: "find", label: "查找", shortcut: "mod+f", icon: Search, run: find.open },

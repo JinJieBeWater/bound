@@ -42,7 +42,7 @@ export function LorePage(props: { entry: LoreEntry; focusName?: boolean }) {
   return (
     <View class="flex-1">
       <View desktop={{ windowDrag: true }} class="h-(--h-bar)" />
-      <Scroll class="flex-1" contentClass="items-center">
+      <Scroll class="flex-1" contentClass="items-center px-6">
         <View class={`${column} pb-24`}>
           <Input
             testID="lore-name"
