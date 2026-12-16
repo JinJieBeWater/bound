@@ -1,5 +1,5 @@
 # Publishes a tag `vX.Y.Z` (made by scripts/release.sh) as a GitHub release: the macOS app for Apple silicon, signed
-# ad hoc, and the updater's signed manifest. Installed apps check releases/latest/download/latest.json.
+# with the bunsho Local Signing certificate (its designated requirement stays the same across updates), and the updater's signed manifest. Installed apps check releases/latest/download/latest.json.
 #
 # - `bunsho-<version>-macos-aarch64.tar.gz`: the updater's archive, named with its version (update-manifest)
 # - `bunsho-macos-aarch64.tar.gz`: the same, under a name `releases/latest/download/` always resolves (install.sh)
@@ -45,9 +45,24 @@ jobs:
           (cd apps/server && bunx --bun vp test)
 
       - name: Package
+        env:
+          BUNSHO_SIGN_P12: ${{ secrets.BUNSHO_SIGN_P12 }}
+          BUNSHO_SIGN_PASSWORD: ${{ secrets.BUNSHO_SIGN_PASSWORD }}
         run: |
+          printf '%s' "$BUNSHO_SIGN_P12" | base64 -d > "$RUNNER_TEMP/signing.p12"
+          . scripts/signing.sh
+          signing_setup "$RUNNER_TEMP/signing.p12" "$BUNSHO_SIGN_PASSWORD"
           bun run --cwd apps/desktop build
-          codesign --verify --deep --strict apps/desktop/.nsh/out/bunsho.app
+          signing_verify apps/desktop/.nsh/out/bunsho.app
+
+      - name: Remove the signing keychain
+        if: always()
+        run: |
+          # signing_setup ran in the Package step's shell, so find its keychain by name.
+          for kc in "${TMPDIR:-/tmp}"/bunsho-signing-*.keychain-db; do
+            [ -e "$kc" ] && security delete-keychain "$kc" || true
+          done
+          rm -f "$RUNNER_TEMP/signing.p12"
 
       - name: Update manifest and checksums
         env:

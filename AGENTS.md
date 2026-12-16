@@ -89,7 +89,7 @@ An empty database is a bad test. Seed your sandbox with a copy of real data inst
 
 ## Releasing
 
-- `scripts/release.sh <version>` raises `apps/desktop/nsh.json`, checks, packages, and commits and tags `v<version>`; `scripts/release.sh publish <version>` pushes them, and CI (`.github/workflows/release.yml`) builds and publishes the GitHub release the app updates from.
+- `scripts/release.sh <version>` raises `apps/desktop/nsh.json`, checks, packages, and commits and tags `v<version>`; `scripts/release.sh publish <version>` pushes them, and CI (`.github/workflows/release.yml`) builds and publishes the GitHub release the app updates from. Releases are signed with the self-signed `bunsho Local Signing` certificate (`~/.config/bunsho/signing.p12` and `signing.password`, secrets `BUNSHO_SIGN_P12` and `BUNSHO_SIGN_PASSWORD` in CI, next to `BUNSHO_UPDATE_KEY`) so the designated requirement survives updates; never replace it casually, or macOS forgets every install's 文稿 grant. A local build signs ad hoc unless `BUNSHO_SIGN_IDENTITY` is set.
 
 ## Pull requests
 

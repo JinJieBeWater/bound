@@ -6,13 +6,17 @@
 #   scripts/release.sh publish 0.2.0   push main and the tag: CI (.github/workflows/release.yml) builds the release
 #                                      from the tag and publishes it on GitHub
 #
-# The update key stays out of the repository: ~/.config/bunsho/update.secret here, the secret BUNSHO_UPDATE_KEY in CI.
+# The update key and the signing certificate stay out of the repository: ~/.config/bunsho/update.secret and
+# signing.p12 + signing.password here, the secrets BUNSHO_UPDATE_KEY, BUNSHO_SIGN_P12 (base64) and BUNSHO_SIGN_PASSWORD in
+# CI. Env BUNSHO_SIGN_P12 and BUNSHO_SIGN_PASSWORD take the place of the files.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 repo=JinJieBeWater/bunsho
 key="${BUNSHO_UPDATE_KEY_FILE:-$HOME/.config/bunsho/update.secret}"
+sign_p12="$HOME/.config/bunsho/signing.p12"
+sign_password_file="$HOME/.config/bunsho/signing.password"
 # nsh builds the app's Rust crates (nsh-icon) with cargo, which rustup leaves off PATH.
 [ -d "$HOME/.cargo/bin" ] && export PATH="$HOME/.cargo/bin:$PATH"
 
@@ -39,6 +43,15 @@ semver "$version"
 on_clean_main
 git rev-parse -q --verify "refs/tags/v$version" >/dev/null && die "v$version is already tagged"
 [ -f "$key" ] || die "no update key at $key"
+if [ -n "${BUNSHO_SIGN_P12:-}" ]; then
+  [ -n "${BUNSHO_SIGN_PASSWORD:-}" ] || die "BUNSHO_SIGN_P12 needs BUNSHO_SIGN_PASSWORD"
+  sign_p12="$(mktemp -t bunsho-p12)"
+  printf '%s' "$BUNSHO_SIGN_P12" | base64 -d > "$sign_p12"
+  sign_password="$BUNSHO_SIGN_PASSWORD"
+else
+  [ -f "$sign_p12" ] && [ -f "$sign_password_file" ] || die "no signing certificate: $sign_p12 and $sign_password_file (or BUNSHO_SIGN_P12 and BUNSHO_SIGN_PASSWORD)"
+  sign_password="$(cat "$sign_password_file")"
+fi
 bun build --help 2>/dev/null | grep -q -- '--aot' || die "bunsho-server compiles with --aot: Bun 1.5.0 canary or later (bun upgrade --canary)"
 
 echo "› Checks"
@@ -57,9 +70,14 @@ bun -e '
 
 echo "› Package"
 rm -rf apps/desktop/.nsh/out
+# shellcheck source=signing.sh
+. scripts/signing.sh
+trap 'signing_cleanup; [ -z "${BUNSHO_SIGN_P12:-}" ] || rm -f "$sign_p12"' EXIT
+signing_setup "$sign_p12" "$sign_password"
 bun run --cwd apps/desktop build
 out=apps/desktop/.nsh/out
-codesign --verify --deep --strict "$out/bunsho.app"
+signing_verify "$out/bunsho.app"
+signing_cleanup
 
 echo "› Update manifest (a trial: CI signs the published one)"
 rm -rf dist && mkdir dist

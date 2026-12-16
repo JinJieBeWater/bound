@@ -14,7 +14,7 @@ curl -fsSL https://raw.githubusercontent.com/JinJieBeWater/bunsho/main/install.s
 
 也可以在 Releases 页下载 `bunsho-macos-aarch64.tar.gz`，解开后把 `bunsho.app` 拖进「应用程序」。这个版本没有经过 Apple 公证，用浏览器下载的副本第一次打开会被 macOS 拦下：到「系统设置 › 隐私与安全性」里点「仍要打开」。
 
-从源码构建：装好 Bun canary（`bun upgrade --canary`）、Rust 和 NSH 0.10，运行 `bun install` 和 `bun run --cwd apps/desktop build`，再把 `apps/desktop/.nsh/out/bunsho.app` 拖进「应用程序」。发布新版本用 `scripts/release.sh`。
+从源码构建：装好 Bun canary（`bun upgrade --canary`）、Rust 和 NSH 0.10，运行 `bun install` 和 `bun run --cwd apps/desktop build`，再把 `apps/desktop/.nsh/out/bunsho.app` 拖进「应用程序」。这样构建的是 ad hoc 签名，自更新后 macOS 会重新询问「文稿」权限；发布版用固定证书签名，由 `scripts/release.sh` 完成。
 
 新书默认存在 `~/Documents/bunsho/`，书架和设置在 `~/Library/Application Support/bunsho/`。
 
