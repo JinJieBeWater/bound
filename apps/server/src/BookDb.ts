@@ -1,4 +1,4 @@
-import { BookExists, BookInUse, NotABook } from "@bunsho/contracts";
+import { BookExists, BookInUse, FileFailed, NotABook } from "@bunsho/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -106,6 +106,17 @@ const connect = (file: string, options: { create: boolean }) =>
 
 const exists = (fs: FileSystem.FileSystem, file: string) => Effect.orElseSucceed(fs.exists(file), () => false);
 
+/**
+ * Reads the file's first bytes off the server's thread: macOS holds a first read in 文稿 while it asks the writer,
+ * and SQLite's open would hold the whole server (and its connection to the app) that long.
+ */
+const readable = (fs: FileSystem.FileSystem, file: string) =>
+  Effect.scoped(Effect.flatMap(fs.open(file), (handle) => handle.readAlloc(16))).pipe(
+    Effect.mapError((e) =>
+      e.reason._tag === "NotFound" ? new NotABook({ path: file, reason: "找不到这个文件" }) : new FileFailed({ path: file, detail: e.message }),
+    ),
+  );
+
 /** No `-wal` beside the book: set only once the file is known to be a book, since it rewrites the file's header. */
 const oneFile = (client: SqlClient.SqlClient) => client`PRAGMA journal_mode = DELETE`;
 
@@ -148,7 +159,7 @@ export const layer = (file: string) =>
   Layer.effectContext(
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
-      if (!(yield* exists(fs, file))) return yield* new NotABook({ path: file, reason: "找不到这个文件" });
+      yield* readable(fs, file);
       const client = yield* connect(file, { create: false });
       if (!(yield* isBook(client))) return yield* new NotABook({ path: file, reason: "不是 bunsho 的书" });
       yield* oneFile(client);

@@ -78,6 +78,18 @@ describe("Library", () => {
     }).pipe(Effect.provide(TestLayer), Effect.scoped),
   );
 
+  it.effect("a book the system will not let it read fails as FileFailed, not as a damaged book", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const library = yield* Library;
+      const file = `${yield* tempDir}/锁.bunsho`;
+      yield* library.create({ path: file, title: "锁" });
+      yield* library.close();
+      yield* fs.chmod(file, 0o000);
+      expect((yield* Effect.flip(library.open(file)))._tag).toBe("FileFailed");
+    }).pipe(Effect.provide(TestLayer), Effect.scoped),
+  );
+
   it.effect("holds the book's file while it is open: no second server can read or write it", () =>
     Effect.gen(function* () {
       const library = yield* Library;

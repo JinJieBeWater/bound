@@ -150,7 +150,13 @@ const GAP = 48;
 
 const nameOf = (path: string) => (path.split("/").at(-1) ?? path).replace(/\.bunsho$/, "");
 const openFailure = (tag: string | undefined, title: string) =>
-  tag === "NotABook" ? `《${title}》不是 bunsho 的书` : tag === "BookInUse" ? `《${title}》正在别处打开` : `打不开《${title}》，文件可能坏了`;
+  tag === "NotABook"
+    ? `《${title}》不是 bunsho 的书`
+    : tag === "BookInUse"
+      ? `《${title}》正在别处打开`
+      : tag === "FileFailed"
+        ? `读不了《${title}》：在 系统设置 › 隐私与安全性 › 文件和文件夹 里允许 bunsho`
+        : `打不开《${title}》，文件可能坏了`;
 
 /** The shelf: every book opened before, newest first, and 新建书 last. */
 export function Shelf(props: ShelfProps) {
