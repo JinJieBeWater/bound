@@ -10,6 +10,7 @@ import { startServer, type RunningServer } from "./src/server.ts";
 import { BookWindow, type BookMenu } from "./src/book/BookWindow.tsx";
 import { Shelf, type ShelfMenu } from "./src/shelf/Shelf.tsx";
 import { pendingUndo, settleUndos } from "./src/undo.ts";
+import { animateLayout } from "./src/look.ts";
 import { Overview } from "./src/Overview.tsx";
 
 // The component overview is for whoever works on the app: only the dev run (bun, not the bundled server) offers it.
@@ -32,6 +33,7 @@ function App() {
   const sidebar = signal(true);
   void Storage.getItem("sidebar").then((saved) => saved === "closed" && sidebar.set(false));
   const toggleSidebar = () => {
+    animateLayout();
     sidebar.update((on) => !on);
     void Storage.setItem("sidebar", sidebar() ? "open" : "closed");
   };
@@ -90,7 +92,11 @@ function App() {
     choosing.set(true);
   };
 
-  const toggleHistory = () => history.update((on) => !on);
+  const setHistory = (on: boolean) => {
+    if (on !== history()) animateLayout();
+    history.set(on);
+  };
+  const toggleHistory = () => setHistory(!history());
   effect(() => {
     const b = bookMenu();
     const shelf = shelfKey() ? shelfMenu() : undefined;
@@ -158,7 +164,7 @@ function App() {
           },
           { label: b?.extra ? "改回正文" : "改成番外", disabled: b?.extra === undefined, onSelect: () => b?.toggleExtra() },
           { type: "separator" },
-          { label: "历史版本", shortcut: "alt+cmd+y", disabled: b?.extra === undefined, onSelect: () => history.set(true) },
+          { label: "历史版本", shortcut: "alt+cmd+y", disabled: b?.extra === undefined, onSelect: () => setHistory(true) },
           { type: "separator" },
           { label: "删除这一卷", disabled: b?.volumeEmpty !== true, onSelect: () => b?.deleteVolume() },
         ],
@@ -247,11 +253,14 @@ function App() {
             <BookWindow
               book={open()}
               sidebar={sidebar}
-              collapse={() => sidebar.set(false)}
+              collapse={() => {
+                animateLayout();
+                sidebar.set(false);
+              }}
               palette={palette}
               setPalette={palette.set}
               history={history}
-              setHistory={history.set}
+              setHistory={setHistory}
               trash={trash}
               setTrash={trash.set}
               find={find}
@@ -261,7 +270,7 @@ function App() {
                 { id: "new-book", label: "新建书…", shortcut: "mod+n", icon: FilePlus, run: newBook },
                 { id: "open", label: "打开书…", shortcut: "mod+o", icon: FolderOpen, run: openFromDisk },
                 { id: "sidebar", label: sidebar() ? "隐藏侧栏" : "显示侧栏", shortcut: "mod+b", icon: PanelLeft, run: toggleSidebar },
-                { id: "history", label: "历史版本", shortcut: "alt+mod+y", icon: History, run: () => history.set(true) },
+                { id: "history", label: "历史版本", shortcut: "alt+mod+y", icon: History, run: () => setHistory(true) },
                 { id: "trash", label: "回收站", icon: Trash2, run: () => trash.set(true) },
                 { id: "find", label: "查找", shortcut: "mod+f", icon: Search, run: find.open },
                 { id: "find-next", label: "查找下一个", shortcut: "mod+g", icon: ChevronDown, run: () => find.step(1) },

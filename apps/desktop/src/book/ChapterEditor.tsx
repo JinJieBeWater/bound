@@ -1,5 +1,8 @@
 import type { LoreEntry, PlanChapter, TextPart } from "@bunsho/contracts";
-import { cleanup, effect, Scroll, signal, Text, untracked, View, type Bounds, type ScrollRef } from "nsh";
+import { cleanup, effect, Scroll, signal, Text, token, untracked, View, type Bounds, type ScrollRef } from "nsh";
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
+import { tooltipBubble } from "@/components/ui/tooltip";
 import {
   baseKeymap,
   createRichEditor,
@@ -25,7 +28,8 @@ import { TextSync } from "./textSync.ts";
 /** A text of a document, shown and saved: the value to show, and what to call as the writer types. */
 export function useText(doc: string, part: TextPart) {
   const value = signal<string | undefined>(undefined);
-  const failed = signal(false);
+  // Saves failed in a row: 未保存 from one, and from three the writer is asked to check the disk and 重试.
+  const failures = signal(0);
   const remote = watch((c) => c.WatchDocument({ doc, part }));
   let sync: TextSync | undefined;
   effect(() => {
@@ -37,7 +41,7 @@ export function useText(doc: string, part: TextPart) {
         (base, next) => call((c) => c.ApplyChange({ doc, part, base, text: next })).then((r) => r.text),
         (shown) => value.set(shown),
         undefined,
-        failed.set,
+        failures.set,
       );
       value.set(text);
     } else sync.remote(text);
@@ -45,7 +49,8 @@ export function useText(doc: string, part: TextPart) {
   cleanup(() => void sync?.flush());
   return {
     value,
-    failed,
+    failures,
+    retry: () => void sync?.flush(),
     edit: (text: string) => {
       value.set(text);
       sync?.edit(text);
@@ -92,6 +97,16 @@ export function ChapterEditor(props: ChapterEditorProps) {
     return end > start ? (text.value() ?? "").slice(start, end) : "";
   };
   effect(() => props.onSelected(selected()));
+  const failures = () => Math.max(title.failures(), outline.failures(), text.failures());
+  const retry = () => {
+    title.retry();
+    outline.retry();
+    text.retry();
+  };
+  // A chapter that opens quickly shows nothing while it loads; after a second the count's place turns.
+  const slow = signal(false);
+  const slowTimer = setTimeout(() => slow.set(true), 1000);
+  cleanup(() => clearTimeout(slowTimer));
   cleanup(() => props.onSelected(""));
   // ⌘I brings back a bar Esc or typing hid, its card open with the keyboard in it.
   const keyCard = signal(false);
@@ -228,6 +243,7 @@ export function ChapterEditor(props: ChapterEditorProps) {
         ref={(node: ScrollRef) => (page = node)}
         onLayout={(e) => (viewport = e.bounds.size.height)}
         onScroll={(e) => (offset = e.offset.y)}
+        fadingEdgeLength={{ start: token("fade"), end: token("fade") }}
         class="flex-1"
         contentClass="items-center px-6"
       >
@@ -240,6 +256,7 @@ export function ChapterEditor(props: ChapterEditorProps) {
               testID="chapter-title"
               value={title.value() ?? ""}
               placeholder="章名"
+              accessibilityLabel="章名"
               onChange={(e) => title.edit(e.value)}
               class={`flex-1 border-0 bg-transparent p-0 ${type.heading} text-foreground placeholder:text-fg3`}
             />
@@ -249,12 +266,14 @@ export function ChapterEditor(props: ChapterEditorProps) {
             multiline
             value={outline.value() ?? ""}
             placeholder="章纲"
+            accessibilityLabel="章纲"
             onChange={(e) => outline.edit(e.value)}
             class={`mb-8 mt-2 border-0 bg-transparent p-0 ${type.ui} text-muted-foreground placeholder:text-fg3`}
           />
           <If when={text.value() !== undefined}>
             <RichEditor
               testID="chapter-text"
+              accessibilityLabel="正文"
               editor={editor ?? open(untracked(() => text.value()) ?? "")}
               autoFocus
               classes={{ content: "p-0", caret: "bg-primary", selection: "bg-sel", nodes: { paragraph: `${type.prose} ${paragraph} text-foreground` } }}
@@ -327,16 +346,30 @@ export function ChapterEditor(props: ChapterEditorProps) {
       <View class="h-8 items-center px-6">
         <View class="w-full max-w-(--w-col) flex-row justify-end">
           <If
-            when={title.failed() || outline.failed() || text.failed()}
+            when={failures() > 0}
             else={
-              <Text testID="chapter-words" class={`${type.meta} text-fg3`}>
-                本章 {groupDigits(props.chapter.words)} 字
-              </Text>
+              <If when={text.value() === undefined && slow()} else={
+                <Text testID="chapter-words" class={`${type.meta} text-fg3`}>
+                  本章 {groupDigits(props.chapter.words)} 字
+                </Text>
+              }>
+                <Spinner size="sm" tint={token("fg3") as string} accessibilityLabel="正在打开" />
+              </If>
             }
           >
-            <Text testID="unsaved" class={`${type.meta} text-destructive`}>
-              未保存
-            </Text>
+            <View
+              class="flex-row items-center gap-2"
+              tooltip={tooltipBubble(failures() >= 3 ? "没存上，检查磁盘空间后重试" : "没存上，接着写会自动再试")}
+            >
+              <Text testID="unsaved" accessibilityLiveRegion="polite" class={`${type.meta} text-destructive`}>
+                未保存
+              </Text>
+              <If when={failures() >= 3}>
+                <Button variant="ghost" size="sm" testID="retry" onPress={retry} class="-my-1">
+                  重试
+                </Button>
+              </If>
+            </View>
           </If>
         </View>
       </View>

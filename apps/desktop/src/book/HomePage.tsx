@@ -1,5 +1,5 @@
 import { SYNOPSIS, type Plan, type PlanVolume } from "@bunsho/contracts";
-import { Scroll, signal, Text, View } from "nsh";
+import { Scroll, signal, Text, View, token } from "nsh";
 import { Input } from "nsh/base";
 import { call } from "../client.ts";
 import { useText } from "./ChapterEditor.tsx";
@@ -20,11 +20,12 @@ function VolumeSection(props: { volume: PlanVolume }) {
         <Input
           value={title.value() ?? ""}
           placeholder="卷名"
+          accessibilityLabel="卷名"
           onChange={(e) => title.edit(e.value)}
           class={`flex-1 border-0 bg-transparent p-0 ${type.section} text-foreground placeholder:text-fg3`}
         />
       </View>
-      <Prose text={outline} placeholder="卷纲" />
+      <Prose text={outline} placeholder="卷纲" label="卷纲" />
     </View>
   );
 }
@@ -41,16 +42,17 @@ export function HomePage(props: { plan: Plan }) {
   return (
     <View class="flex-1">
       <View desktop={{ windowDrag: true }} class="h-(--h-bar)" />
-      <Scroll class="flex-1" contentClass="items-center px-6">
+      <Scroll fadingEdgeLength={{ start: token("fade"), end: token("fade") }} class="flex-1" contentClass="items-center px-6">
         <View testID="home" class={`${column} pb-24`}>
           <Input
             testID="home-title"
             value={title()}
             placeholder="书名"
+            accessibilityLabel="书名"
             onChange={(e) => rename(e.value)}
             class={`mb-6 border-0 bg-transparent p-0 ${type.heading} text-foreground placeholder:text-fg3`}
           />
-          <Prose testID="home-synopsis" text={synopsis} placeholder="总纲" />
+          <Prose testID="home-synopsis" text={synopsis} placeholder="总纲" label="总纲" />
           {/* As in the table of contents, a book of one volume shows no volumes. */}
           <If when={props.plan.volumes.length > 1}>
             <Each of={props.plan.volumes} key={(v) => v.id}>

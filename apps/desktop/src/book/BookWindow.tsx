@@ -5,9 +5,11 @@ import { currentWindow, Menu } from "nsh/desktop";
 import { call, watch } from "../client.ts";
 import { createToaster } from "@/components/ui/toast";
 import { chapterLabel, chineseNumber, clip, volumeLabel } from "./format.ts";
-import { type } from "../look.ts";
+import { animateLayout, type } from "../look.ts";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { tooltipBubble } from "@/components/ui/tooltip";
+import { motionClass } from "@/lib/ui/motion";
+import { feedback } from "@/lib/ui/theme";
 import { ChapterEditor } from "./ChapterEditor.tsx";
 import type { Find } from "./find.ts";
 import { readPlace, writePlace, type Place } from "./place.ts";
@@ -79,7 +81,9 @@ export function BookWindow(props: BookWindowProps) {
   const plan = signal<Plan | undefined>(undefined);
   effect(() => {
     const update = updates();
-    if (update !== undefined) plan.update((p) => applyUpdate(p, update));
+    if (update === undefined) return;
+    if (update._tag === "Full" && untracked(plan) !== undefined) animateLayout();
+    plan.update((p) => applyUpdate(p, update));
   });
 
   // The column narrows from 640 to 480 first; under that the sidebar goes, and in history it goes before the versions.
@@ -93,6 +97,11 @@ export function BookWindow(props: BookWindowProps) {
   });
 
   const tab = signal<"toc" | "lore" | "search">("toc");
+  // Esc took the sidebar from the search results back to 目录: the TOC built again puts the keyboard on the current row.
+  const fromSearch = signal(false);
+  effect(() => {
+    if (tab() !== "toc") untracked(() => fromSearch.set(false));
+  });
   const results = signal<{ query: string; hits: ReadonlyArray<SearchHit> } | undefined>(undefined);
   // A list of at most one, keyed by the search: a new 列出全部 builds the results again from its query.
   const resultList = computed(() => {
@@ -358,13 +367,14 @@ export function BookWindow(props: BookWindowProps) {
               testID="book-title"
               tooltip={tooltipBubble("书的首页")}
               accessibilityLabel={`${plan()?.title || props.book.title || "未命名"}，书的首页`}
-              accessibilityState={{ selected: view().kind === "home" && !props.trash() }}
+              selected={view().kind === "home" && !props.trash()}
+              focusVisibleStyle={feedback.focusRing()}
               onPress={() => {
                 props.setTrash(false);
                 props.setHistory(false);
                 view.set({ kind: "home" });
               }}
-              class={`min-w-0 rounded-sm px-2 py-1 ${view().kind === "home" && !props.trash() ? "bg-sidebar-accent" : "hover:bg-sidebar-hover active:bg-sidebar-press"}`}
+              class={`min-w-0 rounded-sm px-2 py-1 ${motionClass("colors")} ${view().kind === "home" && !props.trash() ? "bg-sidebar-accent" : "hover:bg-sidebar-hover active:bg-sidebar-press"}`}
             >
               <Text class={`line-clamp-1 ${type.ui} font-semibold text-foreground`}>
                 {plan()?.title || props.book.title || "未命名"}
@@ -396,6 +406,7 @@ export function BookWindow(props: BookWindowProps) {
                 onVolumeMenu={volumeMenu}
                 onFocusVolume={focusedVolume.set}
                 naming={naming()}
+                focusCurrent={fromSearch()}
                 onNamed={named}
               />
             )}
@@ -403,7 +414,18 @@ export function BookWindow(props: BookWindowProps) {
           <If when={tab() === "search" ? plan() : undefined}>
             {(p) => (
               <Each of={resultList()} key={(r) => r}>
-                {(r) => <SearchResults plan={p()} query={r().query} hits={r().hits} onJump={jump} onBack={() => tab.set("toc")} />}
+                {(r) => (
+                  <SearchResults
+                    plan={p()}
+                    query={r().query}
+                    hits={r().hits}
+                    onJump={jump}
+                    onBack={() => {
+                      fromSearch.set(true);
+                      tab.set("toc");
+                    }}
+                  />
+                )}
               </Each>
             )}
           </If>

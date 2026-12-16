@@ -1,5 +1,5 @@
 import type { LoreEntry } from "@bunsho/contracts";
-import { Scroll, signal, Text, View } from "nsh";
+import { Scroll, signal, Text, View, token } from "nsh";
 import { Input } from "nsh/base";
 import { call } from "../client.ts";
 import { useText } from "./ChapterEditor.tsx";
@@ -14,6 +14,7 @@ function FitInput(props: { testID: string; value: string; placeholder: string; o
       <Text class={`pr-1 ${type.ui} opacity-0`}>{props.value || props.placeholder}</Text>
       <Input
         testID={props.testID}
+        accessibilityLabel={props.placeholder}
         value={props.value}
         placeholder={props.placeholder}
         onChange={(e) => props.onChange(e.value)}
@@ -42,13 +43,14 @@ export function LorePage(props: { entry: LoreEntry; focusName?: boolean }) {
   return (
     <View class="flex-1">
       <View desktop={{ windowDrag: true }} class="h-(--h-bar)" />
-      <Scroll class="flex-1" contentClass="items-center px-6">
+      <Scroll fadingEdgeLength={{ start: token("fade"), end: token("fade") }} class="flex-1" contentClass="items-center px-6">
         <View class={`${column} pb-24`}>
           <Input
             testID="lore-name"
             autoFocus={props.focusName}
             value={name.value() ?? ""}
             placeholder="名字"
+            accessibilityLabel="设定名"
             onChange={(e) => name.edit(e.value)}
             class={`border-0 bg-transparent p-0 ${type.heading} text-foreground placeholder:text-fg3`}
           />
@@ -73,7 +75,7 @@ export function LorePage(props: { entry: LoreEntry; focusName?: boolean }) {
               }}
             />
           </View>
-          <Prose testID="lore-text" text={text} />
+          <Prose testID="lore-text" text={text} label="设定说明" />
         </View>
       </Scroll>
     </View>

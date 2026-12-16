@@ -525,7 +525,8 @@ function tabsLook(o?: TabsLookOptions) {
   const vertical = () => read(o?.orientation) === "vertical";
   // The track's padding, and the room the plate keeps inside it: the same step, so a tab's own
   // box is the plate's box — the one the pointer's hover paints.
-  const inset = () => (small() ? 2 : 3);
+  // bunsho: 2 at every size, so the 32 strip holds a 28 plate (corners 8 and 6), as the design's tabs.
+  const inset = () => 2;
   // The track's corner, and the plate's one step inside it — concentric: `tabs.track.corner`
   // (`full` snaps to half the strip's height), with the curve the theme states for corners.
   const height = () => (small() ? controlHeight.sm : controlSize.tabs);

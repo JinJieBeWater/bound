@@ -8,7 +8,7 @@ import { docOf, schema, textOf } from "./paragraphs.ts";
  * A text written as prose, as tall as it is: Songti paragraphs, 8 apart, in a page that scrolls around it. A lore
  * entry's text and the book's synopsis and volume outlines; a chapter's text is the same, with more around it.
  */
-export function Prose(props: { text: ReturnType<typeof useText>; testID?: string; placeholder?: string }) {
+export function Prose(props: { text: ReturnType<typeof useText>; testID?: string; placeholder?: string; label: string }) {
   let editor: RichEditorSession | undefined;
   let shown = "";
   const height = signal(34);
@@ -33,6 +33,7 @@ export function Prose(props: { text: ReturnType<typeof useText>; testID?: string
     <If when={props.text.value() !== undefined}>
       <RichEditor
         testID={props.testID}
+        accessibilityLabel={props.label}
         editor={editor ?? open(untracked(() => props.text.value()) ?? "")}
         placeholder={props.placeholder}
         classes={{

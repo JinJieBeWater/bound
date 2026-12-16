@@ -1,19 +1,19 @@
 import type { Plan, Trash } from "@bunsho/contracts";
-import { computed, List, resource, signal, Text, token, View } from "nsh";
+import { computed, List, resource, signal, Text, token, View, type ViewRef } from "nsh";
 import { call } from "../client.ts";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft } from "@/lib/ui/icons";
 import { column, type } from "../look.ts";
 import { deletedLabel, volumeLabel } from "./format.ts";
 
-function Row(props: { id: string; title: string; detail: string; onRestore: () => void }) {
+function Row(props: { id: string; title: string; detail: string; onRestore: () => void; ref: (node: ViewRef) => void }) {
   return (
     <View class="-mx-3 flex-row items-center gap-4 rounded-md px-3 py-2 hover:bg-hover" accessibilityLabel={`${props.title || "未命名"}，${props.detail}`}>
       <View class="flex-1">
         <Text class={`${type.ui} text-foreground`}>{props.title || "未命名"}</Text>
         <Text class={`mt-0.5 ${type.meta} text-fg3`}>{props.detail}</Text>
       </View>
-      <Button variant="outline" size="sm" testID={`restore-${props.title || props.id}`} onPress={props.onRestore}>
+      <Button variant="outline" size="sm" testID={`restore-${props.title || props.id}`} onPress={props.onRestore} ref={props.ref}>
         恢复
       </Button>
     </View>
@@ -42,8 +42,15 @@ export function TrashPage(props: { plan: () => Plan; lore: () => unknown; onExit
     if (live) return volumeLabel(live);
     return trash().volumes.find((v) => v.id === id)?.title || "已删除的卷";
   };
+  // The keyboard goes on to the next row's 恢复 (the one before at the end), or to 回到正文 once the list is empty.
+  const buttons = new Map<string, ViewRef>();
+  let exit: ViewRef | undefined;
   const restore = (restored: Restored) => {
+    const items = rows().filter((r) => !("section" in r));
+    const at = items.findIndex((r) => r.key === restored.id);
+    const next = items[at + 1] ?? items[at - 1];
     gone.update((set) => new Set(set).add(restored.id));
+    queueMicrotask(() => (next ? buttons.get(next.key) : exit)?.focus());
     void call((c) => c.RestoreDeleted({ id: restored.id })).then(() => {
       trash.refetch();
       props.onRestored(restored);
@@ -92,7 +99,15 @@ export function TrashPage(props: { plan: () => Plan; lore: () => unknown; onExit
     <View testID="trash" class="flex-1">
       <View desktop={{ windowDrag: true }} class="h-(--h-bar) items-center px-6">
         <View class="w-full max-w-(--w-col) flex-1 flex-row items-center">
-          <Button variant="ghost" size="sm" icon={ChevronLeft} onPress={props.onExit} testID="trash-exit" class="-ml-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={ChevronLeft}
+            onPress={props.onExit}
+            testID="trash-exit"
+            class="-ml-2"
+            ref={(node: ViewRef) => (exit = node)}
+          >
             回到正文
           </Button>
         </View>
@@ -125,7 +140,7 @@ export function TrashPage(props: { plan: () => Plan; lore: () => unknown; onExit
                       {item.section}
                     </Text>
                   ) : (
-                    <Row id={item.id} title={item.title} detail={item.detail} onRestore={item.restore} />
+                    <Row id={item.id} title={item.title} detail={item.detail} onRestore={item.restore} ref={(node) => buttons.set(item.key, node)} />
                   )}
                 </View>
               );

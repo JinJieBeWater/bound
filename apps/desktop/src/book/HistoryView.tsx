@@ -1,5 +1,5 @@
 import type { DiffSegment, PlanChapter, Version } from "@bunsho/contracts";
-import { computed, effect, keymap, List, resource, Scroll, signal, Text, token, untracked, View, type ScrollRef } from "nsh";
+import { computed, effect, keymap, List, resource, Scroll, signal, Text, token, untracked, View, type ListRef, type ScrollRef, type ViewRef } from "nsh";
 import { ListItem } from "@/components/ui/list-item";
 import { call, watch } from "../client.ts";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,7 @@ export interface HistoryViewProps {
 
 /** A version's place in the list: its time, then whether it is the current one, who changed it (not the writer) and
  * the words it added. */
-function VersionRow(props: { version: Version; current: boolean; selected: boolean; onSelect: () => void }) {
+function VersionRow(props: { version: Version; current: boolean; selected: boolean; onSelect: () => void; ref: (node: ViewRef) => void }) {
   const by = () =>
     [props.current ? "当前" : "", props.version.author ?? "", deltaLabel(props.version.delta)].filter((s) => s !== "").join(" · ");
   return (
@@ -34,6 +34,7 @@ function VersionRow(props: { version: Version; current: boolean; selected: boole
       end={by()}
       accessibilityLabel={`${timeLabel(new Date(props.version.at))}，${by()}`}
       onPress={props.onSelect}
+      ref={props.ref}
     />
   );
 }
@@ -112,6 +113,30 @@ export function HistoryView(props: HistoryViewProps) {
     },
   );
   keymap.bind("escape", () => props.onExit());
+
+  // The keyboard starts on the version shown; ↑↓ go to the next newer or older one, the row taking the focus.
+  let list: ListRef | undefined;
+  const visible = new Set<string>();
+  const rowsOf = new Map<number, ViewRef>();
+  let focusOn: number | undefined = -1;
+  const placeRow = (id: number) => (node: ViewRef) => {
+    rowsOf.set(id, node);
+    if (focusOn === id || (focusOn === -1 && id === selected()?.id)) {
+      focusOn = undefined;
+      queueMicrotask(() => node.focus());
+    }
+  };
+  const step = (by: number) => {
+    const list_ = versions() ?? [];
+    const next = list_[list_.findIndex((v) => v.id === selected()?.id) + by];
+    if (next === undefined) return;
+    chosen.set(next.id);
+    if (visible.has(`v:${next.id}`)) return rowsOf.get(next.id)?.focus();
+    focusOn = next.id;
+    list?.scrollToIndex({ index: rows().findIndex((r) => r.key === `v:${next.id}`), viewPosition: by > 0 ? 1 : 0, animated: false });
+  };
+  keymap.bind("up", () => step(-1), { when: "notEditing" });
+  keymap.bind("down", () => step(1), { when: "notEditing" });
 
   // ⌘F over the version shown, struck text too: what is on the page is what is found.
   const find = props.find;
@@ -216,6 +241,7 @@ export function HistoryView(props: HistoryViewProps) {
           ref={(node: ScrollRef) => (page = node)}
           onLayout={(e) => (viewport = e.bounds.size.height)}
           onScroll={(e) => (offset = e.offset.y)}
+          fadingEdgeLength={{ start: token("fade"), end: token("fade") }}
           class="flex-1"
           contentClass="items-center px-6"
         >
@@ -257,6 +283,10 @@ export function HistoryView(props: HistoryViewProps) {
         </View>
         <List
           testID="versions"
+          ref={(node: ListRef) => (list = node)}
+          onViewableItemsChange={({ changed }) => {
+            for (const t of changed) t.isViewable ? visible.add(t.key) : visible.delete(t.key);
+          }}
           each={rows()}
           keyExtractor={(r) => r.key}
           fadingEdgeLength={{ start: token("fade") }}
@@ -280,6 +310,7 @@ export function HistoryView(props: HistoryViewProps) {
                     current={item.version.id === versions()?.[0]?.id}
                     selected={item.version.id === selected()?.id}
                     onSelect={() => chosen.set(item.version.id)}
+                    ref={placeRow(item.version.id)}
                   />
                 );
               }}

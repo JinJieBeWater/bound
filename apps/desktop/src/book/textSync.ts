@@ -40,7 +40,7 @@ export class TextSync {
   private shown: string;
   private saving: Promise<void> | undefined;
   private timer: number | undefined;
-  private failed = false;
+  private failures = 0;
   private readonly finish = () => this.flush();
 
   constructor(
@@ -49,8 +49,8 @@ export class TextSync {
     /** Shows a text the writer did not type (a merge, a change from elsewhere). */
     private readonly show: (text: string) => void,
     private readonly delay = 400,
-    /** Whether the last save failed: what is shown is not saved. */
-    private readonly onFailed: (failed: boolean) => void = () => {},
+    /** How many saves in a row failed, after each that did and once one works again (0): what is shown is not saved. */
+    private readonly onFailed: (failures: number) => void = () => {},
   ) {
     this.base = initial;
     this.shown = initial;
@@ -101,9 +101,9 @@ export class TextSync {
     );
     await this.saving;
     this.saving = undefined;
-    if (ok !== !this.failed) {
-      this.failed = !ok;
-      this.onFailed(this.failed);
+    if (!ok || this.failures > 0) {
+      this.failures = ok ? 0 : this.failures + 1;
+      this.onFailed(this.failures);
     }
     if (!ok) return;
     if (this.shown !== this.base) return this.flush();

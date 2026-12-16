@@ -1,3 +1,6 @@
+import { LayoutAnimation, reduceMotion } from "nsh";
+import { motion as themeMotion } from "@/lib/ui/theme";
+
 // The design's visual rules as classes over the theme's tokens (theme.json, whose type steps nsh.json's "tailwind"
 // declares, as NSH reads a theme's `text-*` only for a step it knows): five type sizes in two weights (400, 600), each
 // with one use. Rows are `components/ui/list-item.tsx`. Interface code names these and the theme's colours, not numbers.
@@ -21,6 +24,12 @@ export const type = {
 
 /** The 640 column every page of the main area keeps to, its first line 88 from the window's top. */
 export const column = "w-full max-w-(--w-col) pt-(--page-inset)";
+
+/** Rows moving for the next change (a volume folding, a chapter added or gone, the sidebar going): base, and none with
+ * reduced motion. */
+export function animateLayout() {
+  if (!reduceMotion()) LayoutAnimation.configureNext(LayoutAnimation.create(themeMotion.default.duration, "easeInEaseOut", "opacity"));
+}
 
 /** The space between paragraphs of prose. */
 export const paragraph = "mb-(--gap-prose)";

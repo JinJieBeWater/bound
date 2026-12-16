@@ -55,25 +55,30 @@ test("a change from elsewhere shows only while nothing typed is unsaved; a merge
   expect(shown).toEqual(["雨停了。", "雨停了。风起。夜里"]);
 });
 
-test("a save that fails is not retried until the writer types again, and says so", async () => {
+test("a save that fails is not retried until the writer types again, and counts the failures in a row", async () => {
   let fail = true;
   const saves: string[] = [];
-  const states: boolean[] = [];
+  const states: number[] = [];
   const save = async (_base: string, text: string) => {
     saves.push(text);
     if (fail) throw new Error("NoBookOpen");
     return text;
   };
-  const sync = new TextSync("", save, () => {}, 1000, (failed) => states.push(failed));
+  const sync = new TextSync("", save, () => {}, 1000, (failures) => states.push(failures));
   sync.edit("夜");
   await sync.flush();
   expect(saves).toEqual(["夜"]);
-  expect(states).toEqual([true]);
-  fail = false;
+  expect(states).toEqual([1]);
+  // 重试 (a flush with nothing new typed) tries the same text again.
+  await sync.flush();
   sync.edit("夜里");
   await sync.flush();
-  expect(saves).toEqual(["夜", "夜里"]);
-  expect(states).toEqual([true, false]);
+  expect(saves).toEqual(["夜", "夜", "夜里"]);
+  expect(states).toEqual([1, 2, 3]);
+  fail = false;
+  await sync.flush();
+  expect(saves).toEqual(["夜", "夜", "夜里", "夜里"]);
+  expect(states).toEqual([1, 2, 3, 0]);
 });
 
 test("typing during a save that merged a change from elsewhere keeps that change", async () => {

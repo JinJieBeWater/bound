@@ -1,5 +1,5 @@
 import type { RecentBook } from "@bunsho/contracts";
-import { cleanup, effect, resource, Scroll, signal, Text, token, untracked, View } from "nsh";
+import { cleanup, effect, reduceMotion, resource, Scroll, signal, Text, token, untracked, View, type ViewRef } from "nsh";
 import { Button as Press } from "nsh/base";
 import { Menu, moveToTrash, revealPath } from "nsh/desktop";
 import { call } from "../client.ts";
@@ -7,9 +7,12 @@ import { clip } from "../book/format.ts";
 import { toastPlain, toastUndo } from "../undo.ts";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { createToaster } from "@/components/ui/toast";
 import { Icon, Plus } from "@/lib/ui/icons";
+import { motionClass } from "@/lib/ui/motion";
+import { feedback, motion as themeMotion } from "@/lib/ui/theme";
 import { type } from "../look.ts";
 
 export interface ShelfProps {
@@ -62,8 +65,12 @@ function Cover(props: { book: RecentBook; onOpen: () => void; onTrash: () => voi
       onContextMenu={menu}
       onFocusIn={() => props.onFocus(true)}
       onFocusOut={() => props.onFocus(false)}
-      class="aspect-[3/4] w-(--w-cover) flex-row-reverse gap-1 rounded-md border border-border bg-cover p-5 shadow-sm"
+      focusVisibleStyle={feedback.focusRing()}
+      hoverStyle={reduceMotion() ? undefined : { transform: [{ scale: 1.01 }] }}
+      class={`group aspect-[3/4] w-(--w-cover) flex-row-reverse gap-1 rounded-md border border-border bg-cover p-4 shadow-sm ${motionClass("transform")}`}
     >
+      {/* Pressed, the cover's own grey deepens by the press wash. */}
+      <View class={`absolute inset-0 rounded-md group-active:bg-press ${motionClass("colors", themeMotion.fast)}`} />
       {titleColumns(props.book.title || "未命名", 8).map((column) => (
         <View class={props.book.missing ? "opacity-35" : ""}>
           {column.map((ch) => (
@@ -79,9 +86,10 @@ function Cover(props: { book: RecentBook; onOpen: () => void; onTrash: () => voi
 }
 
 /** The new-book dialog: only the title. The book goes to ~/Documents/bunsho/, numbered past a name taken. */
-function NewBook(props: { open: boolean; onClose: () => void; onOpen: (path: string) => void }) {
+function NewBook(props: { open: boolean; onClose: () => void; onCancel: () => void; onOpen: (path: string) => void }) {
   const title = signal("");
   const error = signal("");
+  const creating = signal(false);
   effect(() => {
     if (!props.open) return;
     untracked(() => {
@@ -89,7 +97,10 @@ function NewBook(props: { open: boolean; onClose: () => void; onOpen: (path: str
       error.set("");
     });
   });
-  const create = () =>
+  const create = () => {
+    if (title().trim() === "" || creating()) return;
+    creating.set(true);
+    error.set("");
     void call((c) => c.SuggestBookPath({ title: title() }))
       .then((file) => call((c) => c.CreateBook({ path: file, title: title().trim() || "未命名" })))
       .then((book) => {
@@ -98,26 +109,29 @@ function NewBook(props: { open: boolean; onClose: () => void; onOpen: (path: str
       })
       .catch((e: unknown) => {
         console.error("建书失败", e);
-        error.set("建不了这本书，再试一次。");
-      });
+        error.set("没能创建，磁盘可能满了。");
+      })
+      .finally(() => creating.set(false));
+  };
 
   return (
-    <Dialog open={props.open} onOpenChange={(open) => !open && props.onClose()}>
+    <Dialog open={props.open} onOpenChange={(open) => !open && props.onCancel()}>
       <DialogContent width={400}>
         <DialogHeader>
           <DialogTitle>新建书</DialogTitle>
         </DialogHeader>
-        <View class="gap-3">
-          <Input value={title()} placeholder="书名" onValueChange={title.set} onSubmit={create} autoFocus testID="new-title" />
+        <Field invalid={error() !== ""}>
+          <FieldLabel>书名</FieldLabel>
+          <Input value={title()} onValueChange={title.set} onSubmit={create} autoFocus testID="new-title" />
           <If when={error()}>
-            <Text class={`${type.ui} text-destructive`}>{error()}</Text>
+            <FieldError>{error()}</FieldError>
           </If>
-        </View>
+        </Field>
         <DialogFooter>
-          <Button variant="outline" onPress={props.onClose}>
+          <Button variant="outline" onPress={props.onCancel}>
             取消
           </Button>
-          <Button onPress={create} testID="create-book">
+          <Button onPress={create} disabled={title().trim() === ""} pending={creating()} testID="create-book">
             创建
           </Button>
         </DialogFooter>
@@ -174,6 +188,7 @@ export function Shelf(props: ShelfProps) {
       );
     });
   };
+  let newBookTile: ViewRef | undefined;
   const focused = signal<string | undefined>(undefined);
   effect(() => {
     const book = books().find((b) => b.path === focused());
@@ -203,7 +218,7 @@ export function Shelf(props: ShelfProps) {
     <View class="flex-1 bg-background" onLayout={(e) => width.set(e.bounds.size.width)}>
       <View desktop={{ windowDrag: true }} class="h-(--h-bar)" />
       <Scroll class="flex-1" contentClass="items-center">
-        <View class="flex-row flex-wrap gap-x-12 gap-y-10 pb-11 pt-(--page-inset)" style={{ width: columns() * COVER + (columns() - 1) * GAP }}>
+        <View class="flex-row flex-wrap gap-x-12 gap-y-12 pb-12 pt-(--page-inset)" style={{ width: columns() * COVER + (columns() - 1) * GAP }}>
           {books()
             .filter((book) => !away().has(book.path))
             .map((book) => (
@@ -216,15 +231,26 @@ export function Shelf(props: ShelfProps) {
             ))}
           <Press
             testID="new-book"
+            ref={(node: ViewRef) => (newBookTile = node)}
             onPress={() => props.setCreating(true)}
-            class="aspect-[3/4] w-(--w-cover) items-center justify-center gap-2 rounded-md border border-border hover:bg-hover"
+            accessibilityLabel="新建书"
+            focusVisibleStyle={feedback.focusRing()}
+            class={`aspect-[3/4] w-(--w-cover) items-center justify-center gap-2 rounded-md border border-border hover:bg-hover active:bg-press ${motionClass("colors")}`}
           >
-            <Icon icon={Plus} size={18} tint={token("fg3")} />
+            <Icon icon={Plus} size={16} tint={token("fg3")} />
             <Text class={`${type.ui} text-fg3`}>新建书</Text>
           </Press>
         </View>
       </Scroll>
-      <NewBook open={props.creating()} onClose={() => props.setCreating(false)} onOpen={open} />
+      <NewBook
+        open={props.creating()}
+        onClose={() => props.setCreating(false)}
+        onCancel={() => {
+          props.setCreating(false);
+          newBookTile?.focus();
+        }}
+        onOpen={open}
+      />
       <Toaster />
     </View>
   );

@@ -5,7 +5,7 @@ import { Text, token, View } from "nsh";
 import { Button as Press } from "nsh/base";
 import { Icon, type IconSource } from "../../lib/ui/icons";
 import { motionClass } from "../../lib/ui/motion";
-import { feedback } from "../../lib/ui/theme";
+import { feedback, motion } from "../../lib/ui/theme";
 
 export interface ListItemProps {
   /** The row's name, one line, cut short. */
@@ -29,7 +29,8 @@ export interface ListItemProps {
    * and its gap, so the text lines up with the group's name. */
   indent?: number;
   disabled?: boolean;
-  /** A volume's or a category's: whether its rows show. */
+  /** A volume's or a category's: whether its rows show. With it the row's icon is a chevron pointing right, turned
+   * down while open. */
   expanded?: boolean;
   testID?: string;
   accessibilityLabel?: string;
@@ -73,7 +74,16 @@ export function ListItem(props: ListItemProps) {
     >
       <If when={props.icon || props.slot}>
         <View class="w-4 items-center">
-          <If when={props.icon}>{(icon) => <Icon icon={icon()} size={14} tint={token("fg3")} />}</If>
+          <If when={props.icon}>
+            {(icon) => (
+              <View
+                class={motionClass("transform", motion.default)}
+                style={props.expanded === undefined ? undefined : { transform: [{ rotate: props.expanded ? "90deg" : "0deg" }] }}
+              >
+                <Icon icon={icon()} size={14} tint={token("fg3")} />
+              </View>
+            )}
+          </If>
         </View>
       </If>
       <View class="min-w-0 flex-1">

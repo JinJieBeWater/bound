@@ -80,6 +80,7 @@ export const bunsho = defineTheme({
     // Buttons press to 0.97 on a soft settle and deepen to the press wash; rows do not scale.
     press: {
       scale: 0.97,
+      compactScale: 0.97,
       surface: { light: { background: wash(0.1) }, dark: { background: wash(0.1) } },
     },
     passive: { restOpacity: 0.5, pressedOpacity: 0.7, valueOpacity: 0.6 },
