@@ -1,13 +1,14 @@
 import type { LoreEntry, Plan, SearchHit } from "@bunsho/contracts";
-import { computed, effect, keymap, Overlay, signal, Text, token, View } from "nsh";
-import { Button as Press, type CommandItem } from "nsh/base";
+import { computed, effect, keymap, List, Overlay, signal, Text, token, View } from "nsh";
+import { type CommandItem } from "nsh/base";
 import { Button } from "@/components/ui/button";
 import { Command } from "@/components/ui/command";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
 import { Icon, type IconSource } from "@/lib/ui/icons";
 import { call } from "../client.ts";
-import { row, type } from "../look.ts";
+import { ListItem } from "@/components/ui/list-item";
+import { type } from "../look.ts";
 import { byChapterOrder, hitsByChapter, markHits, placeOf } from "./search.ts";
 
 export interface PaletteCommand {
@@ -106,8 +107,9 @@ export function SearchPalette(props: SearchPaletteProps) {
           onQueryChange={(e) => query.set(e.query)}
           placeholder="搜索章、正文、设定，或输入命令"
           searchPrefix={null}
-          // The query, the group names and the rows' text share one left edge: 20 in from the frame.
-          style={{ padding: 8, borderRadius: token("radius-lg") }}
+          // The query, the group names and the rows' text share one left edge: 16 in from the frame, whose 12 corner is
+          // its rows' 8 and its 4 padding.
+          style={{ padding: 4, borderRadius: token("radius-lg") }}
           searchBarStyle={{ borderBottomWidth: 0, paddingHorizontal: 12 }}
           searchStyle={{ height: token("h-row") }}
           listClass="max-h-[440px]"
@@ -183,42 +185,63 @@ export function SearchResults(props: {
   const groups = computed(() => hitsByChapter(props.plan, hits()));
   const total = () => groups().reduce((n, g) => n + g.hits.length, 0);
   const keyOf = (hit: SearchHit) => `${hit.doc}:${hit.line}:${hit.column}`;
+  type Row = { key: string; group: string } | { key: string; hit: SearchHit };
+  const rows = computed<Row[]>(() =>
+    groups().flatMap((g) => [{ key: `g:${g.label}`, group: g.label } as Row, ...g.hits.map((hit) => ({ key: keyOf(hit), hit }))]),
+  );
   return (
-    <View testID="search-results">
-      <View class={row()}>
-        <Text class={`flex-1 ${type.ui} font-semibold text-foreground`}>搜索全书</Text>
-        <Button variant="ghost" size="sm" onPress={props.onBack} testID="search-back" class="-my-2 -mr-2">
-          <View class="flex-row items-center gap-1.5">
-            <Text class={`${type.ui} text-muted-foreground`}>回到目录</Text>
-            <Kbd>Esc</Kbd>
-          </View>
-        </Button>
-      </View>
-      <View class="mt-1 justify-center">
-        <Input testID="search-query" value={query()} onValueChange={search} class={total() > 0 ? "pr-14" : ""} />
-        <If when={total() > 0}>
-          <Text class={`absolute right-3 ${type.meta} text-fg3`}>{total()} 处</Text>
+    <View testID="search-results" class="flex-1">
+      <View class="px-2">
+        <View class="min-h-(--h-row) flex-row items-center px-3">
+          <Text role="header" class={`flex-1 ${type.ui} font-semibold text-foreground`}>
+            搜索全书
+          </Text>
+          <Button variant="ghost" size="sm" onPress={props.onBack} testID="search-back" class="-mr-2">
+            <View class="flex-row items-center gap-1">
+              <Text class={`${type.ui} text-muted-foreground`}>回到目录</Text>
+              <Kbd>Esc</Kbd>
+            </View>
+          </Button>
+        </View>
+        <View class="mt-1 justify-center">
+          <Input testID="search-query" accessibilityLabel="搜索全书" value={query()} onValueChange={search} class={total() > 0 ? "pr-14" : ""} />
+          <If when={total() > 0}>
+            <Text class={`absolute right-3 ${type.meta} text-fg3`}>{total()} 处</Text>
+          </If>
+        </View>
+        <If when={query().trim() !== "" && total() === 0}>
+          <Text class={`px-3 py-4 ${type.ui} text-muted-foreground`}>{`没有找到「${query().trim()}」`}</Text>
         </If>
       </View>
-      <If when={query().trim() !== "" && total() === 0}>
-        <Text class={`px-3 py-4 ${type.ui} text-muted-foreground`}>{`没有找到「${query().trim()}」`}</Text>
-      </If>
-      {groups().map((group) => (
-        <View>
-          <Text class={`px-3 pb-1 pt-4 ${type.meta} text-fg3`}>{group.label}</Text>
-          {group.hits.map((hit) => (
-            <Press
-              onPress={() => {
-                chosen.set(keyOf(hit));
-                props.onJump(hit, query().trim().length);
-              }}
-              class={`${row(chosen() === keyOf(hit))} mb-0.5 items-start`}
-            >
-              <Marked text={hit.snippet} query={query()} class={`line-clamp-2 min-w-0 flex-1 ${type.ui} text-muted-foreground`} />
-            </Press>
-          ))}
-        </View>
-      ))}
+      <List each={rows()} keyExtractor={(r) => r.key} fadingEdgeLength={{ start: token("fade") }} class="flex-1" contentClass="px-2 pb-4">
+        {(row) => (
+          <Each of={[row()]} key={(r) => r}>
+            {(r) => {
+              const item = r();
+              if ("group" in item) {
+                return (
+                  <Text role="header" class={`px-3 pb-1 pt-4 ${type.meta} text-fg3`}>
+                    {item.group}
+                  </Text>
+                );
+              }
+              return (
+                <ListItem
+                  material
+                  class="mb-0.5"
+                  current={chosen() === item.key}
+                  accessibilityLabel={item.hit.snippet}
+                  label={<Marked text={item.hit.snippet} query={query()} class="text-muted-foreground" />}
+                  onPress={() => {
+                    chosen.set(item.key);
+                    props.onJump(item.hit, query().trim().length);
+                  }}
+                />
+              );
+            }}
+          </Each>
+        )}
+      </List>
     </View>
   );
 }

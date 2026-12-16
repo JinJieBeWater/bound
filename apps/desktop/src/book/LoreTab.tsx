@@ -1,8 +1,7 @@
 import type { LoreEntry } from "@bunsho/contracts";
-import { signal, Text, token, View, type JSX } from "nsh";
-import { Button as Press } from "nsh/base";
-import { ChevronDown, ChevronRight, Icon, Plus } from "@/lib/ui/icons";
-import { row, type } from "../look.ts";
+import { Scroll, signal, token, View, type JSX } from "nsh";
+import { ListItem } from "@/components/ui/list-item";
+import { ChevronDown, ChevronRight, Plus } from "@/lib/ui/icons";
 
 interface Category {
   readonly name: string;
@@ -38,9 +37,6 @@ export interface LoreTabProps {
   onMenu: (entry: LoreEntry) => void;
 }
 
-/** A row's text inset at `depth` categories deep: an entry under a category lines up with the category's name. */
-const inset = (depth: number) => `pl-[${12 + 20 * depth}px]`;
-
 /** 设定: the lore by the writer's categories, each folding on its own, 新设定 last. */
 export function LoreTab(props: LoreTabProps) {
   // Categories fold open by default; the writer folds what they do not need.
@@ -53,24 +49,30 @@ export function LoreTab(props: LoreTabProps) {
     });
 
   const entry = (item: LoreEntry, depth: number): JSX.Element => (
-    <Press
+    <ListItem
       testID={`lore-${item.name}`}
+      material
+      class="mb-0.5"
+      indent={depth}
+      current={props.current === item.id}
+      label={item.name || "未命名"}
+      end={item.aliases[0]}
       onPress={() => props.onOpen(item.id)}
       onContextMenu={() => props.onMenu(item)}
-      class={`${row(props.current === item.id)} mb-0.5 ${inset(depth)}`}
-    >
-      <Text class={`line-clamp-1 min-w-0 flex-1 ${type.ui} text-foreground`}>{item.name || "未命名"}</Text>
-      <If when={item.aliases[0]}>
-        <Text class={`${type.meta} text-fg3`}>{item.aliases[0]}</Text>
-      </If>
-    </Press>
+    />
   );
   const category = (node: Category, depth: number): JSX.Element => (
     <View>
-      <Press onPress={() => toggle(node.path)} class={`${row()} mb-0.5 ${inset(depth)}`}>
-        <Icon icon={closed().has(node.path) ? ChevronRight : ChevronDown} size={14} tint={token("fg3")} />
-        <Text class={`line-clamp-1 min-w-0 flex-1 ${type.ui} font-semibold text-foreground`}>{node.name}</Text>
-      </Press>
+      <ListItem
+        material
+        class="mb-0.5"
+        indent={depth}
+        tone="heading"
+        icon={closed().has(node.path) ? ChevronRight : ChevronDown}
+        expanded={!closed().has(node.path)}
+        label={node.name}
+        onPress={() => toggle(node.path)}
+      />
       <If when={!closed().has(node.path)}>{contents(node, depth + 1)}</If>
     </View>
   );
@@ -82,12 +84,9 @@ export function LoreTab(props: LoreTabProps) {
   );
 
   return (
-    <View>
+    <Scroll class="flex-1" contentClass="px-2 pb-4" fadingEdgeLength={{ start: token("fade") }}>
       {contents(categoryTree(props.entries), 0)}
-      <Press testID="new-lore" onPress={props.onNew} class={row()}>
-        <Icon icon={Plus} size={14} tint={token("fg3")} />
-        <Text class={`${type.ui} text-fg3`}>新设定</Text>
-      </Press>
-    </View>
+      <ListItem testID="new-lore" material tone="quiet" icon={Plus} label="新设定" onPress={props.onNew} />
+    </Scroll>
   );
 }

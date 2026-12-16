@@ -1,11 +1,11 @@
 import type { DiffSegment, PlanChapter, Version } from "@bunsho/contracts";
-import { computed, effect, keymap, resource, Scroll, signal, Text, untracked, View, type ScrollRef } from "nsh";
-import { Button as Press } from "nsh/base";
+import { computed, effect, keymap, List, resource, Scroll, signal, Text, token, untracked, View, type ScrollRef } from "nsh";
+import { ListItem } from "@/components/ui/list-item";
 import { call, watch } from "../client.ts";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft } from "@/lib/ui/icons";
 import { chapterLabel, dayLabel, deltaLabel, timeLabel } from "./format.ts";
-import { column, paragraph, row, type } from "../look.ts";
+import { column, paragraph, type } from "../look.ts";
 import { FindBar } from "./FindBar.tsx";
 import { cut, findAll, pick, type Find, type Range } from "./find.ts";
 import { markedParagraphs } from "./paragraphs.ts";
@@ -23,16 +23,24 @@ function VersionRow(props: { version: Version; current: boolean; selected: boole
   const by = () =>
     [props.current ? "当前" : "", props.version.author ?? "", deltaLabel(props.version.delta)].filter((s) => s !== "").join(" · ");
   return (
-    <Press testID={`version-${props.version.id}`} onPress={props.onSelect} class={`${row(props.selected)} mb-0.5`}>
-      <Text class={`flex-1 ${type.ui} tabular-nums text-foreground`}>{timeLabel(new Date(props.version.at))}</Text>
-      <Text class={`${type.meta} text-fg3`}>{by()}</Text>
-    </Press>
+    <ListItem
+      testID={`version-${props.version.id}`}
+      material
+      class="mb-0.5"
+      current={props.selected}
+      label={timeLabel(new Date(props.version.at))}
+      end={by()}
+      accessibilityLabel={`${timeLabel(new Date(props.version.at))}，${by()}`}
+      onPress={props.onSelect}
+    />
   );
 }
 
-/** The text of a version with what it changed marked: what it added on a faint blue, what it took out struck through
- * and faint; ⌘F's hits over that, the current one as a selection. `onPlaced` gets each paragraph's top. */
+/** The text of a version with what it changed marked: what it added underlined on a faint blue, what it took out
+ * struck through and faint; ⌘F's hits over that, the current one as a selection (while ⌘F is open the added text keeps
+ * only its underline). Read aloud, each change says what it is. `onPlaced` gets each paragraph's top. */
 function Marked(props: {
+  finding: boolean;
   paragraphs: ReadonlyArray<ReadonlyArray<DiffSegment>>;
   starts: ReadonlyArray<number>;
   hits: ReadonlyArray<Range>;
@@ -41,15 +49,27 @@ function Marked(props: {
 }) {
   // A hit's ground replaces the added text's: one span takes one ground.
   const look = (s: DiffSegment & { hit?: "hit" | "current" }) =>
-    [s.hit === "current" ? "bg-sel" : s.hit === "hit" ? "bg-hl" : s.kind === "added" ? "bg-ins" : "", s.kind === "removed" ? "text-fg3 line-through" : ""]
+    [
+      s.hit === "current" ? "bg-sel" : s.hit === "hit" ? "bg-hl" : s.kind === "added" && !props.finding ? "bg-ins" : "",
+      s.kind === "removed" ? "text-fg3 line-through" : "",
+    ]
       .filter((c) => c !== "")
       .join(" ");
+  const added = () => ({ textDecorationLine: "underline", textDecorationColor: token("primary"), textUnderlineOffset: 5 }) as const;
+  const spoken = (segments: ReadonlyArray<DiffSegment>) =>
+    segments.map((s) => (s.kind === "added" ? `新增：${s.text}` : s.kind === "removed" ? `删除：${s.text}` : s.text)).join("");
   return (
     <>
       {props.paragraphs.map((segments, i) => (
-        <Text class={`${type.prose} ${paragraph} text-foreground`} onLayout={(e) => props.onPlaced(i, e.bounds.origin.y)}>
+        <Text
+          class={`${type.prose} ${paragraph} text-foreground`}
+          accessibilityLabel={spoken(segments)}
+          onLayout={(e) => props.onPlaced(i, e.bounds.origin.y)}
+        >
           {cut(segments, props.starts[i] ?? 0, props.hits, props.current).map((s) => (
-            <Text class={look(s)}>{s.text}</Text>
+            <Text class={look(s)} style={s.kind === "added" ? added() : undefined}>
+              {s.text}
+            </Text>
           ))}
         </Text>
       ))}
@@ -150,6 +170,14 @@ export function HistoryView(props: HistoryViewProps) {
     return groups;
   };
 
+  type Row = { key: string; day: string; first: boolean } | { key: string; version: Version };
+  const rows = computed<Row[]>(() =>
+    days().flatMap((group, i) => [
+      { key: `d:${group.day}`, day: group.day, first: i === 0 } as Row,
+      ...group.versions.map((version) => ({ key: `v:${version.id}`, version })),
+    ]),
+  );
+
   return (
     <View testID="history" class="flex-1 flex-row">
       <View class="flex-1 bg-background">
@@ -194,6 +222,7 @@ export function HistoryView(props: HistoryViewProps) {
                   </If>
                   <View class="mt-8" onLayout={(e) => (textTop = e.bounds.origin.y)}>
                     <Marked
+                      finding={find.opened() > 0}
                       paragraphs={paragraphs()}
                       starts={starts()}
                       hits={find.opened() > 0 ? hits() : hits().filter((h) => h === hits()[current()])}
@@ -219,21 +248,37 @@ export function HistoryView(props: HistoryViewProps) {
         <View desktop={{ windowDrag: true }} class="h-(--h-bar) justify-center px-5">
           <Text class={`${type.ui} font-semibold text-foreground`}>历史</Text>
         </View>
-        <Scroll class="flex-1" contentClass="px-2 pb-4">
-          {days().map((group, i) => (
-            <View>
-              <Text class={`px-3 pb-1 ${i === 0 ? "pt-1" : "pt-4"} ${type.meta} text-fg3`}>{group.day}</Text>
-              {group.versions.map((version) => (
-                <VersionRow
-                  version={version}
-                  current={version.id === versions()?.[0]?.id}
-                  selected={version.id === selected()?.id}
-                  onSelect={() => chosen.set(version.id)}
-                />
-              ))}
-            </View>
-          ))}
-        </Scroll>
+        <List
+          testID="versions"
+          each={rows()}
+          keyExtractor={(r) => r.key}
+          fadingEdgeLength={{ start: token("fade") }}
+          class="flex-1"
+          contentClass="px-2 pb-4"
+        >
+          {(row) => (
+            <Each of={[row()]} key={(r) => r}>
+              {(r) => {
+                const item = r();
+                if ("day" in item) {
+                  return (
+                    <Text role="header" class={`px-3 pb-1 ${item.first ? "pt-1" : "pt-4"} ${type.meta} text-fg3`}>
+                      {item.day}
+                    </Text>
+                  );
+                }
+                return (
+                  <VersionRow
+                    version={item.version}
+                    current={item.version.id === versions()?.[0]?.id}
+                    selected={item.version.id === selected()?.id}
+                    onSelect={() => chosen.set(item.version.id)}
+                  />
+                );
+              }}
+            </Each>
+          )}
+        </List>
       </View>
     </View>
   );

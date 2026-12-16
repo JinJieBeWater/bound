@@ -1,5 +1,6 @@
 import { createMotion, effect, keymap, Text, token, untracked, View, type InputRef } from "nsh";
 import { IconButton } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
 import { tooltipBubble } from "@/components/ui/tooltip";
 import { ChevronDown, ChevronUp, X } from "@/lib/ui/icons";
@@ -72,7 +73,7 @@ export function FindBar(props: FindBarProps) {
           {count()}
         </Text>
       </View>
-      <View class="mx-1 h-4 w-px bg-border" />
+      <Separator orientation="vertical" class="mx-1 h-4" />
       <IconButton
         testID="find-prev"
         size="sm"

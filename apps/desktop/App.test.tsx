@@ -241,8 +241,8 @@ test("history: the chapter's versions in place of its text, left with 回到正�
   await app.waitFor("id:chapter-text", { timeout: 10000 });
   await app.type("id:chapter-title", "夜雨入城");
   // Opened from the table of contents, the chapter starts at its top; the caret then follows the typing.
-  await app.waitFor("label:第一章 夜雨入城", { timeout: 10000 });
-  await app.press("label:第一章 夜雨入城");
+  await app.waitFor("label:第一章 夜雨入城，未写", { timeout: 10000 });
+  await app.press("label:第一章 夜雨入城，未写");
   await app.type("id:chapter-text", "雨是从黄昏开始下的。\n沈砚把斗笠压得更低些。");
   await app.waitUntil(() => app.texts().includes("本章 19 字"), { timeout: 10000 });
 
@@ -273,9 +273,9 @@ test("回收站: a deleted chapter is listed with where it was, and 恢复 puts 
   await app.press("id:new-chapter");
   await app.waitFor("text:第二章", { timeout: 10000 });
   await app.type("id:chapter-title", "旧城");
-  await app.waitFor("label:第二章 旧城", { timeout: 10000 });
+  await app.waitFor("label:第二章 旧城，未写", { timeout: 10000 });
 
-  await app.press("label:第一章");
+  await app.press("label:第一章，未写");
 
   await app.keyboard.press("mod+k");
   await app.waitFor("id:palette", { timeout: 10000 });
@@ -283,7 +283,7 @@ test("回收站: a deleted chapter is listed with where it was, and 恢复 puts 
   await app.waitFor("id:trash", { timeout: 10000 });
   await shows("回收站是空的");
   // A chapter deleted while the page is open shows up on it.
-  await app.rightClick("label:第二章 旧城");
+  await app.rightClick("label:第二章 旧城，未写");
   await app.chooseMenuItem("删除");
   // After a native context menu the test's window takes one press to become key again.
   await app.press("id:tab-toc");
@@ -313,7 +313,7 @@ test("opening another book shows that book, and what was just typed in the last 
   await create("乙书");
   await app.waitUntil(() => app.value("id:chapter-title") === "", { timeout: 10000 });
   await app.type("id:chapter-title", "乙章");
-  await app.waitFor("label:第一章 乙章", { timeout: 10000 });
+  await app.waitFor("label:第一章 乙章，未写", { timeout: 10000 });
 
   await app.window("book").pressClose();
   await app.waitFor("id:cover-甲书", { timeout: 10000 });

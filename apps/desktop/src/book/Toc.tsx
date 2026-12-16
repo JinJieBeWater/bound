@@ -1,9 +1,10 @@
-import type { Plan, PlanChapter, PlanVolume } from "@bunsho/contracts";
-import { computed, effect, signal, Text, token, View, type ViewRef } from "nsh";
-import { Button as Press, Input } from "nsh/base";
+import type { ChapterOutline, Plan, PlanChapter, PlanVolume } from "@bunsho/contracts";
+import { computed, effect, List, type ListRef, signal, Text, token, untracked, View } from "nsh";
+import { Input } from "nsh/base";
 import { watch } from "../client.ts";
+import { ListItem } from "@/components/ui/list-item";
 import { ChevronDown, ChevronRight, Icon, Plus } from "@/lib/ui/icons";
-import { row, type } from "../look.ts";
+import { type } from "../look.ts";
 import { chapterLabel, chapterRange, volumeLabel } from "./format.ts";
 
 export interface TocProps {
@@ -19,75 +20,27 @@ export interface TocProps {
   onNamed: (volume: string, title: string) => void;
 }
 
-/** A row that adds something: + 新章, + 新卷. */
-function AddRow(props: { label: string; testID: string; onPress: () => void }) {
-  return (
-    <Press testID={props.testID} onPress={props.onPress} class={row()}>
-      <Icon icon={Plus} size={14} tint={token("fg3")} />
-      <Text class={`${type.ui} text-fg3`}>{props.label}</Text>
-    </Press>
-  );
-}
+type Row =
+  | { kind: "volume"; key: string; volume: PlanVolume }
+  | { kind: "naming"; key: string; volume: PlanVolume }
+  | { kind: "chapter"; key: string; chapter: PlanChapter; volume: string; indented: boolean }
+  | { kind: "new-chapter"; key: string; volume: string }
+  | { kind: "new-volume"; key: string };
 
-/**
- * One volume's chapters: each its label and a line of its outline, cut short; a chapter without text a shade fainter.
- * Under a volume header the text lines up with the volume's name.
- */
-function Chapters(props: {
-  volume: PlanVolume;
-  current: string | undefined;
-  indented: boolean;
-  onOpen: (chapter: string) => void;
-  onMenu: (chapter: PlanChapter) => void;
-  onNew: () => void;
-}) {
-  const outlines = watch((c) => c.WatchOutlines({ volume: props.volume.id }));
-  const byId = computed(() => new Map(outlines()?.map((o) => [o.id, o.outline])));
-  const outlineOf = (id: string) => byId().get(id) ?? "";
-  // The chapter being written scrolls into the sidebar: on opening the book, on a jump from search, and again once
-  // the outlines arrive and make the rows above it taller.
-  // Opening the book puts it mid-sidebar, the chapters to come below it; a click or a jump later moves the list only
-  // as far as it must.
-  const rows = new Map<string, ViewRef>();
-  let shown: string | undefined;
+/** Reads an open volume's outlines into the table's map while the volume shows. */
+function Outlines(props: { volume: string; into: (volume: string, outlines: ReadonlyArray<ChapterOutline>) => void }) {
+  const outlines = watch((c) => c.WatchOutlines({ volume: props.volume }));
   effect(() => {
-    byId();
-    const id = props.current;
-    if (id === undefined) return;
-    rows.get(id)?.reveal({ vertical: shown === undefined || shown === id ? "center" : "nearest", animated: false });
-    shown = id;
+    const list = outlines();
+    if (list !== undefined) untracked(() => props.into(props.volume, list));
   });
-  return (
-    <>
-      <Each of={props.volume.chapters} key={(c) => c.id}>
-        {(chapter) => {
-          const current = () => props.current === chapter().id;
-          const todo = () => chapter().words === 0;
-          return (
-            <Press
-              testID={`toc-${chapter().id}`}
-              ref={(node: ViewRef) => rows.set(chapter().id, node)}
-              accessibilityLabel={chapterLabel(chapter())}
-              onPress={() => props.onOpen(chapter().id)}
-              onContextMenu={() => props.onMenu(chapter())}
-              class={`mb-0.5 justify-center rounded-md py-2 pr-3 ${props.indented ? "pl-8" : "pl-3"} ${current() ? "bg-accent" : "hover:bg-hover"}`}
-            >
-              <Text class={`line-clamp-1 ${type.ui} ${todo() ? "text-muted-foreground" : "text-foreground"}`}>{chapterLabel(chapter())}</Text>
-              <If when={outlineOf(chapter().id)}>
-                <Text class={`line-clamp-1 ${type.ui} ${todo() ? "text-fg3" : "text-muted-foreground"}`}>{outlineOf(chapter().id)}</Text>
-              </If>
-            </Press>
-          );
-        }}
-      </Each>
-      <AddRow label="新章" testID="new-chapter" onPress={props.onNew} />
-    </>
-  );
+  return <></>;
 }
 
 /**
- * The table of contents: volumes fold, the one being written open; with one volume there is no volume header, only
- * its chapters. 新卷 closes it.
+ * The table of contents, one virtualized list: volumes fold (the one being written open) and stay at the top while
+ * their chapters scroll under them; with one volume there is no volume row, only its chapters. A chapter shows its
+ * label and a line of its outline; one not yet written is fainter and says 未写. 新卷 closes it.
  */
 export function Toc(props: TocProps) {
   const currentVolume = computed(() => props.plan.volumes.find((v) => v.chapters.some((c) => c.id === props.current))?.id);
@@ -97,62 +50,134 @@ export function Toc(props: TocProps) {
   const toggle = (id: string) => toggled.update((m) => new Map(m).set(id, !isOpen(id)));
   // One volume shows no header: the book is a list of chapters until it has a second volume.
   const headers = () => props.plan.volumes.length > 1 || props.naming !== undefined;
+  const shown = (v: PlanVolume) => !headers() || isOpen(v.id) || props.naming === v.id;
+
+  const outlines = signal<ReadonlyMap<string, ReadonlyMap<string, string>>>(new Map());
+  const keep = (volume: string, list: ReadonlyArray<ChapterOutline>) =>
+    outlines.update((m) => new Map(m).set(volume, new Map(list.map((o) => [o.id, o.outline]))));
+  const outlineOf = (volume: string, chapter: string) => outlines().get(volume)?.get(chapter) ?? "";
+
+  const rows = computed<Row[]>(() => {
+    const out: Row[] = [];
+    for (const volume of props.plan.volumes) {
+      if (headers()) out.push({ kind: props.naming === volume.id ? "naming" : "volume", key: `v:${volume.id}`, volume });
+      if (!shown(volume)) continue;
+      for (const chapter of volume.chapters) out.push({ kind: "chapter", key: chapter.id, chapter, volume: volume.id, indented: headers() });
+      out.push({ kind: "new-chapter", key: `n:${volume.id}`, volume: volume.id });
+    }
+    out.push({ kind: "new-volume", key: "new-volume" });
+    return out;
+  });
+  const sticky = computed(() => rows().flatMap((r, i) => (r.kind === "volume" ? [i] : [])));
+
   const name = signal("");
   const finishNaming = (volume: string) => {
     props.onNamed(volume, name());
     name.set("");
   };
 
+  // The chapter being written scrolls into the sidebar: to its middle on opening the book, and later only when a jump
+  // lands on a row out of sight.
+  let list: ListRef | undefined;
+  const visible = new Set<string>();
+  let placed = false;
+  effect(() => {
+    const id = props.current;
+    const index = rows().findIndex((r) => r.key === id);
+    if (id === undefined || index < 0 || list === undefined) return;
+    if (placed && visible.has(id)) return;
+    list.scrollToIndex({ index, viewPosition: 0.5, animated: false });
+    placed = true;
+  });
+
   return (
-    <View>
-      <Each of={props.plan.volumes} key={(v) => v.id}>
-        {(volume) => (
-          <View>
-            <If when={headers()}>
-              <If
-                when={props.naming === volume().id}
-                else={
-                  <Press
-                    testID={`volume-${volume().id}`}
-                    onPress={() => toggle(volume().id)}
-                    onContextMenu={() => props.onVolumeMenu(volume())}
-                    class={`${row()} mb-0.5`}
-                  >
-                    <Icon icon={isOpen(volume().id) ? ChevronDown : ChevronRight} size={14} tint={token("fg3")} />
-                    <Text class={`line-clamp-1 min-w-0 flex-1 ${type.ui} font-semibold text-foreground`}>{volumeLabel(volume())}</Text>
-                    <Text class={`${type.meta} text-fg3`}>{chapterRange(volume())}</Text>
-                  </Press>
-                }
-              >
-                <View class={`${row()} mb-0.5`}>
-                  <Icon icon={ChevronDown} size={14} tint={token("fg3")} />
-                  <Text class={`${type.ui} font-semibold text-foreground`}>{volumeLabel({ ...volume(), title: "" })} · </Text>
-                  <Input
-                    testID="volume-name"
-                    autoFocus
-                    value={name()}
-                    onChange={(e) => name.set(e.value)}
-                    onSubmit={() => finishNaming(volume().id)}
-                    onBlur={() => finishNaming(volume().id)}
-                    class={`flex-1 border-0 bg-transparent p-0 ${type.ui} font-semibold text-foreground`}
-                  />
-                </View>
-              </If>
-            </If>
-            <If when={!headers() || isOpen(volume().id) || props.naming === volume().id}>
-              <Chapters
-                volume={volume()}
-                current={props.current}
-                indented={headers()}
-                onOpen={props.onOpen}
-                onMenu={props.onChapterMenu}
-                onNew={() => props.onNewChapter(volume().id)}
-              />
-            </If>
-          </View>
-        )}
+    <>
+      <Each of={props.plan.volumes.filter(shown).map((v) => v.id)} key={(id) => id}>
+        {(id) => <Outlines volume={id()} into={keep} />}
       </Each>
-      <AddRow label="新卷" testID="new-volume" onPress={props.onNewVolume} />
-    </View>
+      <List
+        testID="toc"
+        each={rows()}
+        keyExtractor={(r) => r.key}
+        stickyHeaderIndices={sticky()}
+        ref={(node: ListRef) => (list = node)}
+        onViewableItemsChange={({ changed }) => {
+          for (const t of changed) t.isViewable ? visible.add(t.key) : visible.delete(t.key);
+        }}
+        fadingEdgeLength={{ start: token("fade") }}
+        class="flex-1"
+        contentClass="px-2 pb-4"
+      >
+        {(row) => (
+          // A recycled cell takes another row: build its content again for each row it shows.
+          <Each of={[row()]} key={(r) => r}>
+            {(r) => renderRow(r())}
+          </Each>
+        )}
+      </List>
+    </>
   );
+
+  function renderRow(r: Row) {
+    if (r.kind === "volume") {
+      return (
+        <View class="bg-sidebar pb-0.5">
+          <ListItem
+            testID={`volume-${r.volume.id}`}
+            material
+            tone="heading"
+            icon={isOpen(r.volume.id) ? ChevronDown : ChevronRight}
+            label={volumeLabel(r.volume)}
+            end={chapterRange(r.volume)}
+            expanded={isOpen(r.volume.id)}
+            onPress={() => toggle(r.volume.id)}
+            onContextMenu={() => props.onVolumeMenu(r.volume)}
+          />
+        </View>
+      );
+    }
+    if (r.kind === "naming") {
+      return (
+        <View class="mb-0.5 min-h-(--h-row) flex-row items-center gap-1 rounded-md px-3 py-2">
+          <View class="w-4 items-center">
+            <Icon icon={ChevronDown} size={14} tint={token("fg3")} />
+          </View>
+          <Text class={`${type.ui} font-semibold text-foreground`}>{volumeLabel({ ...r.volume, title: "" })} · </Text>
+          <Input
+            testID="volume-name"
+            accessibilityLabel="卷名"
+            autoFocus
+            value={name()}
+            onChange={(e) => name.set(e.value)}
+            onSubmit={() => finishNaming(r.volume.id)}
+            onBlur={() => finishNaming(r.volume.id)}
+            class={`flex-1 border-0 bg-transparent p-0 ${type.ui} font-semibold text-foreground`}
+          />
+        </View>
+      );
+    }
+    if (r.kind === "chapter") {
+      const todo = r.chapter.words === 0;
+      return (
+        <ListItem
+          testID={`toc-${r.chapter.id}`}
+          material
+          class="mb-0.5"
+          indent={r.indented ? 1 : 0}
+          current={props.current === r.chapter.id}
+          tone={todo ? "quiet" : "default"}
+          label={chapterLabel(r.chapter)}
+          detail={outlineOf(r.volume, r.chapter.id) || undefined}
+          end={todo ? "未写" : undefined}
+          accessibilityLabel={todo ? `${chapterLabel(r.chapter)}，未写` : chapterLabel(r.chapter)}
+          onPress={() => props.onOpen(r.chapter.id)}
+          onContextMenu={() => props.onChapterMenu(r.chapter)}
+        />
+      );
+    }
+    if (r.kind === "new-chapter") {
+      return <ListItem testID="new-chapter" material tone="quiet" icon={Plus} label="新章" onPress={() => props.onNewChapter(r.volume)} />;
+    }
+    return <ListItem testID="new-volume" material tone="quiet" icon={Plus} label="新卷" onPress={props.onNewVolume} />;
+  }
 }

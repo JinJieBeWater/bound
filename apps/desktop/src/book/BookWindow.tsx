@@ -1,7 +1,7 @@
 import type { LoreEntry, OpenedBook, Plan, PlanChapter, PlanUpdate, PlanVolume, SearchHit } from "@bunsho/contracts";
 import { Button as Press, TitleBar } from "nsh/base";
-import { computed, effect, keymap, Scroll, signal, Text, untracked, View, windowSize } from "nsh";
-import { Menu } from "nsh/desktop";
+import { computed, effect, keymap, signal, Text, untracked, View } from "nsh";
+import { currentWindow, Menu } from "nsh/desktop";
 import { call, watch } from "../client.ts";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -63,7 +63,8 @@ export function BookWindow(props: BookWindowProps) {
   });
 
   // The column narrows from 640 to 480 first; under that the sidebar goes, and in history it goes before the versions.
-  const narrow = computed(() => windowSize().width < 280 + 480 + 48 + (props.history() ? 280 : 0));
+  const win = currentWindow();
+  const narrow = computed(() => (win.state()?.contentBounds.size.width ?? Infinity) < 280 + 480 + 48 + (props.history() ? 280 : 0));
   let wasNarrow = untracked(narrow);
   effect(() => {
     const now = narrow();
@@ -293,7 +294,7 @@ export function BookWindow(props: BookWindowProps) {
           </TitleBar>
           {/* The search results take the sidebar's place: neither tab is current while they show. */}
           <If when={tab() !== "search"}>
-            <Tabs class="mx-2 mb-2" value={tab() === "lore" ? "lore" : "toc"} onValueChange={(value) => tab.set(value === "lore" ? "lore" : "toc")}>
+            <Tabs class="mx-2 mb-3" value={tab() === "lore" ? "lore" : "toc"} onValueChange={(value) => tab.set(value === "lore" ? "lore" : "toc")}>
               <TabsList fill>
                 <TabsTrigger value="toc" testID="tab-toc">
                   目录
@@ -304,33 +305,31 @@ export function BookWindow(props: BookWindowProps) {
               </TabsList>
             </Tabs>
           </If>
-          <Scroll class="flex-1" contentClass="px-2 pb-4">
-            <If when={tab() === "toc" ? plan() : undefined}>
-              {(p) => (
-                <Toc
-                  plan={p()}
-                  current={current()?.id}
-                  onOpen={open}
-                  onNewChapter={newChapter}
-                  onNewVolume={newVolume}
-                  onChapterMenu={chapterMenu}
-                  onVolumeMenu={volumeMenu}
-                  naming={naming()}
-                  onNamed={named}
-                />
-              )}
-            </If>
-            <If when={tab() === "search" ? plan() : undefined}>
-              {(p) => (
-                <Each of={resultList()} key={(r) => r}>
-                  {(r) => <SearchResults plan={p()} query={r().query} hits={r().hits} onJump={jump} onBack={() => tab.set("toc")} />}
-                </Each>
-              )}
-            </If>
-            <If when={tab() === "lore"}>
-              <LoreTab entries={lore() ?? []} current={view().kind === "lore" ? (view() as { id: string }).id : undefined} onOpen={openLore} onNew={newLore} onMenu={loreMenu} />
-            </If>
-          </Scroll>
+          <If when={tab() === "toc" ? plan() : undefined}>
+            {(p) => (
+              <Toc
+                plan={p()}
+                current={current()?.id}
+                onOpen={open}
+                onNewChapter={newChapter}
+                onNewVolume={newVolume}
+                onChapterMenu={chapterMenu}
+                onVolumeMenu={volumeMenu}
+                naming={naming()}
+                onNamed={named}
+              />
+            )}
+          </If>
+          <If when={tab() === "search" ? plan() : undefined}>
+            {(p) => (
+              <Each of={resultList()} key={(r) => r}>
+                {(r) => <SearchResults plan={p()} query={r().query} hits={r().hits} onJump={jump} onBack={() => tab.set("toc")} />}
+              </Each>
+            )}
+          </If>
+          <If when={tab() === "lore"}>
+            <LoreTab entries={lore() ?? []} current={view().kind === "lore" ? (view() as { id: string }).id : undefined} onOpen={openLore} onNew={newLore} onMenu={loreMenu} />
+          </If>
         </View>
       </If>
       <View class={`flex-1 ${props.history() && !props.trash() ? "" : "bg-background"}`}>

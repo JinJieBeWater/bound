@@ -1,6 +1,6 @@
 // The design's visual rules as classes over the theme's tokens (theme.json, whose type steps nsh.json's "tailwind"
 // declares, as NSH reads a theme's `text-*` only for a step it knows): five type sizes in two weights (400, 600), each
-// with one use, and the rows every list shares. Interface code names these and the theme's colours, not numbers.
+// with one use. Rows are `components/ui/list-item.tsx`. Interface code names these and the theme's colours, not numbers.
 
 /** Type: what the writer writes is set in Songti, the interface in the system font; all of it in grayscale
  * antialiasing, whose lighter strokes keep Songti from thickening on dark. */
@@ -24,7 +24,3 @@ export const column = "w-full max-w-(--w-col) pt-(--page-inset)";
 
 /** The space between paragraphs of prose. */
 export const paragraph = "mb-(--gap-prose)";
-
-/** A row of a list: 36 high, its text 12 in from its fill; hover and current fills. */
-export const row = (current = false) =>
-  `min-h-(--h-row) flex-row items-center gap-1.5 rounded-md px-3 py-2 ${current ? "bg-accent" : "hover:bg-hover"}`;

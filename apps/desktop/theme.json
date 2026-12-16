@@ -70,7 +70,12 @@
       "ins": "color-mix(in oklch, var(--primary) 14%, transparent)",
       "hl": "color-mix(in oklch, var(--primary) 10%, transparent)",
       "destructive": "#b91c1c",
-      "scrim": "rgba(0,0,0,0.2)"
+      "scrim": "rgba(0,0,0,0.2)",
+      "card": "var(--popover)",
+      "card-foreground": "var(--foreground)",
+      "muted": "var(--accent)",
+      "secondary": "var(--accent)",
+      "secondary-foreground": "var(--foreground)"
     },
     "dark": {
       "background": "#161617",
@@ -102,7 +107,12 @@
       "ins": "color-mix(in oklch, var(--primary) 24%, transparent)",
       "hl": "color-mix(in oklch, var(--primary) 22%, transparent)",
       "destructive": "#f87171",
-      "scrim": "rgba(0,0,0,0.5)"
+      "scrim": "rgba(0,0,0,0.5)",
+      "card": "var(--popover)",
+      "card-foreground": "var(--foreground)",
+      "muted": "var(--accent)",
+      "secondary": "var(--accent)",
+      "secondary-foreground": "var(--foreground)"
     }
   }
 }

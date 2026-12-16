@@ -1,6 +1,7 @@
 import type { LoreEntry } from "@bunsho/contracts";
 import { Clipboard, Overlay, signal, Text, View, type Bounds } from "nsh";
 import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 import { Copy, PanelLeft, Search } from "@/lib/ui/icons";
 import { popupSurface } from "@/lib/ui/popup";
 import { type } from "../look.ts";
@@ -76,7 +77,7 @@ export function SelectionBar(props: SelectionBarProps) {
                     </If>
                   </View>
                 </Button>
-                <View class="mx-1 h-4 w-px bg-border" />
+                <Separator orientation="vertical" class="mx-1 h-4" />
               </>
             )}
           </If>

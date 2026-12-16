@@ -1,5 +1,5 @@
 import type { Plan, Trash } from "@bunsho/contracts";
-import { resource, Scroll, signal, Text, View, type JSX } from "nsh";
+import { computed, List, resource, signal, Text, token, View } from "nsh";
 import { call } from "../client.ts";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft } from "@/lib/ui/icons";
@@ -8,7 +8,7 @@ import { deletedLabel, volumeLabel } from "./format.ts";
 
 function Row(props: { id: string; title: string; detail: string; onRestore: () => void }) {
   return (
-    <View class="-mx-3 flex-row items-center gap-4 rounded-md px-3 py-2 hover:bg-hover">
+    <View class="-mx-3 flex-row items-center gap-4 rounded-md px-3 py-2 hover:bg-hover" accessibilityLabel={`${props.title || "未命名"}，${props.detail}`}>
       <View class="flex-1">
         <Text class={`${type.ui} text-foreground`}>{props.title || "未命名"}</Text>
         <Text class={`mt-0.5 ${type.meta} text-fg3`}>{props.detail}</Text>
@@ -20,14 +20,6 @@ function Row(props: { id: string; title: string; detail: string; onRestore: () =
   );
 }
 
-function Section(props: { title: string; children: JSX.Element }) {
-  return (
-    <View>
-      <Text class={`pb-1 pt-6 ${type.meta} text-fg3`}>{props.title}</Text>
-      {props.children}
-    </View>
-  );
-}
 
 export type Restored = { id: string; kind: "chapter" | "volume" | "lore"; name: string };
 
@@ -58,6 +50,43 @@ export function TrashPage(props: { plan: () => Plan; lore: () => unknown; onExit
     });
   };
   const empty = () => left().chapters.length + left().volumes.length + left().lore.length === 0;
+  type Item = { key: string; section: string } | { key: string; id: string; title: string; detail: string; restore: () => void };
+  const rows = computed<Item[]>(() => {
+    const l = left();
+    const section = (title: string, items: Item[]): Item[] => (items.length > 0 ? [{ key: `s:${title}`, section: title }, ...items] : []);
+    return [
+      ...section(
+        "章",
+        l.chapters.map((c) => ({
+          key: c.id,
+          id: c.id,
+          title: c.title,
+          detail: `${volumeName(c.volume)} · ${deletedLabel(new Date(c.deletedAt), now)}`,
+          restore: () => restore({ id: c.id, kind: "chapter", name: c.title }),
+        })),
+      ),
+      ...section(
+        "卷",
+        l.volumes.map((v) => ({
+          key: v.id,
+          id: v.id,
+          title: v.title,
+          detail: deletedLabel(new Date(v.deletedAt), now),
+          restore: () => restore({ id: v.id, kind: "volume", name: v.title }),
+        })),
+      ),
+      ...section(
+        "设定",
+        l.lore.map((e) => ({
+          key: e.id,
+          id: e.id,
+          title: e.name,
+          detail: [e.category, deletedLabel(new Date(e.deletedAt), now)].filter((s) => s !== "").join(" · "),
+          restore: () => restore({ id: e.id, kind: "lore", name: e.name }),
+        })),
+      ),
+    ];
+  });
 
   return (
     <View testID="trash" class="flex-1">
@@ -68,45 +97,42 @@ export function TrashPage(props: { plan: () => Plan; lore: () => unknown; onExit
           </Button>
         </View>
       </View>
-      <Scroll class="flex-1" contentClass="items-center px-6">
-        <View class={`${column} pb-12`}>
-          <Text class={`${type.title} text-foreground`}>回收站</Text>
-          <If when={empty()}>
-            <Text class={`mt-4 ${type.ui} text-muted-foreground`}>回收站是空的</Text>
-          </If>
-          <If when={left().chapters.length > 0}>
-            <Section title="章">
-              {left().chapters.map((c) => (
-                <Row
-                  id={c.id}
-                  title={c.title}
-                  detail={`${volumeName(c.volume)} · ${deletedLabel(new Date(c.deletedAt), now)}`}
-                  onRestore={() => restore({ id: c.id, kind: "chapter", name: c.title })}
-                />
-              ))}
-            </Section>
-          </If>
-          <If when={left().volumes.length > 0}>
-            <Section title="卷">
-              {left().volumes.map((v) => (
-                <Row id={v.id} title={v.title} detail={deletedLabel(new Date(v.deletedAt), now)} onRestore={() => restore({ id: v.id, kind: "volume", name: v.title })} />
-              ))}
-            </Section>
-          </If>
-          <If when={left().lore.length > 0}>
-            <Section title="设定">
-              {left().lore.map((l) => (
-                <Row
-                  id={l.id}
-                  title={l.name}
-                  detail={[l.category, deletedLabel(new Date(l.deletedAt), now)].filter((s) => s !== "").join(" · ")}
-                  onRestore={() => restore({ id: l.id, kind: "lore", name: l.name })}
-                />
-              ))}
-            </Section>
-          </If>
-        </View>
-      </Scroll>
+      <List
+        each={rows()}
+        keyExtractor={(r) => r.key}
+        fadingEdgeLength={{ start: token("fade") }}
+        class="flex-1"
+        contentClass="items-center px-6 pb-12"
+        header={
+          <View class={column}>
+            <Text role="header" class={`${type.title} text-foreground`}>
+              回收站
+            </Text>
+            <If when={empty()}>
+              <Text class={`mt-4 ${type.ui} text-muted-foreground`}>回收站是空的</Text>
+            </If>
+          </View>
+        }
+      >
+        {(row) => (
+          <Each of={[row()]} key={(r) => r}>
+            {(r) => {
+              const item = r();
+              return (
+                <View class="w-full max-w-(--w-col)">
+                  {"section" in item ? (
+                    <Text role="header" class={`pb-1 pt-6 ${type.meta} text-fg3`}>
+                      {item.section}
+                    </Text>
+                  ) : (
+                    <Row id={item.id} title={item.title} detail={item.detail} onRestore={item.restore} />
+                  )}
+                </View>
+              );
+            }}
+          </Each>
+        )}
+      </List>
     </View>
   );
 }

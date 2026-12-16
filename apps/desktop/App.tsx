@@ -9,6 +9,10 @@ import { finishSaves } from "./src/book/textSync.ts";
 import { startServer, type RunningServer } from "./src/server.ts";
 import { BookWindow } from "./src/book/BookWindow.tsx";
 import { Shelf } from "./src/shelf/Shelf.tsx";
+import { Overview } from "./src/Overview.tsx";
+
+// The component overview is for whoever works on the app: only the dev run (bun, not the bundled server) offers it.
+const DEV = process.env.BUNSHO_SERVER_ENTRY !== undefined;
 
 /** The app: the shelf window, and the window of the one open book. */
 function App() {
@@ -33,6 +37,7 @@ function App() {
   const palette = signal<string | undefined>(undefined);
   const history = signal(false);
   const trash = signal(false);
+  const overview = signal(false);
   const find = createFind();
   // A computed, so the menu is built again only when the word comes or goes, not on each key typed in the find bar.
   const noWord = computed(() => find.query() === "");
@@ -125,6 +130,7 @@ function App() {
         ],
       },
       { label: "窗口", submenu: [{ role: "minimize" }] },
+      { label: "帮助", submenu: DEV ? [{ label: "组件总览", onSelect: () => overview.set(true) }] : [] },
     ]),
   );
 
@@ -144,6 +150,11 @@ function App() {
           <Shelf onOpen={openBook} onRelease={release} creating={creating} setCreating={creating.set} choosing={choosing} setChoosing={choosing.set} />
         </If>
       </Window>
+      <If when={DEV && overview()}>
+        <Window id="overview" title="组件总览" defaultSize={{ width: 1100, height: 820 }} titleBar={{ style: "hidden", height: BAR }} onOpenChange={(e) => overview.set(e.open)}>
+          <Overview />
+        </Window>
+      </If>
       <If when={book()}>
         {(open) => (
           <Window
