@@ -5,7 +5,7 @@ import { watch } from "../client.ts";
 import { ListItem } from "@/components/ui/list-item";
 import { ChevronDown, ChevronRight, Plus } from "@/components/icons";
 import { Icon } from "@/lib/ui/icons";
-import { animateLayout, type } from "../look.ts";
+import { animateLayout, sidebarGround, type } from "../look.ts";
 import { chapterLabel, chapterRange, volumeLabel } from "./format.ts";
 import { treeKeys } from "./treeKeys.ts";
 
@@ -153,7 +153,7 @@ export function Toc(props: TocProps) {
     if (kind === "volume") {
       const r = () => row() as Extract<Row, { kind: "volume" }>;
       return (
-        <View class="bg-sidebar pb-0.5">
+        <View class={`${sidebarGround()} pb-0.5`}>
           <ListItem
             testID={`volume-${r().volume.id}`}
             material

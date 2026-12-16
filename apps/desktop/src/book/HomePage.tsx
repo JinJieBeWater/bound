@@ -43,7 +43,7 @@ export function HomePage(props: { plan: Plan }) {
     <View class="flex-1">
       <View desktop={{ windowDrag: true }} class="h-(--h-bar)" />
       <Scroll fadingEdgeLength={{ start: token("fade"), end: token("fade") }} class="flex-1" contentClass="items-center px-6">
-        <View testID="home" class={`${column} pb-24`}>
+        <View testID="home" class={`${column()} pb-24`}>
           <Input
             testID="home-title"
             value={title()}

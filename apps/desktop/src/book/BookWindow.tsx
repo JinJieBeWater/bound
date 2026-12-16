@@ -1,13 +1,15 @@
 import type { LoreEntry, OpenedBook, Plan, PlanChapter, PlanUpdate, PlanVolume, SearchHit } from "@bunsho/contracts";
 import { Button as Press, TitleBar } from "nsh/base";
-import { cleanup, computed, effect, keymap, signal, Text, untracked, View } from "nsh";
+import { cleanup, computed, effect, keymap, PanResponder, signal, Text, untracked, View } from "nsh";
 import { currentWindow, Menu } from "nsh/desktop";
 import { call, watch } from "../client.ts";
 import { createToaster } from "@/components/ui/toast";
 import { chapterLabel, chineseNumber, clip, volumeLabel } from "./format.ts";
-import { animateLayout, type } from "../look.ts";
+import { animateLayout, sidebarGround, type } from "../look.ts";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { tooltipBubble } from "@/components/ui/tooltip";
+import { IconButton } from "@/components/ui/button";
+import { History, Library, PanelLeft, Search } from "@/components/icons";
 import { motionClass } from "@/lib/ui/motion";
 import { feedback } from "@/lib/ui/theme";
 import { ChapterEditor } from "./ChapterEditor.tsx";
@@ -20,6 +22,7 @@ import { LoreTab } from "./LoreTab.tsx";
 import { offsetOf, placeOf } from "./search.ts";
 import { type PaletteCommand, SearchPalette, SearchResults } from "./SearchPalette.tsx";
 import { Toc } from "./Toc.tsx";
+import { TitleInset } from "./TopBar.tsx";
 import { type Restored, TrashPage } from "./TrashPage.tsx";
 import { loreNamed } from "./SelectionBar.tsx";
 import { pendingUndo, toastPlain, toastUndo, type Undo } from "../undo.ts";
@@ -59,8 +62,15 @@ export interface BookMenu {
 export interface BookWindowProps {
   book: OpenedBook;
   sidebar: () => boolean;
+  /** ⌘B: the sidebar's toggle in the title row does the same. */
+  toggleSidebar: () => void;
   /** The window got too narrow for the sidebar: it collapses, as ⌘B would. */
   collapse: () => void;
+  /** The sidebar's width, dragged at its edge between 220 and 360; `done` once the drag ends. */
+  sidebarWidth: () => number;
+  setSidebarWidth: (width: number, done: boolean) => void;
+  /** 书架… from the main area's top bar. */
+  showShelf: () => void;
   /** ⌘K: open with the query given, closed while undefined. */
   palette: () => string | undefined;
   setPalette: (query: string | undefined) => void;
@@ -91,7 +101,9 @@ export function BookWindow(props: BookWindowProps) {
 
   // The column narrows from 640 to 480 first; under that the sidebar goes, and in history it goes before the versions.
   const win = currentWindow();
-  const narrow = computed(() => (win.state()?.contentBounds.size.width ?? Infinity) < 280 + 480 + 48 + (props.history() ? 280 : 0));
+  const narrow = computed(
+    () => (win.state()?.contentBounds.size.width ?? Infinity) < props.sidebarWidth() + 480 + 48 + (props.history() ? 280 : 0),
+  );
   let wasNarrow = untracked(narrow);
   effect(() => {
     const now = narrow();
@@ -361,30 +373,64 @@ export function BookWindow(props: BookWindowProps) {
   });
   cleanup(() => props.onMenu(undefined));
 
+  // The title row: the sidebar's toggle and the book's name after the traffic lights, in the sidebar or, with it
+  // collapsed, over the main area's top bar (whose pages keep clear of its width).
+  const inset = signal(0);
+  const home = () => view().kind === "home" && !props.trash();
+  const titleRow = () => (
+    <TitleBar class="items-center gap-1 pr-2">
+      <IconButton
+        testID="sidebar-toggle"
+        icon={PanelLeft}
+        accessibilityLabel={props.sidebar() ? "隐藏侧栏" : "显示侧栏"}
+        tooltip={tooltipBubble(props.sidebar() ? "隐藏侧栏" : "显示侧栏", { shortcut: "mod+b" })}
+        onPress={props.toggleSidebar}
+      />
+      {/* The book's name opens the book's home, current while that shows. */}
+      <Press
+        testID="book-title"
+        tooltip={tooltipBubble("书的首页")}
+        accessibilityLabel={`${plan()?.title || props.book.title || "未命名"}，书的首页`}
+        selected={home()}
+        focusVisibleStyle={feedback.focusRing()}
+        onPress={() => {
+          props.setTrash(false);
+          props.setHistory(false);
+          view.set({ kind: "home" });
+        }}
+        class={`min-w-0 shrink rounded-sm px-2 py-1 ${motionClass("colors")} ${home() ? "bg-sidebar-accent" : "hover:bg-sidebar-hover active:bg-sidebar-press"}`}
+      >
+        <Text class={`line-clamp-1 ${type.ui} font-semibold text-foreground`}>{plan()?.title || props.book.title || "未命名"}</Text>
+      </Press>
+    </TitleBar>
+  );
+  const toolsShown = () => props.find.opened() === 0 && !props.history() && !props.trash();
+
+  // The sidebar's edge follows the pointer 1:1; a double click puts it back to 280.
+  let from = 0;
+  let lastRelease = { at: -Infinity, moved: true };
+  const clampWidth = (width: number) => Math.min(360, Math.max(220, Math.round(width)));
+  const resize = PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onPanResponderGrant: (e) => {
+      from = props.sidebarWidth();
+      if (!lastRelease.moved && e.timestamp - lastRelease.at < 400) {
+        animateLayout();
+        props.setSidebarWidth(280, true);
+      }
+    },
+    onPanResponderMove: (_, g) => props.setSidebarWidth(clampWidth(from + g.dx), false),
+    onPanResponderRelease: (e, g) => {
+      lastRelease = { at: e.timestamp, moved: Math.abs(g.dx) > 2 };
+      if (lastRelease.moved) props.setSidebarWidth(clampWidth(from + g.dx), true);
+    },
+  });
+
   return (
     <View testID="book-window" class="flex-1 flex-row">
       <If when={props.sidebar()}>
-        <View class="w-(--w-side) shrink-0 border-r border-border bg-sidebar">
-          {/* The book's name shares the traffic lights' row; it opens the book's home, current while that shows. */}
-          <TitleBar class="items-center pr-2">
-            <Press
-              testID="book-title"
-              tooltip={tooltipBubble("书的首页")}
-              accessibilityLabel={`${plan()?.title || props.book.title || "未命名"}，书的首页`}
-              selected={view().kind === "home" && !props.trash()}
-              focusVisibleStyle={feedback.focusRing()}
-              onPress={() => {
-                props.setTrash(false);
-                props.setHistory(false);
-                view.set({ kind: "home" });
-              }}
-              class={`min-w-0 rounded-sm px-2 py-1 ${motionClass("colors")} ${view().kind === "home" && !props.trash() ? "bg-sidebar-accent" : "hover:bg-sidebar-hover active:bg-sidebar-press"}`}
-            >
-              <Text class={`line-clamp-1 ${type.ui} font-semibold text-foreground`}>
-                {plan()?.title || props.book.title || "未命名"}
-              </Text>
-            </Press>
-          </TitleBar>
+        <View testID="sidebar" style={{ width: props.sidebarWidth() }} class={`shrink-0 border-r border-border ${sidebarGround()}`}>
+          {titleRow()}
           {/* The search results take the sidebar's place: neither tab is current while they show. */}
           <If when={tab() !== "search"}>
             <Tabs class="mx-2 mb-3" value={tab() === "lore" ? "lore" : "toc"} onValueChange={(value) => tab.set(value === "lore" ? "lore" : "toc")}>
@@ -436,8 +482,10 @@ export function BookWindow(props: BookWindowProps) {
           <If when={tab() === "lore"}>
             <LoreTab entries={lore() ?? []} current={view().kind === "lore" ? (view() as { id: string }).id : undefined} onOpen={openLore} onNew={newLore} onMenu={loreMenu} />
           </If>
+          <View testID="sidebar-edge" {...resize.panHandlers} style={{ cursor: "col-resize" }} class="absolute bottom-0 right-0 top-0 w-1.5" />
         </View>
       </If>
+      <TitleInset.Provider value={() => (props.sidebar() ? 0 : inset())}>
       <View class={`flex-1 ${props.history() && !props.trash() ? "" : "bg-background"}`}>
         <If when={props.trash() ? plan() : undefined}>
           {(p) => (
@@ -481,7 +529,29 @@ export function BookWindow(props: BookWindowProps) {
             </Each>
           )}
         </If>
+        {/* 搜索全书, 历史版本 and 书架 at the top bar's end; they give way to the find bar, history and 回收站. */}
+        <View
+          style={{ pointerEvents: toolsShown() ? "box-none" : "none" }}
+          class={`absolute right-4 top-0 h-(--h-bar) flex-row items-center gap-1 ${motionClass("opacity")} ${toolsShown() ? "opacity-100" : "opacity-0"}`}
+        >
+          <IconButton testID="top-search" icon={Search} accessibilityLabel="搜索全书" tooltip={tooltipBubble("搜索全书", { shortcut: "mod+k" })} onPress={search} />
+          <IconButton
+            testID="top-history"
+            icon={History}
+            accessibilityLabel="历史版本"
+            tooltip={tooltipBubble("历史版本", { shortcut: "alt+mod+y" })}
+            disabled={chapterShown() === undefined}
+            onPress={() => props.setHistory(true)}
+          />
+          <IconButton testID="top-shelf" icon={Library} accessibilityLabel="书架" tooltip={tooltipBubble("书架", { shortcut: "shift+mod+o" })} onPress={props.showShelf} />
+        </View>
       </View>
+      </TitleInset.Provider>
+      <If when={!props.sidebar()}>
+        <View class="absolute left-0 top-0 max-w-[320px]" onLayout={(e) => inset.set(e.bounds.size.width)}>
+          {titleRow()}
+        </View>
+      </If>
       <If when={props.palette() !== undefined ? plan() : undefined}>
         {(p) => (
           <SearchPalette

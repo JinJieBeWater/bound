@@ -1,7 +1,7 @@
 import type { OpenedBook } from "@bunsho/contracts";
 import { computed, effect, mount, openUrl, signal, Storage, Text, token, untracked, View } from "nsh";
 import { Application, focusedWindow, Menu, Window } from "nsh/desktop";
-import { ChevronDown, ChevronUp, Download, FilePlus, FolderOpen, History, Library, PanelLeft, Search, Trash2 } from "@/components/icons";
+import { ChevronDown, ChevronUp, Download, FilePlus, FolderOpen, History, Library, PanelLeft, Search, Settings as SettingsIcon, Trash2 } from "@/components/icons";
 import { call, connect } from "./src/client.ts";
 import { createFind } from "./src/book/find.ts";
 import { finishSaves } from "./src/book/textSync.ts";
@@ -12,12 +12,17 @@ import { pendingUndo, settleUndos } from "./src/undo.ts";
 import { animateLayout } from "./src/look.ts";
 import { Overview } from "./src/Overview.tsx";
 import { createUpdates, nativeUpdater, type UpdateNotice } from "./src/updates.ts";
+import { loadPrefs, prefs } from "./src/prefs.ts";
+import { Settings, type SettingsPage } from "./src/settings/Settings.tsx";
+import { About } from "./src/settings/About.tsx";
 
 // The component overview is for whoever works on the app: only the dev run (bun, not the bundled server) offers it.
 const DEV = process.env.BUNSHO_SERVER_ENTRY !== undefined;
 const ISSUES = "https://github.com/JinJieBeWater/bunsho/issues";
 // The book to open again after 现在重启 installed an update.
 const REOPEN = "reopen";
+// The book open when bunsho last quit, for 启动时打开 › 上次关闭时的书; closing its window forgets it.
+const LAST = "last";
 
 /** The app: the shelf window, and the window of the one open book. */
 function App() {
@@ -39,6 +44,26 @@ function App() {
     animateLayout();
     sidebar.update((on) => !on);
     void Storage.setItem("sidebar", sidebar() ? "open" : "closed");
+  };
+  const sidebarWidth = signal(280);
+  void Storage.getItem("sidebar-width").then((saved) => saved !== null && sidebarWidth.set(Math.min(360, Math.max(220, Number(saved) || 280))));
+  const setSidebarWidth = (width: number, done: boolean) => {
+    sidebarWidth.set(width);
+    if (done) void Storage.setItem("sidebar-width", String(width));
+  };
+  const settingsPage = signal<SettingsPage>("general");
+  const settingsOpen = signal(false);
+  const aboutOpen = signal(false);
+  const dataDir = signal<string | undefined>(undefined);
+  // One settings window: asked for again, it comes to the front on the page asked for.
+  const showSettings = (page?: SettingsPage) => {
+    if (page !== undefined) settingsPage.set(page);
+    if (settingsOpen()) Window.get("settings")?.focus();
+    else settingsOpen.set(true);
+  };
+  const showAbout = () => {
+    if (aboutOpen()) Window.get("about")?.focus();
+    else aboutOpen.set(true);
   };
   const palette = signal<string | undefined>(undefined);
   const history = signal(false);
@@ -77,6 +102,13 @@ function App() {
       const open = book();
       if (open) void openBook(open.path).catch((e: unknown) => console.error("没能重新打开书", e));
     },
+    // Until the preferences load, the defaults: check, and install on quit.
+    auto: () => prefs()?.autoUpdate ?? true,
+    installOnQuit: () => prefs()?.installOnQuit ?? true,
+  });
+  // 退出时自动安装 turned on sets an update already downloaded to install.
+  effect(() => {
+    if (prefs()?.installOnQuit) untracked(() => void updates.armInstall());
   });
   // 检查更新…, or once an update is downloaded, the restart into it: in the menu and in ⌘K.
   const updateItem = () => {
@@ -90,21 +122,36 @@ function App() {
     .then((running) => {
       server = running;
       connect(running);
-      ready.set(true);
-      updates.start();
-      // A restart into an update opens again the book that was open; its place brings back the chapter and caret.
-      void Storage.getItem(REOPEN).then((path) => {
-        if (path === null) return;
-        void Storage.removeItem(REOPEN);
-        openBook(path).catch((e: unknown) => console.error("没能重新打开书", e));
-      });
+      void call((c) => c.ServerInfo()).then((info) => dataDir.set(info.dataDir));
+      return loadPrefs()
+        .catch((e: unknown) => console.error("没能读出设置", e))
+        .then(() => {
+          ready.set(true);
+          updates.start();
+          return launchBook();
+        });
     })
     .catch((error: unknown) => {
       console.error("服务启动失败", error);
       failure.set("bunsho 没能启动，重新打开试试。");
     });
-  Application.on("quitRequest", () => void Promise.all([finishSaves(), settleUndos()]).finally(() => Application.quit()));
+  // Windows closing as the app quits are not the writer closing the book: it opens again next launch.
+  let quitting = false;
+  Application.on("quitRequest", () => {
+    quitting = true;
+    void Promise.all([finishSaves(), settleUndos()]).finally(() => Application.quit());
+  });
   Application.on("quit", () => server?.stop());
+
+  // A restart into an update opens again the book that was open; otherwise 启动时打开 says whether the book open at
+  // the last quit opens. Its place brings back the chapter and caret.
+  const launchBook = async () => {
+    const reopen = await Storage.getItem(REOPEN);
+    if (reopen !== null) void Storage.removeItem(REOPEN);
+    const last = prefs()?.launch === "shelf" ? null : await Storage.getItem(LAST);
+    const path = reopen ?? last;
+    if (path !== null) await openBook(path).catch((e: unknown) => console.error("没能重新打开书", e));
+  };
 
   // The server holds one book: what is typed in the open one is saved before another opens.
   const openBook = (path: string) =>
@@ -113,6 +160,7 @@ function App() {
       .then((opened) => {
         book.set(opened);
         shelfOpen.set(false);
+        void Storage.setItem(LAST, opened.path);
       });
   const close = () => {
     const saved = finishSaves();
@@ -121,6 +169,7 @@ function App() {
   };
   const closeBook = () => {
     void close();
+    if (!quitting) void Storage.removeItem(LAST);
     showShelf();
   };
   const release = (path: string) => (book()?.path === path ? close() : Promise.resolve());
@@ -148,8 +197,10 @@ function App() {
       {
         label: "bunsho",
         submenu: [
-          { role: "about", label: "关于 bunsho" },
+          { label: "关于 bunsho", onSelect: showAbout },
           { label: update.label, onSelect: update.run },
+          { type: "separator" },
+          { label: "设置…", shortcut: "cmd+,", onSelect: () => showSettings() },
           { type: "separator" },
           { role: "hide", label: "隐藏 bunsho" },
           { role: "hideOthers", label: "隐藏其他" },
@@ -237,7 +288,7 @@ function App() {
       {
         label: "帮助",
         submenu: [
-          { label: "键盘快捷键", disabled: b === undefined, onSelect: () => palette.set("") },
+          { label: "键盘快捷键", onSelect: () => showSettings("keys") },
           { label: "反馈问题", onSelect: () => void openUrl(ISSUES) },
           DEV && { type: "separator" },
           DEV && { label: "组件总览", onSelect: () => overview.set(true) },
@@ -271,6 +322,35 @@ function App() {
           />
         </If>
       </Window>
+      <If when={settingsOpen()}>
+        <Window
+          id="settings"
+          title="设置"
+          onOpenChange={(e) => settingsOpen.set(e.open)}
+          defaultSize={{ width: 740, height: 560 }}
+          minSize={{ width: 660, height: 480 }}
+          maximizable={false}
+          backdrop={prefs()?.translucentSidebar === false ? "none" : "sidebar"}
+          titleBar={{ style: "hidden", height: BAR }}
+        >
+          <Settings page={settingsPage} setPage={settingsPage.set} updates={updates} />
+        </Window>
+      </If>
+      <If when={aboutOpen()}>
+        <Window
+          id="about"
+          title="关于 bunsho"
+          onOpenChange={(e) => aboutOpen.set(e.open)}
+          defaultSize={{ width: 360, height: 320 }}
+          resizable={false}
+          maximizable={false}
+          minimizable={false}
+          closeOnEscape
+          titleBar={{ style: "hidden", height: BAR }}
+        >
+          <About updates={updates} dataDir={dataDir} />
+        </Window>
+      </If>
       <If when={DEV && overview()}>
         <Window id="overview" title="组件总览" defaultSize={{ width: 1100, height: 820 }} titleBar={{ style: "hidden", height: BAR }} onOpenChange={(e) => overview.set(e.open)}>
           <Overview />
@@ -283,7 +363,7 @@ function App() {
             title={open().title || "未命名"}
             defaultSize={{ width: 1280, height: 820 }}
             minSize={{ width: 760, height: 520 }}
-            backdrop="sidebar"
+            backdrop={prefs()?.translucentSidebar === false ? "none" : "sidebar"}
             titleBar={{ style: "hidden", height: BAR }}
             restoreBounds
             onOpenChange={(e) => {
@@ -296,6 +376,10 @@ function App() {
             <BookWindow
               book={open()}
               sidebar={sidebar}
+              toggleSidebar={toggleSidebar}
+              sidebarWidth={sidebarWidth}
+              setSidebarWidth={setSidebarWidth}
+              showShelf={showShelf}
               collapse={() => {
                 animateLayout();
                 sidebar.set(false);
@@ -318,6 +402,7 @@ function App() {
                 { id: "find", label: "查找", shortcut: "mod+f", icon: Search, run: find.open },
                 { id: "find-next", label: "查找下一个", shortcut: "mod+g", icon: ChevronDown, run: () => find.step(1) },
                 { id: "find-prev", label: "查找上一个", shortcut: "shift+mod+g", icon: ChevronUp, run: () => find.step(-1) },
+                { id: "settings", label: "设置…", shortcut: "mod+,", icon: SettingsIcon, run: () => showSettings() },
                 { id: "update", icon: Download, ...updateItem() },
               ]}
             />

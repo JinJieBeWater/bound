@@ -15,22 +15,32 @@ export function toastUpdate(toast: ToastApi, notice: UpdateNotice) {
   void toast(notice.text, { id: "update", testID: "update-toast", duration: TOAST_DURATION, action });
 }
 
-export type UpdateState = { kind: "idle" } | { kind: "downloading"; version: string } | { kind: "ready"; version: string };
+/** `onQuit`: a ready update is set to install as the app quits; otherwise only 现在重启 installs it. */
+export type UpdateState = { kind: "idle" } | { kind: "downloading"; version: string } | { kind: "ready"; version: string; onQuit: boolean };
+
+/** Bytes of the update downloaded so far, and of all of it when known. */
+export interface UpdateProgress {
+  received: number;
+  total?: number | null;
+}
 
 /** What the updates need of `nsh/updater`, so a test can stand in for the network and the installed app. */
 export interface Updater {
   /** The installed version; undefined in a development run, which does not update. */
   version: () => string | undefined;
+  /** The installed build number; undefined in a development run. */
+  build: () => number | undefined;
   check: () => Promise<{ version: string; canInstall: boolean; url: string } | null>;
-  download: () => Promise<void>;
+  download: (onProgress: (progress: UpdateProgress) => void) => Promise<void>;
   installOnQuit: () => Promise<void>;
   installAndRestart: () => Promise<void>;
 }
 
 export const nativeUpdater: Updater = {
   version: () => nshUpdater.shellInfo().version ?? undefined,
+  build: () => nshUpdater.shellInfo().build ?? undefined,
   check: () => nshUpdater.checkForUpdate(),
-  download: () => nshUpdater.downloadUpdate(),
+  download: (onProgress) => nshUpdater.downloadUpdate(onProgress),
   installOnQuit: () => nshUpdater.installOnQuit(),
   installAndRestart: () => nshUpdater.installAndRestart(),
 };
@@ -44,6 +54,10 @@ export interface UpdateHooks {
   prepare: () => Promise<void>;
   /** The restart failed after `prepare`: the app carries on as it was. */
   recover: () => void;
+  /** The writer's 自动检查并后台下载更新: without it only a check they ask for runs. */
+  auto: () => boolean;
+  /** The writer's 退出时自动安装: a downloaded update is set to install as the app quits. */
+  installOnQuit: () => boolean;
 }
 
 /**
@@ -52,20 +66,24 @@ export interface UpdateHooks {
  */
 export function createUpdates(api: Updater, hooks: UpdateHooks) {
   const state = signal<UpdateState>({ kind: "idle" });
+  const progress = signal<UpdateProgress | undefined>(undefined);
+  /** When the last check that reached the feed ended. */
+  const checked = signal<Date | undefined>(undefined);
   const say = (text: string, action?: UpdateNotice["action"]) => hooks.notify({ text, action });
   const restartAction = { label: "现在重启", run: () => void restart() };
-  const readyText = (version: string) => `新版本 ${version} 已下载，退出 bunsho 时更新`;
+  const readyText = (version: string, onQuit: boolean) => `新版本 ${version} 已下载${onQuit ? "，退出 bunsho 时更新" : ""}`;
   let checking = false;
 
   async function check(asked: boolean) {
     const now = state();
-    if (now.kind === "ready") return asked && say(readyText(now.version), restartAction);
+    if (now.kind === "ready") return asked && say(readyText(now.version, now.onQuit), restartAction);
     if (now.kind === "downloading") return asked && say(`正在下载 ${now.version}…`);
     if (api.version() === undefined) return asked && say("开发版不检查更新");
     if (checking) return;
     checking = true;
     try {
       const found = await api.check();
+      checked.set(new Date());
       if (found === null) return asked && say(`已是最新版本 ${api.version()}`);
       if (!found.canInstall) {
         console.log(`新版本 ${found.version} 没法自动安装：这份 bunsho 所在的位置不能写`);
@@ -73,12 +91,14 @@ export function createUpdates(api: Updater, hooks: UpdateHooks) {
       }
       state.set({ kind: "downloading", version: found.version });
       if (asked) say(`正在下载 ${found.version}…`);
-      await api.download();
-      await api.installOnQuit();
-      state.set({ kind: "ready", version: found.version });
-      say(readyText(found.version), restartAction);
+      await api.download(progress.set);
+      const onQuit = hooks.installOnQuit();
+      if (onQuit) await api.installOnQuit();
+      state.set({ kind: "ready", version: found.version, onQuit });
+      say(readyText(found.version, onQuit), restartAction);
     } catch (error) {
       if (state().kind === "downloading") state.set({ kind: "idle" });
+      progress.set(undefined);
       console.error("检查更新失败", error);
       if (asked) say("没能检查更新，稍后再试");
     } finally {
@@ -98,13 +118,29 @@ export function createUpdates(api: Updater, hooks: UpdateHooks) {
     }
   }
 
-  /** Checks now and every six hours; nothing in a development run. Returns the stop. */
+  /** 退出时自动安装 turned on sets a downloaded update to install as the app quits. NSH cannot unset it again:
+   * turned off, it holds for the next update. */
+  async function armInstall() {
+    const now = state();
+    if (now.kind !== "ready" || now.onQuit || !hooks.installOnQuit()) return;
+    try {
+      await api.installOnQuit();
+      state.set({ ...now, onQuit: true });
+    } catch (error) {
+      console.error("没能定为退出时安装", error);
+    }
+  }
+
+  /** Checks now and every six hours while the writer lets it; nothing in a development run. Returns the stop. */
   function start() {
     if (api.version() === undefined) return () => {};
-    void check(false);
-    const timer = setInterval(() => void check(false), CHECK_EVERY);
+    const background = () => void (hooks.auto() && check(false));
+    background();
+    const timer = setInterval(background, CHECK_EVERY);
     return () => clearInterval(timer);
   }
 
-  return { state, check, restart, start };
+  return { state, progress, checked, version: api.version, build: api.build, check, restart, start, armInstall };
 }
+
+export type Updates = ReturnType<typeof createUpdates>;

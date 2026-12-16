@@ -1,6 +1,6 @@
 import { cleanup, effect, signal, untracked } from "nsh";
 import { baseKeymap, createRichEditor, history, redo, RichEditor, undo, type RichEditorSession } from "nsh/base";
-import { paragraph, type } from "../look.ts";
+import { paragraph, prose } from "../look.ts";
 import type { useText } from "./ChapterEditor.tsx";
 import { docOf, schema, textOf } from "./paragraphs.ts";
 
@@ -41,7 +41,7 @@ export function Prose(props: { text: ReturnType<typeof useText>; testID?: string
           caret: "bg-primary",
           selection: "bg-sel",
           placeholder: "text-fg3",
-          nodes: { paragraph: `${type.prose} ${paragraph} text-foreground` },
+          nodes: { paragraph: `${prose()} ${paragraph} text-foreground` },
         }}
         onChange={() => {
           if (editor === undefined) return;

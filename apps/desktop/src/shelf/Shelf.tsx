@@ -9,7 +9,9 @@ import { toastUpdate, type UpdateNotice } from "../updates.ts";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
+import { Kbd } from "@/components/ui/kbd";
 import { createToaster } from "@/components/ui/toast";
 import { Plus } from "@/components/icons";
 import { Icon } from "@/lib/ui/icons";
@@ -225,14 +227,62 @@ export function Shelf(props: ShelfProps) {
   // As many columns as fit, the grid centred: the same room left and right.
   const width = signal(0);
   const columns = () => Math.max(1, Math.floor((width() - 64 + GAP) / (COVER + GAP)));
+  const shown = () => books().filter((book) => !away().has(book.path));
+  // A first launch (or a shelf emptied) says what a book is and how to start; the first book brings the grid back.
+  const empty = () => books.state() === "ready" && shown().length === 0;
+  const newBook = () => (
+    <Press
+      testID="new-book"
+      ref={(node: ViewRef) => (newBookTile = node)}
+      onPress={() => props.setCreating(true)}
+      accessibilityLabel="新建书"
+      focusVisibleStyle={feedback.focusRing()}
+      class={`aspect-[3/4] w-(--w-cover) items-center justify-center gap-2 rounded-md border border-border hover:bg-hover active:bg-press ${motionClass("colors")}`}
+    >
+      <Icon icon={Plus} size={16} tint={token("fg3")} />
+      <Text class={`${type.ui} text-fg3`}>新建书</Text>
+    </Press>
+  );
   return (
     <View class="flex-1 bg-background" onLayout={(e) => width.set(e.bounds.size.width)}>
       <View desktop={{ windowDrag: true }} class="h-(--h-bar)" />
-      <Scroll class="flex-1" contentClass="items-center">
-        <View class="flex-row flex-wrap gap-x-12 gap-y-12 pb-12 pt-(--page-inset)" style={{ width: columns() * COVER + (columns() - 1) * GAP }}>
-          {books()
-            .filter((book) => !away().has(book.path))
-            .map((book) => (
+      <If
+        when={!empty()}
+        else={
+          <View testID="shelf-empty" class="flex-1 items-center justify-center pb-(--h-bar)">
+            <Empty>
+              <EmptyHeader>
+                <EmptyTitle>开始写你的第一本书</EmptyTitle>
+                <EmptyDescription>每本书是一个独立的 .bunsho 文件，存在你自己的文件夹里，随时拷贝备份。</EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent class="items-center gap-6">
+                {newBook()}
+                <View class="flex-row items-center gap-2">
+                  <Button variant="secondary" testID="open-existing" onPress={() => props.setChoosing(true)}>
+                    打开已有书…
+                  </Button>
+                  <Kbd>⌘O</Kbd>
+                </View>
+              </EmptyContent>
+            </Empty>
+            <View class="absolute bottom-6 flex-row items-center gap-4">
+              {[
+                ["⌘N", "新建书"],
+                ["⌘O", "打开书"],
+                ["⌘,", "设置"],
+              ].map(([key, what]) => (
+                <View class="flex-row items-center gap-1">
+                  <Kbd>{key}</Kbd>
+                  <Text class={`${type.meta} text-fg3`}>{what}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        }
+      >
+        <Scroll class="flex-1" contentClass="items-center">
+          <View class="flex-row flex-wrap gap-x-12 gap-y-12 pb-12 pt-(--page-inset)" style={{ width: columns() * COVER + (columns() - 1) * GAP }}>
+            {shown().map((book) => (
               <Cover
                 book={book}
                 onOpen={() => open(book.path)}
@@ -240,19 +290,10 @@ export function Shelf(props: ShelfProps) {
                 onFocus={(on) => (on ? focused.set(book.path) : focused() === book.path && focused.set(undefined))}
               />
             ))}
-          <Press
-            testID="new-book"
-            ref={(node: ViewRef) => (newBookTile = node)}
-            onPress={() => props.setCreating(true)}
-            accessibilityLabel="新建书"
-            focusVisibleStyle={feedback.focusRing()}
-            class={`aspect-[3/4] w-(--w-cover) items-center justify-center gap-2 rounded-md border border-border hover:bg-hover active:bg-press ${motionClass("colors")}`}
-          >
-            <Icon icon={Plus} size={16} tint={token("fg3")} />
-            <Text class={`${type.ui} text-fg3`}>新建书</Text>
-          </Press>
-        </View>
-      </Scroll>
+            {newBook()}
+          </View>
+        </Scroll>
+      </If>
       <NewBook
         open={props.creating()}
         onClose={() => props.setCreating(false)}

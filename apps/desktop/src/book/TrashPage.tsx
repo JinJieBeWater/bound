@@ -3,7 +3,8 @@ import { computed, List, resource, signal, Text, token, View, type ViewRef } fro
 import { call } from "../client.ts";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft } from "@/components/icons";
-import { column, type } from "../look.ts";
+import { column, columnWidth, type } from "../look.ts";
+import { TopBar } from "./TopBar.tsx";
 import { deletedLabel, volumeLabel } from "./format.ts";
 
 function Row(props: { id: string; title: string; detail: string; onRestore: () => void; ref: (node: ViewRef) => void }) {
@@ -97,8 +98,8 @@ export function TrashPage(props: { plan: () => Plan; lore: () => unknown; onExit
 
   return (
     <View testID="trash" class="flex-1">
-      <View desktop={{ windowDrag: true }} class="h-(--h-bar) items-center px-6">
-        <View class="w-full max-w-(--w-col) flex-1 flex-row items-center">
+      <TopBar>
+        <View class={`${columnWidth()} flex-1 flex-row items-center`}>
           <Button
             variant="ghost"
             size="sm"
@@ -111,7 +112,7 @@ export function TrashPage(props: { plan: () => Plan; lore: () => unknown; onExit
             回到正文
           </Button>
         </View>
-      </View>
+      </TopBar>
       <List
         each={rows()}
         keyExtractor={(r) => r.key}
@@ -119,7 +120,7 @@ export function TrashPage(props: { plan: () => Plan; lore: () => unknown; onExit
         class="flex-1"
         contentClass="items-center px-6 pb-12"
         header={
-          <View class={column}>
+          <View class={column()}>
             <Text role="header" class={`${type.title} text-foreground`}>
               回收站
             </Text>
@@ -134,7 +135,7 @@ export function TrashPage(props: { plan: () => Plan; lore: () => unknown; onExit
             {(r) => {
               const item = r();
               return (
-                <View class="w-full max-w-(--w-col)">
+                <View class={`${columnWidth()}`}>
                   {"section" in item ? (
                     <Text role="header" class={`pb-1 pt-6 ${type.meta} text-fg3`}>
                       {item.section}

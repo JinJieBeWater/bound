@@ -5,7 +5,8 @@ import { call, watch } from "../client.ts";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft } from "@/components/icons";
 import { chapterLabel, dayLabel, deltaLabel, timeLabel } from "./format.ts";
-import { column, paragraph, type } from "../look.ts";
+import { column, columnWidth, paragraph, prose, sidebarGround, type } from "../look.ts";
+import { TopBar } from "./TopBar.tsx";
 import { FindBar } from "./FindBar.tsx";
 import { cut, findAll, pick, type Find, type Range } from "./find.ts";
 import { markedParagraphs } from "./paragraphs.ts";
@@ -65,7 +66,7 @@ function Marked(props: {
     <>
       {props.paragraphs.map((segments, i) => (
         <Text
-          class={`${type.prose} ${paragraph} text-foreground`}
+          class={`${prose()} ${paragraph} text-foreground`}
           accessibilityLabel={spoken(segments)}
           onLayout={(e) => props.onPlaced(i, e.bounds.origin.y)}
         >
@@ -212,8 +213,8 @@ export function HistoryView(props: HistoryViewProps) {
   return (
     <View testID="history" class="flex-1 flex-row">
       <View class="flex-1 bg-background">
-        <View desktop={{ windowDrag: true }} class="h-(--h-bar) items-center px-6">
-          <View class="w-full max-w-(--w-col) flex-1 flex-row items-center gap-3">
+        <TopBar>
+          <View class={`${columnWidth()} flex-1 flex-row items-center gap-3`}>
             <Button variant="ghost" size="sm" icon={ChevronLeft} onPress={props.onExit} testID="history-exit" class="-ml-2">
               回到正文
             </Button>
@@ -236,7 +237,7 @@ export function HistoryView(props: HistoryViewProps) {
               恢复这一版
             </Button>
           </View>
-        </View>
+        </TopBar>
         <Scroll
           ref={(node: ScrollRef) => (page = node)}
           onLayout={(e) => (viewport = e.bounds.size.height)}
@@ -245,7 +246,7 @@ export function HistoryView(props: HistoryViewProps) {
           class="flex-1"
           contentClass="items-center px-6"
         >
-          <View class={`${column} pb-24`}>
+          <View class={`${column()} pb-24`}>
             <If when={shown()}>
               {(v) => (
                 <>
@@ -271,13 +272,13 @@ export function HistoryView(props: HistoryViewProps) {
         {/* The bar's row holds 恢复这一版 at the column's end, so the find bar floats over the text, 4 under the row. */}
         <If when={find.opened() > 0}>
           <View style={{ pointerEvents: "box-none" }} class="absolute inset-x-0 top-(--h-bar) items-center px-6 pt-1">
-            <View style={{ pointerEvents: "box-none" }} class="w-full max-w-(--w-col) flex-row justify-end">
+            <View style={{ pointerEvents: "box-none" }} class={`${columnWidth()} flex-row justify-end`}>
               <FindBar find={find} at={current()} total={hits().length} onClose={() => {}} />
             </View>
           </View>
         </If>
       </View>
-      <View class="w-(--w-side) border-l border-border bg-sidebar">
+      <View class={`w-(--w-side) border-l border-border ${sidebarGround()}`}>
         <View desktop={{ windowDrag: true }} class="h-(--h-bar) justify-center px-5">
           <Text class={`${type.ui} font-semibold text-foreground`}>历史</Text>
         </View>

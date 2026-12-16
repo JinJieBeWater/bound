@@ -9,7 +9,9 @@ const dataDir = process.env.BUNSHO_BOOKS_DIR === process.env.BUNSHO_DATA_DIR ? p
 test("the shelf makes a book, opens it in the book window, shows it on the shelf after, and moves it to the Trash and back", async () => {
   if (!dataDir) throw new Error("set BUNSHO_DATA_DIR and BUNSHO_BOOKS_DIR to one throwaway folder");
   const app = await open("./App.tsx", { network: "live" });
-  await app.waitFor("id:new-book", { timeout: 20000 });
+  // A shelf with no book yet says how to start; the first book brings back the grid.
+  await app.waitFor("id:shelf-empty", { timeout: 20000 });
+  await app.window("shelf").screenshot(`${dataDir}/shelf-empty.png`);
 
   await app.press("id:new-book");
   await app.type("id:new-title", "夜行");
@@ -437,4 +439,42 @@ test("the page follows the caret while typing, a chapter opened again shows its 
     return t !== null && t.y < 0 && t.y + t.height <= 820;
   }, { timeout: 10000 });
   await app.window("book").screenshot(`${dataDir}/jump-far.png`);
+});
+
+test("设置 is one window: ⌘, again brings it back on its page, and the title row stays when the sidebar goes", async () => {
+  if (!dataDir) throw new Error("set BUNSHO_DATA_DIR and BUNSHO_BOOKS_DIR to one throwaway folder");
+  const app = await open("./App.tsx", { network: "live" });
+  await app.waitFor("id:new-book", { timeout: 20000 });
+  await app.press("id:new-book");
+  await app.type("id:new-title", "设置");
+  await app.press("id:create-book");
+  await app.waitFor("id:chapter-text", { timeout: 10000 });
+
+  // The sidebar's toggle sits beside the book's name; collapsed, both stay at the title bar's start.
+  await app.press("id:sidebar-toggle");
+  await app.waitUntil(() => !app.shows("id:tab-toc") && app.shows("id:book-title"), { timeout: 10000 });
+  await app.window("book").screenshot(`${dataDir}/book-collapsed.png`);
+  await app.press("id:sidebar-toggle");
+  await app.waitFor("id:tab-toc", { timeout: 10000 });
+  // Its edge drags it wider, as far as 360, and it stays that wide.
+  await app.drag("id:sidebar-edge", { x: 200 });
+  await app.waitUntil(() => app.layout("id:sidebar")?.width === 360 && app.storage()["sidebar-width"] === "360", { timeout: 10000 });
+
+  await app.keyboard.press("mod+k");
+  await app.waitFor("id:palette", { timeout: 10000 });
+  await app.press("id:palette-cmd:settings");
+  await app.waitFor("id:settings", { timeout: 10000 });
+  await app.press("id:settings-writing");
+  await app.waitFor("id:prose-preview", { timeout: 10000 });
+  await app.window("settings").screenshot(`${dataDir}/settings-writing.png`);
+  await app.press("id:settings-keys");
+  await app.waitUntil(() => app.texts().includes("查看选中设定"), { timeout: 10000 });
+  await app.window("settings").screenshot(`${dataDir}/settings-keys.png`);
+
+  // Asked for again from the book window, it is the same window, still on its page.
+  await app.press("id:tab-toc");
+  await app.keyboard.press("mod+,");
+  await app.waitUntil(() => app.windowIds().filter((id) => id === "settings").length === 1 && app.texts().includes("查看选中设定"), {
+    timeout: 10000,
+  });
 });

@@ -3,6 +3,7 @@ import { createUpdates, type Updater, type UpdateNotice } from "./updates.ts";
 
 /** The updater as `nsh/updater` behaves, with the feed's answer and the downloads held by the test. */
 function fakeUpdater(installed: string | undefined) {
+  const prefs = { auto: true, installOnQuit: true };
   let answer: () => Promise<{ version: string; canInstall: boolean; url: string } | null> = async () => null;
   let downloaded: () => void = () => {};
   const calls: string[] = [];
@@ -10,8 +11,13 @@ function fakeUpdater(installed: string | undefined) {
   const restart = new Promise<void>((done) => (restarted = done));
   const api: Updater = {
     version: () => installed,
+    build: () => undefined,
     check: () => answer(),
-    download: () => new Promise((done) => (downloaded = done)),
+    download: (onProgress) =>
+      new Promise((done) => {
+        onProgress({ received: 10, total: 40 });
+        downloaded = done;
+      }),
     installOnQuit: async () => void calls.push("installOnQuit"),
     installAndRestart: async () => {
       calls.push("installAndRestart");
@@ -23,10 +29,13 @@ function fakeUpdater(installed: string | undefined) {
     notify: (notice: UpdateNotice) => void said.push(notice),
     prepare: async () => void calls.push("prepare"),
     recover: () => void calls.push("recover"),
+    auto: () => prefs.auto,
+    installOnQuit: () => prefs.installOnQuit,
   };
   return {
     api,
     hooks,
+    prefs,
     said,
     calls,
     finds: (version: string | null, canInstall = true) => (answer = async () => (version === null ? null : { version, canInstall, url: `https://example.test/${version}` })),
@@ -64,12 +73,13 @@ test("a found update downloads, waits to install on quit, and 现在重启 saves
   await Promise.resolve();
   await Promise.resolve();
   expect(updates.state()).toEqual({ kind: "downloading", version: "0.2.0" });
+  expect(updates.progress()).toEqual({ received: 10, total: 40 });
   // A second check while it downloads neither checks nor downloads again.
   await updates.check(true);
   feed.finishDownload();
   await checking;
 
-  expect(updates.state()).toEqual({ kind: "ready", version: "0.2.0" });
+  expect(updates.state()).toEqual({ kind: "ready", version: "0.2.0", onQuit: true });
   expect(feed.calls).toEqual(["installOnQuit"]);
   expect(texts(feed.said)).toEqual(["正在下载 0.2.0…", "正在下载 0.2.0…", "新版本 0.2.0 已下载，退出 bunsho 时更新"]);
   expect(feed.said[2]?.action?.label).toBe("现在重启");
@@ -122,4 +132,31 @@ test("an update this copy cannot install itself is offered as a download, and a 
   devUpdates.start()();
   await devUpdates.check(true);
   expect(texts(dev.said)).toEqual(["开发版不检查更新"]);
+});
+
+test("with 自动检查 off nothing checks in the background; with 退出时自动安装 off the update waits for 现在重启 until it is turned on", async () => {
+  const feed = fakeUpdater("0.1.0");
+  feed.prefs.auto = false;
+  feed.prefs.installOnQuit = false;
+  let checks = 0;
+  feed.api.check = async () => (checks++, { version: "0.2.0", canInstall: true, url: "" });
+  const updates = createUpdates(feed.api, feed.hooks);
+  updates.start()();
+  expect(checks).toBe(0);
+  expect(updates.checked()).toBe(undefined);
+
+  const checking = updates.check(true);
+  await Promise.resolve();
+  await Promise.resolve();
+  feed.finishDownload();
+  await checking;
+  expect(updates.checked() !== undefined).toBe(true);
+  expect(updates.state()).toEqual({ kind: "ready", version: "0.2.0", onQuit: false });
+  expect(texts(feed.said).at(-1)).toBe("新版本 0.2.0 已下载");
+  expect(feed.calls).toEqual([]);
+
+  feed.prefs.installOnQuit = true;
+  await updates.armInstall();
+  expect(feed.calls).toEqual(["installOnQuit"]);
+  expect(updates.state()).toEqual({ kind: "ready", version: "0.2.0", onQuit: true });
 });

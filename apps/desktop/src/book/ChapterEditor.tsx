@@ -19,7 +19,8 @@ import {
 import { call, watch } from "../client.ts";
 import { chineseNumber, groupDigits } from "./format.ts";
 import { docOf, offsetOf, positionOf, schema, textOf } from "./paragraphs.ts";
-import { column, paragraph, type } from "../look.ts";
+import { column, columnWidth, paragraph, prose, type } from "../look.ts";
+import { TopBar } from "./TopBar.tsx";
 import { FindBar } from "./FindBar.tsx";
 import { pick, type Find, type Range } from "./find.ts";
 import { SelectionBar } from "./SelectionBar.tsx";
@@ -226,9 +227,9 @@ export function ChapterEditor(props: ChapterEditorProps) {
 
   return (
     <View class="flex-1">
-      <View desktop={{ windowDrag: true }} class="h-(--h-bar) items-center px-6">
+      <TopBar>
         <If when={find.opened() > 0}>
-          <View class="w-full max-w-(--w-col) flex-row justify-end pt-1">
+          <View class={`${columnWidth()} flex-row justify-end pt-1`}>
             <FindBar
               find={find}
               at={current()}
@@ -240,7 +241,7 @@ export function ChapterEditor(props: ChapterEditorProps) {
             />
           </View>
         </If>
-      </View>
+      </TopBar>
       <Scroll
         ref={(node: ScrollRef) => (page = node)}
         onLayout={(e) => (viewport = e.bounds.size.height)}
@@ -249,7 +250,7 @@ export function ChapterEditor(props: ChapterEditorProps) {
         class="flex-1"
         contentClass="items-center px-6"
       >
-        <View class={`${column} pb-24`}>
+        <View class={`${column()} pb-24`}>
           <View class="flex-row items-baseline gap-2">
             <Text class={`${type.heading} text-foreground`}>
               {props.chapter.number === null ? "番外" : `第${chineseNumber(props.chapter.number)}章`}
@@ -278,7 +279,7 @@ export function ChapterEditor(props: ChapterEditorProps) {
               accessibilityLabel="正文"
               editor={editor ?? open(untracked(() => text.value()) ?? "")}
               autoFocus
-              classes={{ content: "p-0", caret: "bg-primary", selection: "bg-sel", nodes: { paragraph: `${type.prose} ${paragraph} text-foreground` } }}
+              classes={{ content: "p-0", caret: "bg-primary", selection: "bg-sel", nodes: { paragraph: `${prose()} ${paragraph} text-foreground` } }}
               onChange={() => {
                 if (editor === undefined) return;
                 typed = true;
@@ -346,7 +347,7 @@ export function ChapterEditor(props: ChapterEditorProps) {
       </If>
       {/* The count has a strip of its own under the text, its end on the column's; a failed save says so there. */}
       <View class="h-8 items-center px-6">
-        <View class="w-full max-w-(--w-col) flex-row justify-end">
+        <View class={`${columnWidth()} flex-row justify-end`}>
           <If
             when={failures() > 0}
             else={
