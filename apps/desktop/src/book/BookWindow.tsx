@@ -468,6 +468,7 @@ export function BookWindow(props: BookWindowProps) {
                   onSearch={(text) => props.setPalette(text)}
                   onSelected={selectedText.set}
                   loreCard={loreCard}
+                  covered={props.palette() !== undefined}
                   onOpenLore={(id) => {
                     tab.set("lore");
                     openLore(id);

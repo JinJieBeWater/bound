@@ -138,19 +138,23 @@ export interface ToastApi {
 export type ToastProps = BaseToastProps & {
   /** What it is about: gives it the type's icon, in a column of its own. */
   type?: ToastType;
+  // bunsho: a title with no description or progress under it takes every row, so it centres on the action beside it
+  // instead of sitting at the top of the row the action stretched.
+  /** Only a `ToastTitle` in the text column. */
+  titleOnly?: boolean;
   children?: JSX.Element;
 };
 
 /** A toast. Its children are its parts; it draws the surface they sit on. */
 export function Toast(props: ToastProps) {
-  const [, rest] = split(props, ["type", "children", "class", "classList", "style"]);
+  const [, rest] = split(props, ["type", "titleOnly", "children", "class", "classList", "style"]);
   const hasIcon = () => props.type !== undefined;
   const material = computed(() => hostMaterial(surface("overlay")));
   // Each look is split once per read, and its class and rest both come from that one split.
   const frame = computed(() => lookClasses(toastLook(hasIcon(), material().style)));
   const ink = computed(() => lookClasses({ color: surface("overlay").ink }));
   return (
-    <ToastContext.Provider value={{ type: () => props.type, hasIcon, testID: () => props.testID }}>
+    <ToastContext.Provider value={{ type: () => props.type, hasIcon, titleOnly: () => props.titleOnly === true, testID: () => props.testID }}>
       <BaseToast
         {...rest}
         {...material().props}
@@ -214,7 +218,7 @@ export function ToastTitle(props: ToastTitleProps) {
     <Text
       testID={partTestID(toast.testID(), "title")}
       class={look().class}
-      style={[toastTextCell(toast.hasIcon(), 1), look().rest]}
+      style={[toastTextCell(toast.hasIcon(), 1), toast.titleOnly() ? { gridRowEnd: -1, alignSelf: "center" } : null, look().rest]}
     >
       {props.children}
     </Text>
@@ -418,12 +422,14 @@ export function onToastEvent(listener: (event: ToastEvent) => void): () => void 
 interface ToastContextValue {
   type: () => ToastType | undefined;
   hasIcon: () => boolean;
+  titleOnly: () => boolean;
   testID: () => string | undefined;
 }
 
 const ToastContext = context<ToastContextValue>({
   type: () => undefined,
   hasIcon: () => false,
+  titleOnly: () => false,
   testID: () => undefined,
 });
 
@@ -840,6 +846,7 @@ function ToastItem(props: {
   return (
     <Toast
       type={type()}
+      titleOnly={!record().description && progress() === undefined}
       testID={record().testID}
       transitionStatus={props.entry.status}
       accessibilityLabel={[record().title, record().description].filter(Boolean).join(". ")}

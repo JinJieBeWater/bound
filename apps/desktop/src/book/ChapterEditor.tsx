@@ -67,6 +67,8 @@ export interface ChapterEditorProps {
   onSelected: (text: string) => void;
   /** Bumped by 查看设定 (⌘I): the bar over the selection opens the card of the entry the selection names. */
   loreCard: () => number;
+  /** ⌘K is over the page: the bar over the selection, a native overlay too, would draw above it. */
+  covered: boolean;
   /** Where the caret was when the writer left this chapter, to put it back. */
   caret: number | undefined;
   /** How many characters from the caret a search jump selects (its hit), 0 for none. */
@@ -322,7 +324,7 @@ export function ChapterEditor(props: ChapterEditorProps) {
           </If>
         </View>
       </Scroll>
-      <If when={find.opened() === 0 && !barHidden() && !composing() && selected() !== "" ? selectionBox() : undefined}>
+      <If when={!props.covered && find.opened() === 0 && !barHidden() && !composing() && selected() !== "" ? selectionBox() : undefined}>
         {(anchor) => (
           <SelectionBar
             selected={selected()}
