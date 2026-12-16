@@ -5,6 +5,7 @@ import { Menu, moveToTrash, revealPath } from "nsh/desktop";
 import { call } from "../client.ts";
 import { clip } from "../book/format.ts";
 import { toastPlain, toastUndo } from "../undo.ts";
+import { toastUpdate, type UpdateNotice } from "../updates.ts";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
@@ -36,6 +37,8 @@ export interface ShelfMenu {
   cover: RecentBook | undefined;
   reveal: () => void;
   trash: () => void;
+  /** Shows an update notice in this window. */
+  notify: (notice: UpdateNotice) => void;
 }
 
 /** The characters of a title in columns of at most `rows`, read top to bottom, right to left. */
@@ -198,6 +201,7 @@ export function Shelf(props: ShelfProps) {
         cover: book,
         reveal: () => book !== undefined && !book.missing && void revealPath(book.path),
         trash: () => book !== undefined && remove(book),
+        notify: (notice) => toastUpdate(toast, notice),
       }),
     );
   });

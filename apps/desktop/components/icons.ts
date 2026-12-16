@@ -5,6 +5,7 @@ export {
   ChevronRight,
   ChevronUp,
   Copy,
+  Download,
   FilePlus,
   FolderOpen,
   History,

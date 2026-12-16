@@ -23,6 +23,7 @@ import { Toc } from "./Toc.tsx";
 import { type Restored, TrashPage } from "./TrashPage.tsx";
 import { loreNamed } from "./SelectionBar.tsx";
 import { pendingUndo, toastPlain, toastUndo, type Undo } from "../undo.ts";
+import { toastUpdate, type UpdateNotice } from "../updates.ts";
 
 /** The plan a stream of updates builds: the whole plan, then chapter rows replaced as they change. */
 export function applyUpdate(plan: Plan | undefined, update: PlanUpdate): Plan | undefined {
@@ -37,6 +38,8 @@ export function applyUpdate(plan: Plan | undefined, update: PlanUpdate): Plan | 
 
 /** What the menu bar's 章 and 显示 menus act on in the book window, and whether each can. */
 export interface BookMenu {
+  /** Shows an update notice in this window. */
+  notify: (notice: UpdateNotice) => void;
   /** The current chapter is an extra; undefined without a current chapter. */
   extra: boolean | undefined;
   /** The volume 新章 and 删除这一卷 act on (the one the keyboard is on in 目录, else the current chapter's) is empty;
@@ -331,6 +334,7 @@ export function BookWindow(props: BookWindowProps) {
       const chapter = chapterShown();
       const volume = targetVolume();
       props.onMenu({
+        notify: (notice) => toastUpdate(show, notice),
         extra: chapter?.extra,
         volumeEmpty: volume === undefined ? undefined : volume.chapters.length === 0,
         lore: loreNamed(lore() ?? [], selectedText()) !== undefined,

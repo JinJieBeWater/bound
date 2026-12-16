@@ -1,7 +1,7 @@
 import type { OpenedBook } from "@bunsho/contracts";
-import { computed, effect, mount, signal, Storage, Text, token, View } from "nsh";
+import { computed, effect, mount, openUrl, signal, Storage, Text, token, untracked, View } from "nsh";
 import { Application, focusedWindow, Menu, Window } from "nsh/desktop";
-import { ChevronDown, ChevronUp, FilePlus, FolderOpen, History, Library, PanelLeft, Search, Trash2 } from "@/components/icons";
+import { ChevronDown, ChevronUp, Download, FilePlus, FolderOpen, History, Library, PanelLeft, Search, Trash2 } from "@/components/icons";
 import { call, connect } from "./src/client.ts";
 import { createFind } from "./src/book/find.ts";
 import { finishSaves } from "./src/book/textSync.ts";
@@ -11,9 +11,13 @@ import { Shelf, type ShelfMenu } from "./src/shelf/Shelf.tsx";
 import { pendingUndo, settleUndos } from "./src/undo.ts";
 import { animateLayout } from "./src/look.ts";
 import { Overview } from "./src/Overview.tsx";
+import { createUpdates, nativeUpdater, type UpdateNotice } from "./src/updates.ts";
 
 // The component overview is for whoever works on the app: only the dev run (bun, not the bundled server) offers it.
 const DEV = process.env.BUNSHO_SERVER_ENTRY !== undefined;
+const ISSUES = "https://github.com/JinJieBeWater/bunsho/issues";
+// The book to open again after 现在重启 installed an update.
+const REOPEN = "reopen";
 
 /** The app: the shelf window, and the window of the one open book. */
 function App() {
@@ -50,11 +54,49 @@ function App() {
   const noWord = computed(() => find.query() === "");
   let server: RunningServer | undefined;
 
+  // The window in front shows an update notice: the shelf while it has the keyboard or no book is open.
+  const notify = (notice: UpdateNotice) =>
+    untracked(() => {
+      const shown = shelfKey() || !bookMenu() ? shelfMenu() : bookMenu();
+      if (shown) shown.notify(notice);
+      else console.log(notice.text);
+    });
+  const updates = createUpdates(nativeUpdater, {
+    notify,
+    // As a quit does: what is typed is saved, and the book open now is closed (its backup made, its file let go) to open again.
+    prepare: async () => {
+      await Promise.all([finishSaves(), settleUndos()]);
+      const open = book();
+      if (!open) return;
+      await Storage.setItem(REOPEN, open.path);
+      await call((c) => c.CloseBook());
+    },
+    recover: () => {
+      void Storage.removeItem(REOPEN);
+      const open = book();
+      if (open) void openBook(open.path).catch((e: unknown) => console.error("没能重新打开书", e));
+    },
+  });
+  // 检查更新…, or once an update is downloaded, the restart into it: in the menu and in ⌘K.
+  const updateItem = () => {
+    const update = updates.state();
+    return update.kind === "ready"
+      ? { label: `重新启动以更新到 ${update.version}`, run: () => void updates.restart() }
+      : { label: "检查更新…", run: () => void updates.check(true) };
+  };
+
   startServer((line) => console.log(`[server] ${line}`))
     .then((running) => {
       server = running;
       connect(running);
       ready.set(true);
+      updates.start();
+      // A restart into an update opens again the book that was open; its place brings back the chapter and caret.
+      void Storage.getItem(REOPEN).then((path) => {
+        if (path === null) return;
+        void Storage.removeItem(REOPEN);
+        openBook(path).catch((e: unknown) => console.error("没能重新打开书", e));
+      });
     })
     .catch((error: unknown) => {
       console.error("服务启动失败", error);
@@ -100,11 +142,13 @@ function App() {
     const b = bookMenu();
     const shelf = shelfKey() ? shelfMenu() : undefined;
     const undo = pendingUndo();
+    const update = updateItem();
     Menu.setApplicationMenu([
       {
         label: "bunsho",
         submenu: [
           { role: "about", label: "关于 bunsho" },
+          { label: update.label, onSelect: update.run },
           { type: "separator" },
           { role: "hide", label: "隐藏 bunsho" },
           { role: "hideOthers", label: "隐藏其他" },
@@ -193,8 +237,7 @@ function App() {
         label: "帮助",
         submenu: [
           { label: "键盘快捷键", disabled: b === undefined, onSelect: () => palette.set("") },
-          // Nowhere to send it yet: shown, as the guides ask, and off.
-          { label: "反馈问题", disabled: true },
+          { label: "反馈问题", onSelect: () => void openUrl(ISSUES) },
           DEV && { type: "separator" },
           DEV && { label: "组件总览", onSelect: () => overview.set(true) },
         ],
@@ -274,6 +317,7 @@ function App() {
                 { id: "find", label: "查找", shortcut: "mod+f", icon: Search, run: find.open },
                 { id: "find-next", label: "查找下一个", shortcut: "mod+g", icon: ChevronDown, run: () => find.step(1) },
                 { id: "find-prev", label: "查找上一个", shortcut: "shift+mod+g", icon: ChevronUp, run: () => find.step(-1) },
+                { id: "update", icon: Download, ...updateItem() },
               ]}
             />
               )}
