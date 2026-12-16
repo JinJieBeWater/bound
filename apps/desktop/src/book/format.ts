@@ -79,3 +79,6 @@ export function deletedLabel(at: Date, now: Date): string {
   const day = dayLabel(at, now);
   return day === "今天" || day === "昨天" ? `${day} ${timeLabel(at)} 删除` : `${day}删除`;
 }
+
+/** A name as a toast quotes it: past 16 characters it is cut, with an ellipsis. */
+export const clip = (name: string) => ([...name].length > 16 ? `${[...name].slice(0, 16).join("")}…` : name);

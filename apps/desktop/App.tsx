@@ -1,14 +1,15 @@
 import type { OpenedBook } from "@bunsho/contracts";
 import { computed, effect, mount, signal, Storage, Text, token, View } from "nsh";
-import { Application, Menu, Window } from "nsh/desktop";
+import { Application, focusedWindow, Menu, Window } from "nsh/desktop";
 import { FilePlus, History, Library, Trash2 } from "@/components/icons";
 import { ChevronDown, ChevronUp, FolderOpen, PanelLeft, Search } from "@/lib/ui/icons";
 import { call, connect } from "./src/client.ts";
 import { createFind } from "./src/book/find.ts";
 import { finishSaves } from "./src/book/textSync.ts";
 import { startServer, type RunningServer } from "./src/server.ts";
-import { BookWindow } from "./src/book/BookWindow.tsx";
-import { Shelf } from "./src/shelf/Shelf.tsx";
+import { BookWindow, type BookMenu } from "./src/book/BookWindow.tsx";
+import { Shelf, type ShelfMenu } from "./src/shelf/Shelf.tsx";
+import { pendingUndo, settleUndos } from "./src/undo.ts";
 import { Overview } from "./src/Overview.tsx";
 
 // The component overview is for whoever works on the app: only the dev run (bun, not the bundled server) offers it.
@@ -38,6 +39,11 @@ function App() {
   const history = signal(false);
   const trash = signal(false);
   const overview = signal(false);
+  // What the menu bar's items act on: the book window's current chapter and selection, the shelf's focused cover.
+  const bookMenu = signal<BookMenu | undefined>(undefined);
+  const shelfMenu = signal<ShelfMenu | undefined>(undefined);
+  const shelfKey = signal(false);
+  const fullScreen = signal(false);
   const find = createFind();
   // A computed, so the menu is built again only when the word comes or goes, not on each key typed in the find bar.
   const noWord = computed(() => find.query() === "");
@@ -51,9 +57,9 @@ function App() {
     })
     .catch((error: unknown) => {
       console.error("服务启动失败", error);
-      failure.set("bunsho 没能启动，请重新打开。");
+      failure.set("bunsho 没能启动，重新打开试试。");
     });
-  Application.on("quitRequest", () => void finishSaves().finally(() => Application.quit()));
+  Application.on("quitRequest", () => void Promise.all([finishSaves(), settleUndos()]).finally(() => Application.quit()));
   Application.on("quit", () => server?.stop());
 
   // The server holds one book: what is typed in the open one is saved before another opens.
@@ -84,55 +90,112 @@ function App() {
     choosing.set(true);
   };
 
-  effect(() =>
+  const toggleHistory = () => history.update((on) => !on);
+  effect(() => {
+    const b = bookMenu();
+    const shelf = shelfKey() ? shelfMenu() : undefined;
+    const undo = pendingUndo();
     Menu.setApplicationMenu([
       {
         label: "bunsho",
-        submenu: [{ role: "about" }, { type: "separator" }, { role: "hide" }, { role: "hideOthers" }, { role: "showAll" }, { type: "separator" }, { role: "quit" }],
+        submenu: [
+          { role: "about", label: "关于 bunsho" },
+          { type: "separator" },
+          { role: "hide", label: "隐藏 bunsho" },
+          { role: "hideOthers", label: "隐藏其他" },
+          { role: "showAll", label: "全部显示" },
+          { type: "separator" },
+          { role: "quit", label: "退出 bunsho" },
+        ],
       },
       {
         label: "文件",
         submenu: [
-          {
-            label: "新建书",
-            shortcut: "cmd+n",
-            onSelect: newBook,
+          { label: "新建书…", shortcut: "cmd+n", onSelect: newBook },
+          { label: "打开书…", shortcut: "cmd+o", onSelect: openFromDisk },
+          { label: "书架…", shortcut: "shift+cmd+o", onSelect: showShelf },
+          { label: "回收站", disabled: b === undefined, onSelect: () => trash.set(true) },
+          shelf && { type: "separator" },
+          shelf && { label: "在 Finder 中显示", disabled: shelf.cover === undefined || shelf.cover.missing, onSelect: shelf.reveal },
+          shelf && {
+            label: shelf.cover?.missing ? "从书架移除" : "移到废纸篓",
+            shortcut: "cmd+backspace",
+            when: "auto",
+            disabled: shelf.cover === undefined,
+            onSelect: shelf.trash,
           },
-          { label: "打开…", shortcut: "cmd+o", onSelect: openFromDisk },
-          { label: "书架", shortcut: "shift+cmd+o", onSelect: showShelf },
-          { label: "回收站…", disabled: book() === null, onSelect: () => trash.set(true) },
           { type: "separator" },
-          { role: "close" },
+          { role: "close", label: "关闭窗口" },
         ],
       },
       {
         label: "编辑",
         submenu: [
-          { role: "undo" },
-          { role: "redo" },
+          undo ? { label: `撤销${undo.what}`, shortcut: "cmd+z", onSelect: undo.take } : { role: "undo", label: "撤销" },
+          { role: "redo", label: "重做" },
           { type: "separator" },
-          { role: "cut" },
-          { role: "copy" },
-          { role: "paste" },
-          { role: "selectAll" },
+          { role: "cut", label: "剪切" },
+          { role: "copy", label: "拷贝" },
+          { role: "paste", label: "粘贴" },
+          { role: "selectAll", label: "全选" },
           { type: "separator" },
-          { label: "查找", shortcut: "cmd+f", disabled: book() === null, onSelect: find.open },
-          { label: "查找下一个", shortcut: "cmd+g", disabled: book() === null || noWord(), onSelect: () => find.step(1) },
-          { label: "查找上一个", shortcut: "shift+cmd+g", disabled: book() === null || noWord(), onSelect: () => find.step(-1) },
+          { label: "查找", shortcut: "cmd+f", disabled: b === undefined, onSelect: find.open },
+          { label: "查找下一个", shortcut: "cmd+g", disabled: b === undefined || noWord(), onSelect: () => find.step(1) },
+          { label: "查找上一个", shortcut: "shift+cmd+g", disabled: b === undefined || noWord(), onSelect: () => find.step(-1) },
+        ],
+      },
+      {
+        label: "章",
+        submenu: [
+          { label: "新章", disabled: b?.volumeEmpty === undefined, onSelect: () => b?.newChapter() },
+          // ⌘⌫ is the shelf's 移到废纸篓 while the shelf has the keyboard.
+          {
+            label: "删除这一章",
+            shortcut: shelf ? undefined : "cmd+backspace",
+            when: "auto",
+            disabled: b?.extra === undefined,
+            onSelect: () => b?.deleteChapter(),
+          },
+          { label: b?.extra ? "改回正文" : "改成番外", disabled: b?.extra === undefined, onSelect: () => b?.toggleExtra() },
+          { type: "separator" },
+          { label: "历史版本", shortcut: "alt+cmd+y", disabled: b?.extra === undefined, onSelect: () => history.set(true) },
+          { type: "separator" },
+          { label: "删除这一卷", disabled: b?.volumeEmpty !== true, onSelect: () => b?.deleteVolume() },
         ],
       },
       {
         label: "显示",
         submenu: [
-          { label: "搜索全书", shortcut: "cmd+k", disabled: book() === null, onSelect: () => palette.set("") },
-          { label: sidebar() ? "隐藏侧栏" : "显示侧栏", shortcut: "cmd+b", disabled: book() === null, onSelect: toggleSidebar },
-          { label: "历史", shortcut: "alt+cmd+y", disabled: book() === null, onSelect: () => history.update((on) => !on) },
+          { label: "搜索全书…", shortcut: "cmd+k", disabled: b === undefined, onSelect: () => b?.search() },
+          { label: "查看设定", shortcut: "cmd+i", disabled: !b?.lore, onSelect: () => b?.showLore() },
+          { type: "separator" },
+          { label: sidebar() ? "隐藏侧栏" : "显示侧栏", shortcut: "cmd+b", disabled: b === undefined, onSelect: toggleSidebar },
+          { label: "历史版本", shortcut: "alt+cmd+y", checked: history(), disabled: b === undefined, onSelect: toggleHistory },
+          { type: "separator" },
+          { role: "toggleFullScreen", label: fullScreen() ? "退出全屏幕" : "进入全屏幕" },
         ],
       },
-      { label: "窗口", submenu: [{ role: "minimize" }] },
-      { label: "帮助", submenu: DEV ? [{ label: "组件总览", onSelect: () => overview.set(true) }] : [] },
-    ]),
-  );
+      {
+        label: "窗口",
+        submenu: [
+          { role: "minimize", label: "最小化" },
+          { role: "zoom", label: "缩放" },
+          { type: "separator" },
+          { label: "关闭", onSelect: () => focusedWindow()?.close() },
+        ],
+      },
+      {
+        label: "帮助",
+        submenu: [
+          { label: "键盘快捷键", disabled: b === undefined, onSelect: () => palette.set("") },
+          // Nowhere to send it yet: shown, as the guides ask, and off.
+          { label: "反馈问题", disabled: true },
+          DEV && { type: "separator" },
+          DEV && { label: "组件总览", onSelect: () => overview.set(true) },
+        ],
+      },
+    ]);
+  });
 
   return (
     <>
@@ -145,9 +208,18 @@ function App() {
         minSize={{ width: 760, height: 520 }}
         titleBar={{ style: "hidden", height: BAR }}
         restoreBounds
+        onFocusChange={(e) => shelfKey.set(e.focused)}
       >
         <If when={ready()} else={<Status text={failure() || (slow() ? "正在启动…" : "")} />}>
-          <Shelf onOpen={openBook} onRelease={release} creating={creating} setCreating={creating.set} choosing={choosing} setChoosing={choosing.set} />
+          <Shelf
+            onOpen={openBook}
+            onRelease={release}
+            creating={creating}
+            setCreating={creating.set}
+            choosing={choosing}
+            setChoosing={choosing.set}
+            onMenu={shelfMenu.set}
+          />
         </If>
       </Window>
       <If when={DEV && overview()}>
@@ -168,6 +240,7 @@ function App() {
             onOpenChange={(e) => {
               if (!e.open) closeBook();
             }}
+            onModeChange={(e) => fullScreen.set(e.mode === "fullScreen")}
           >
             <Each of={[open().id]} key={(id) => id}>
               {() => (
@@ -182,9 +255,10 @@ function App() {
               trash={trash}
               setTrash={trash.set}
               find={find}
+              onMenu={bookMenu.set}
               commands={[
-                { id: "shelf", label: "书架", shortcut: "shift+mod+o", icon: Library, run: showShelf },
-                { id: "new-book", label: "新建书", shortcut: "mod+n", icon: FilePlus, run: newBook },
+                { id: "shelf", label: "书架…", shortcut: "shift+mod+o", icon: Library, run: showShelf },
+                { id: "new-book", label: "新建书…", shortcut: "mod+n", icon: FilePlus, run: newBook },
                 { id: "open", label: "打开书…", shortcut: "mod+o", icon: FolderOpen, run: openFromDisk },
                 { id: "sidebar", label: sidebar() ? "隐藏侧栏" : "显示侧栏", shortcut: "mod+b", icon: PanelLeft, run: toggleSidebar },
                 { id: "history", label: "历史版本", shortcut: "alt+mod+y", icon: History, run: () => history.set(true) },

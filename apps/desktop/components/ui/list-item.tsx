@@ -36,6 +36,8 @@ export interface ListItemProps {
   ref?: (node: ViewRef) => void;
   onPress?: () => void;
   onContextMenu?: () => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
   /** Layout only (a margin). */
   class?: string;
   /** Content after the label, before `end` (a button). */
@@ -63,6 +65,8 @@ export function ListItem(props: ListItemProps) {
       disabled={props.disabled}
       onPress={props.onPress}
       onContextMenu={props.onContextMenu}
+      onFocusIn={props.onFocus}
+      onFocusOut={props.onBlur}
       focusVisibleStyle={feedback.focusRing()}
       style={{ paddingLeft: 12 + 20 * (props.indent ?? 0) }}
       class={`flex-row items-center gap-1 rounded-md py-2 pr-3 ${ground()} ${motionClass("colors")} disabled:opacity-50 ${props.detail ? "min-h-(--h-chapter)" : "min-h-(--h-row)"} ${props.class ?? ""}`}

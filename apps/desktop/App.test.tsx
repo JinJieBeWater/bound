@@ -6,7 +6,7 @@ import process from "process";
 // stay in it.
 const dataDir = process.env.BUNSHO_BOOKS_DIR === process.env.BUNSHO_DATA_DIR ? process.env.BUNSHO_DATA_DIR : undefined;
 
-test("the shelf makes a book, opens it in the book window, shows it on the shelf after, and moves it to the Trash", async () => {
+test("the shelf makes a book, opens it in the book window, shows it on the shelf after, and moves it to the Trash and back", async () => {
   if (!dataDir) throw new Error("set BUNSHO_DATA_DIR and BUNSHO_BOOKS_DIR to one throwaway folder");
   const app = await open("./App.tsx", { network: "live" });
   await app.waitFor("id:new-book", { timeout: 20000 });
@@ -34,6 +34,12 @@ test("the shelf makes a book, opens it in the book window, shows it on the shelf
   await app.rightClick("id:cover-夜行");
   await app.chooseMenuItem("移到废纸篓");
   await app.waitUntil(() => !app.shows("id:book-window") && !app.shows("id:cover-夜行"), { timeout: 10000 });
+  await app.waitUntil(() => app.texts().includes("已将《夜行》移到废纸篓"), { timeout: 10000 });
+  // ⌘Z takes it back while the toast shows: the file returns where it was, and opens.
+  await app.keyboard.press("mod+z");
+  await app.waitFor("id:cover-夜行", { timeout: 10000 });
+  await app.press("id:cover-夜行");
+  await app.waitFor("id:book-window", { timeout: 10000 });
 });
 
 test("the book window: write a chapter's title, outline and text, and find them again after reopening", async () => {
@@ -70,7 +76,7 @@ test("the book window: write a chapter's title, outline and text, and find them 
   if (app.value("id:chapter-title") !== "夜宴") throw new Error(`title: ${app.value("id:chapter-title")}`);
 });
 
-test("the table of contents: new chapters and volumes, deleting with 撤销 or a confirmation, extras", async () => {
+test("the table of contents: new chapters and volumes, deleting with 撤销 or ⌘Z, extras", async () => {
   if (!dataDir) throw new Error("set BUNSHO_DATA_DIR and BUNSHO_BOOKS_DIR to one throwaway folder");
   const app = await open("./App.tsx", { network: "live" });
   await app.waitFor("id:new-book", { timeout: 20000 });
@@ -93,20 +99,21 @@ test("the table of contents: new chapters and volumes, deleting with 撤销 or a
 
   // The last chapter goes at once, with 撤销.
   await app.rightClick("text:第三章 >> nth=0");
-  await choose("删除");
+  await choose("删除这一章");
   await shows("已删除「第三章」");
   await gone("第三章");
   await app.press("id:toast-action");
   await shows("第三章");
 
-  // A chapter before others asks first, saying how the numbers move.
-  // The confirmation takes the next press itself: no harmless press first, which would land outside it and close it.
+  // A chapter before others goes at once too, the toast saying the numbers moved; ⌘Z takes it back, even in the text.
   await app.rightClick("text:第一章 >> nth=0");
-  await app.chooseMenuItem("删除");
-  await shows("后面的章号会往前挪一位。可以在回收站恢复。");
-  await app.window("book").screenshot(`${dataDir}/delete-confirm.png`);
-  await app.press("id:confirm-delete");
+  await choose("删除这一章");
+  await shows("已删除「第一章」，后面的章号前移一位");
   await gone("第三章");
+  await app.window("book").screenshot(`${dataDir}/delete-toast.png`);
+  await app.keyboard.press("mod+z");
+  await shows("第三章");
+  await gone("已删除「第一章」，后面的章号前移一位");
 
   // An extra takes no number.
   await app.rightClick("text:第二章 >> nth=0");
@@ -181,7 +188,16 @@ test("selecting a lore name in the text: the bar names it, and its card shows th
   await app.waitFor("id:lore-card", { timeout: 10000 });
   await app.waitUntil(() => app.texts().some((t) => t.startsWith("府衙通判")), { timeout: 10000 });
   await app.window("book").screenshot(`${dataDir}/selection.png`);
-  await app.press("id:lore-card-open");
+  // 查看设定 (⌘I) opens the card with the keys in it: Esc folds it back to the bar, Return opens the entry.
+  await app.press("id:selection-lore");
+  await app.waitUntil(() => !app.shows("id:lore-card"), { timeout: 10000 });
+  await app.keyboard.press("mod+i");
+  await app.waitFor("id:lore-card", { timeout: 10000 });
+  await app.keyboard.press("escape");
+  await app.waitUntil(() => !app.shows("id:lore-card") && app.shows("id:selection-bar"), { timeout: 10000 });
+  await app.keyboard.press("mod+i");
+  await app.waitFor("id:lore-card", { timeout: 10000 });
+  await app.keyboard.press("enter");
   await app.waitFor("id:lore-name", { timeout: 10000 });
 });
 
@@ -205,8 +221,10 @@ test("搜索全书 from a selection: the palette finds every place, lists them i
   await app.press("label:第一章 告示");
   await app.waitUntil(() => app.value("id:chapter-text") === "画像", { timeout: 10000 });
 
+  // ⌘K starts with the selected words.
   await app.drag("id:chapter-text", { x: -400, y: -300 });
-  await app.press("id:selection-search");
+  await app.waitFor("id:selection-search", { timeout: 10000 });
+  await app.keyboard.press("mod+k");
   await app.waitFor("id:palette", { timeout: 10000 });
   await shows("正文 · 3 处");
   await app.window("book").screenshot(`${dataDir}/palette.png`);
@@ -284,7 +302,7 @@ test("回收站: a deleted chapter is listed with where it was, and 恢复 puts 
   await shows("回收站是空的");
   // A chapter deleted while the page is open shows up on it.
   await app.rightClick("label:第二章 旧城，未写");
-  await app.chooseMenuItem("删除");
+  await app.chooseMenuItem("删除这一章");
   // After a native context menu the test's window takes one press to become key again.
   await app.press("id:tab-toc");
   await shows("第一卷 · 刚刚删除");

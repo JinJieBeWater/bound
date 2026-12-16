@@ -1,8 +1,10 @@
 import type { RecentBook } from "@bunsho/contracts";
-import { effect, resource, Scroll, signal, Text, token, untracked, View } from "nsh";
+import { cleanup, effect, resource, Scroll, signal, Text, token, untracked, View } from "nsh";
 import { Button as Press } from "nsh/base";
 import { Menu, moveToTrash, revealPath } from "nsh/desktop";
 import { call } from "../client.ts";
+import { clip } from "../book/format.ts";
+import { toastPlain, toastUndo } from "../undo.ts";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -21,6 +23,15 @@ export interface ShelfProps {
   /** Set by the app's ⌘O: ask for a book file with the system's open dialog. */
   choosing: () => boolean;
   setChoosing: (on: boolean) => void;
+  /** What 文件's shelf items act on (the cover the keyboard is on), as it changes; undefined once the shelf goes. */
+  onMenu: (menu: ShelfMenu | undefined) => void;
+}
+
+/** The book the keyboard is on, for 文件 › 在 Finder 中显示 and 移到废纸篓 (⌘⌫). */
+export interface ShelfMenu {
+  cover: RecentBook | undefined;
+  reveal: () => void;
+  trash: () => void;
 }
 
 /** The characters of a title in columns of at most `rows`, read top to bottom, right to left. */
@@ -35,14 +46,12 @@ export function titleColumns(title: string, rows: number): string[][] {
  * A cover: grey, the title set top to bottom in Songti from its top right, as shadcn's Avatar fallback is a muted
  * square with text. A book whose file is gone fades and says 找不到; its menu can take it off the shelf.
  */
-function Cover(props: { book: RecentBook; onOpen: () => void; onTrash: () => void; onChanged: () => void }) {
+function Cover(props: { book: RecentBook; onOpen: () => void; onTrash: () => void; onFocus: (on: boolean) => void }) {
   const menu = () =>
     Menu.popup([
-      { label: "在 Finder 中显示", onSelect: () => void revealPath(props.book.path) },
+      { label: "在 Finder 中显示", disabled: props.book.missing, onSelect: () => void revealPath(props.book.path) },
       { type: "separator" },
-      props.book.missing
-        ? { label: "从书架移除", onSelect: () => void call((c) => c.ForgetBook({ path: props.book.path })).then(props.onChanged) }
-        : { label: "移到废纸篓", onSelect: props.onTrash },
+      { label: props.book.missing ? "从书架移除" : "移到废纸篓", shortcut: "cmd+backspace", onSelect: props.onTrash },
     ]);
   return (
     <Press
@@ -51,6 +60,8 @@ function Cover(props: { book: RecentBook; onOpen: () => void; onTrash: () => voi
       disabled={props.book.missing}
       onPress={props.onOpen}
       onContextMenu={menu}
+      onFocusIn={() => props.onFocus(true)}
+      onFocusOut={() => props.onFocus(false)}
       class="aspect-[3/4] w-(--w-cover) flex-row-reverse gap-1 rounded-md border border-border bg-cover p-5 shadow-sm"
     >
       {titleColumns(props.book.title || "未命名", 8).map((column) => (
@@ -119,26 +130,62 @@ function NewBook(props: { open: boolean; onClose: () => void; onOpen: (path: str
 const COVER = 176;
 const GAP = 48;
 
-const openFailure = (tag: string | undefined) =>
-  tag === "NotABook" ? "这不是 bunsho 的书。" : tag === "BookInUse" ? "这本书正在别处打开。" : "打不开这本书。";
+const nameOf = (path: string) => (path.split("/").at(-1) ?? path).replace(/\.bunsho$/, "");
+const openFailure = (tag: string | undefined, title: string) =>
+  tag === "NotABook" ? `《${title}》不是 bunsho 的书` : tag === "BookInUse" ? `《${title}》正在别处打开` : `打不开《${title}》，文件可能坏了`;
 
 /** The shelf: every book opened before, newest first, and 新建书 last. */
 export function Shelf(props: ShelfProps) {
   const books = resource(() => call((c) => c.RecentBooks()), { initialValue: [] });
   const { toast, toaster: Toaster } = createToaster();
-  const show = (text: string) => void toast(text, { id: "toast", testID: "toast" });
+  const reveal = (path: string) => ({ label: "在 Finder 中显示", run: () => void revealPath(path) });
+  const titleOf = (path: string) => clip(books().find((b) => b.path === path)?.title || nameOf(path));
   const open = (path: string) =>
-    void props.onOpen(path).catch((e: { _tag?: string }) => {
-      show(openFailure(e._tag));
+    void props.onOpen(path).then(() => hide(path, false)).catch((e: { _tag?: string }) => {
+      toastPlain(toast, openFailure(e._tag, titleOf(path)), e._tag === undefined ? reveal(path) : undefined);
       books.refetch();
     });
-  const trash = (path: string) =>
-    void props
-      .onRelease(path)
-      .then(() => moveToTrash(path))
-      .then(() => call((c) => c.ForgetBook({ path })))
-      .catch(() => show("移不到废纸篓。"))
-      .finally(books.refetch);
+  // A book trashed or taken off stays on the shelf, hidden, while its toast can bring it back; it is forgotten after.
+  const away = signal<ReadonlySet<string>>(new Set());
+  const hide = (path: string, on: boolean) =>
+    away.update((paths) => {
+      const next = new Set(paths);
+      if (on) next.add(path);
+      else next.delete(path);
+      return next;
+    });
+  // Forgotten, it stays hidden until it is opened again (from 打开书…), so the shelf never shows it back meanwhile.
+  const forget = (path: string) => () => call((c) => c.ForgetBook({ path })).finally(books.refetch);
+  const remove = (book: RecentBook) => {
+    const title = clip(book.title || "未命名");
+    if (book.missing) {
+      hide(book.path, true);
+      return toastUndo(toast, `已将《${title}》从书架移除`, { what: "从书架移除", run: () => hide(book.path, false) }, forget(book.path));
+    }
+    // The file goes to the Trash once the toast leaves: macOS lets no app take it back out of ~/.Trash for 撤销.
+    void props.onRelease(book.path).then(() => {
+      hide(book.path, true);
+      toastUndo(toast, `已将《${title}》移到废纸篓`, { what: "移到废纸篓", run: () => hide(book.path, false) }, () =>
+        moveToTrash(book.path).then(forget(book.path), () => {
+          hide(book.path, false);
+          const where = book.path.startsWith("/Volumes/") ? `《${title}》在外接磁盘上，没法移到废纸篓` : `《${title}》没法移到废纸篓`;
+          toastPlain(toast, where, reveal(book.path));
+        }),
+      );
+    });
+  };
+  const focused = signal<string | undefined>(undefined);
+  effect(() => {
+    const book = books().find((b) => b.path === focused());
+    untracked(() =>
+      props.onMenu({
+        cover: book,
+        reveal: () => book !== undefined && !book.missing && void revealPath(book.path),
+        trash: () => book !== undefined && remove(book),
+      }),
+    );
+  });
+  cleanup(() => props.onMenu(undefined));
   effect(() => {
     if (!props.choosing()) return;
     untracked(() => props.setChoosing(false));
@@ -146,7 +193,7 @@ export function Shelf(props: ShelfProps) {
       .then((file) => file !== null && open(file))
       .catch((e: unknown) => {
         console.error("打开对话框失败", e);
-        show("打不开这本书。");
+        toastPlain(toast, "打不开选的文件");
       });
   });
   // As many columns as fit, the grid centred: the same room left and right.
@@ -157,9 +204,16 @@ export function Shelf(props: ShelfProps) {
       <View desktop={{ windowDrag: true }} class="h-(--h-bar)" />
       <Scroll class="flex-1" contentClass="items-center">
         <View class="flex-row flex-wrap gap-x-12 gap-y-10 pb-11 pt-(--page-inset)" style={{ width: columns() * COVER + (columns() - 1) * GAP }}>
-          {books().map((book) => (
-            <Cover book={book} onOpen={() => open(book.path)} onTrash={() => trash(book.path)} onChanged={books.refetch} />
-          ))}
+          {books()
+            .filter((book) => !away().has(book.path))
+            .map((book) => (
+              <Cover
+                book={book}
+                onOpen={() => open(book.path)}
+                onTrash={() => remove(book)}
+                onFocus={(on) => (on ? focused.set(book.path) : focused() === book.path && focused.set(undefined))}
+              />
+            ))}
           <Press
             testID="new-book"
             onPress={() => props.setCreating(true)}

@@ -9,11 +9,13 @@ import { column, paragraph, type } from "../look.ts";
 import { FindBar } from "./FindBar.tsx";
 import { cut, findAll, pick, type Find, type Range } from "./find.ts";
 import { markedParagraphs } from "./paragraphs.ts";
+import type { Undo } from "../undo.ts";
 
 export interface HistoryViewProps {
   chapter: PlanChapter;
   onExit: () => void;
-  toast: (text: string, action?: { label: string; run: () => void }) => void;
+  /** Says what was restored, with 撤销. */
+  toast: (text: string, undo: Undo) => void;
   find: Find;
 }
 
@@ -147,15 +149,19 @@ export function HistoryView(props: HistoryViewProps) {
     if (versions()?.length === 0) props.onExit();
   });
 
+  const restoring = signal(false);
   const restore = () => {
     const version = selected();
     const current = versions()?.[0];
-    if (version === undefined || current === undefined) return;
+    if (version === undefined || current === undefined || restoring()) return;
     const when = `${dayLabel(new Date(version.at), new Date())} ${timeLabel(new Date(version.at))}`;
-    void call((c) => c.RestoreVersion({ doc, version: version.id })).then(() => {
-      props.onExit();
-      props.toast(`已恢复到${when}的版本`, { label: "撤销", run: () => void call((c) => c.RestoreVersion({ doc, version: current.id })) });
-    });
+    restoring.set(true);
+    void call((c) => c.RestoreVersion({ doc, version: version.id }))
+      .then(() => {
+        props.onExit();
+        props.toast(`已恢复到${when}的版本`, { what: "恢复版本", run: () => void call((c) => c.RestoreVersion({ doc, version: current.id })) });
+      })
+      .finally(() => restoring.set(false));
   };
 
   const days = () => {
@@ -199,6 +205,7 @@ export function HistoryView(props: HistoryViewProps) {
               size="sm"
               testID="history-restore"
               disabled={selected() === undefined || selected()?.id === versions()?.[0]?.id}
+              pending={restoring()}
               onPress={restore}
             >
               恢复这一版

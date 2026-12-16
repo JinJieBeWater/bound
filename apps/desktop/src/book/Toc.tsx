@@ -15,6 +15,8 @@ export interface TocProps {
   onNewVolume: () => void;
   onChapterMenu: (chapter: PlanChapter) => void;
   onVolumeMenu: (volume: PlanVolume) => void;
+  /** The keyboard came to a volume's row (its id) or left it (undefined): the menu bar's 章 menu acts on that volume. */
+  onFocusVolume: (volume: string | undefined) => void;
   /** The volume just made, whose title is typed in place. */
   naming: string | undefined;
   onNamed: (volume: string, title: string) => void;
@@ -132,6 +134,8 @@ export function Toc(props: TocProps) {
             expanded={isOpen(r.volume.id)}
             onPress={() => toggle(r.volume.id)}
             onContextMenu={() => props.onVolumeMenu(r.volume)}
+            onFocus={() => props.onFocusVolume(r.volume.id)}
+            onBlur={() => props.onFocusVolume(undefined)}
           />
         </View>
       );

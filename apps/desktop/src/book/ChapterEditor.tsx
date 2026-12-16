@@ -58,6 +58,10 @@ export interface ChapterEditorProps {
   lore: ReadonlyArray<LoreEntry>;
   onSearch: (text: string) => void;
   onOpenLore: (entry: string) => void;
+  /** The words selected in the text, "" for none, as the selection changes. */
+  onSelected: (text: string) => void;
+  /** Bumped by 查看设定 (⌘I): the bar over the selection opens the card of the entry the selection names. */
+  loreCard: () => number;
   /** Where the caret was when the writer left this chapter, to put it back. */
   caret: number | undefined;
   /** How many characters from the caret a search jump selects (its hit), 0 for none. */
@@ -87,6 +91,20 @@ export function ChapterEditor(props: ChapterEditorProps) {
     const { start, end } = selection();
     return end > start ? (text.value() ?? "").slice(start, end) : "";
   };
+  effect(() => props.onSelected(selected()));
+  cleanup(() => props.onSelected(""));
+  // ⌘I brings back a bar Esc or typing hid, its card open with the keyboard in it.
+  const keyCard = signal(false);
+  let cards = untracked(props.loreCard);
+  effect(() => {
+    const asked = props.loreCard();
+    if (asked === cards) return;
+    cards = asked;
+    untracked(() => {
+      barHidden.set(false);
+      keyCard.set(true);
+    });
+  });
 
   // The text is paragraphs in a RichEditor as tall as they are, inside the page's scroll with the title and the
   // outline: the page, not the editor, scrolls, to keep the caret in sight as the writer types and to bring a search
@@ -293,7 +311,15 @@ export function ChapterEditor(props: ChapterEditorProps) {
             lore={props.lore}
             onSearch={props.onSearch}
             onOpenLore={props.onOpenLore}
-            onClose={() => barHidden.set(true)}
+            keyCard={keyCard()}
+            onReturn={() => {
+              keyCard.set(false);
+              editor?.focus();
+            }}
+            onClose={() => {
+              keyCard.set(false);
+              barHidden.set(true);
+            }}
           />
         )}
       </If>

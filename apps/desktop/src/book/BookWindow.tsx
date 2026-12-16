@@ -1,12 +1,10 @@
 import type { LoreEntry, OpenedBook, Plan, PlanChapter, PlanUpdate, PlanVolume, SearchHit } from "@bunsho/contracts";
 import { Button as Press, TitleBar } from "nsh/base";
-import { computed, effect, keymap, signal, Text, untracked, View } from "nsh";
+import { cleanup, computed, effect, keymap, signal, Text, untracked, View } from "nsh";
 import { currentWindow, Menu } from "nsh/desktop";
 import { call, watch } from "../client.ts";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { createToaster } from "@/components/ui/toast";
-import { chapterLabel, chineseNumber, volumeLabel } from "./format.ts";
+import { chapterLabel, chineseNumber, clip, volumeLabel } from "./format.ts";
 import { type } from "../look.ts";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { tooltipBubble } from "@/components/ui/tooltip";
@@ -21,6 +19,8 @@ import { offsetOf, placeOf } from "./search.ts";
 import { type PaletteCommand, SearchPalette, SearchResults } from "./SearchPalette.tsx";
 import { Toc } from "./Toc.tsx";
 import { type Restored, TrashPage } from "./TrashPage.tsx";
+import { loreNamed } from "./SelectionBar.tsx";
+import { pendingUndo, toastPlain, toastUndo, type Undo } from "../undo.ts";
 
 /** The plan a stream of updates builds: the whole plan, then chapter rows replaced as they change. */
 export function applyUpdate(plan: Plan | undefined, update: PlanUpdate): Plan | undefined {
@@ -31,6 +31,24 @@ export function applyUpdate(plan: Plan | undefined, update: PlanUpdate): Plan | 
     words: update.words,
     volumes: plan.volumes.map((v) => ({ ...v, chapters: v.chapters.map((c) => (c.id === update.chapter.id ? update.chapter : c)) })),
   };
+}
+
+/** What the menu bar's 章 and 显示 menus act on in the book window, and whether each can. */
+export interface BookMenu {
+  /** The current chapter is an extra; undefined without a current chapter. */
+  extra: boolean | undefined;
+  /** The volume 新章 and 删除这一卷 act on (the one the keyboard is on in 目录, else the current chapter's) is empty;
+   * undefined without one. */
+  volumeEmpty: boolean | undefined;
+  /** The selection names a lore entry: 查看设定 can show its card. */
+  lore: boolean;
+  newChapter: () => void;
+  deleteChapter: () => void;
+  toggleExtra: () => void;
+  deleteVolume: () => void;
+  /** ⌘K, holding the selected words. */
+  search: () => void;
+  showLore: () => void;
 }
 
 export interface BookWindowProps {
@@ -51,6 +69,8 @@ export interface BookWindowProps {
   setTrash: (on: boolean) => void;
   /** ⌘F in the chapter or its history. */
   find: Find;
+  /** What the menu bar can do in this window, as it changes; undefined once the window goes. */
+  onMenu: (menu: BookMenu | undefined) => void;
 }
 
 /** One book's window: the sidebar (目录 | 设定) and the chapter being written. */
@@ -153,15 +173,30 @@ export function BookWindow(props: BookWindowProps) {
 
   // The text editor is a native view that takes key equivalents before the menu does: the menu's shortcuts for the
   // book are bound here as well, over it.
-  keymap.bind("mod+k", () => props.setPalette(""), { overFocused: true, when: "always" });
+  // The words selected in the text: ⌘K starts with them, and 查看设定 shows the entry they name.
+  const selectedText = signal("");
+  const search = () => props.setPalette(selectedText().trim());
+  const loreCard = signal(0);
+  const showLore = () => {
+    if (loreNamed(lore() ?? [], selectedText()) !== undefined) loreCard.update((n) => n + 1);
+  };
+  keymap.bind("mod+k", search, { overFocused: true, when: "always" });
+  keymap.bind("mod+i", showLore, { overFocused: true, when: "always" });
+  // While a toast offers 撤销, ⌘Z takes that back first, even in the text; after, the text has its own undo again.
+  effect(() => {
+    const undo = pendingUndo();
+    if (undo === undefined) return;
+    const unbind = keymap.bind("mod+z", undo.take, { overFocused: true, when: "always" });
+    cleanup(unbind);
+  });
   for (const command of untracked(() => props.commands)) {
     if (command.shortcut !== undefined) keymap.bind(command.shortcut, () => command.run(), { overFocused: true, when: "always" });
   }
 
   const { toast: show, toaster: Toaster } = createToaster();
   // One toast at a time (a new one replaces it), with at most one action (撤销, 打开): its button is toast-action.
-  const toast = (text: string, action?: { label: string; run: () => void }) =>
-    void show(text, { id: "toast", testID: "toast", action: action && { label: action.label, onPress: action.run } });
+  const toast = (text: string, action?: { label: string; run: () => void }) => toastPlain(show, text, action);
+  const undoable = (text: string, undo: Undo) => toastUndo(show, text, undo);
 
   /** Goes to a search hit: the chapter (at the hit, in its text), the home page or the lore entry. */
   const jump = (hit: SearchHit, length: number) => {
@@ -193,7 +228,7 @@ export function BookWindow(props: BookWindowProps) {
         onSelect: () =>
           void call((c) => c.DeleteLore({ id: entry.id })).then(() => {
             if (view().kind === "lore") view.set({ kind: "chapter" });
-            toast(`已删除「${entry.name || "未命名"}」`, { label: "撤销", run: () => restore(entry.id, false) });
+            undoable(`已删除「${clip(entry.name || "未命名")}」`, { what: "删除设定", run: () => restore(entry.id, false) });
           }),
       },
     ]);
@@ -225,27 +260,30 @@ export function BookWindow(props: BookWindowProps) {
     if (restored.kind === "chapter") restoredChapter.set(restored);
     else toast(`已恢复「${restored.name || "未命名"}」`);
   };
-  const deleteNow = (chapter: PlanChapter) => {
+  /** Deletes at once, with 撤销: a chapter in the middle says the numbers after it moved up. */
+  const remove = (chapter: PlanChapter) => {
     const all = chapters();
     const at = all.findIndex((c) => c.id === chapter.id);
     const wasCurrent = current()?.id === chapter.id;
+    const numberedAfter = chapter.number !== null && all.slice(at + 1).some((c) => c.number !== null);
     void call((c) => c.DeleteChapter({ id: chapter.id })).then(() => {
       const neighbour = all[at + 1] ?? all[at - 1];
       if (wasCurrent && neighbour) open(neighbour.id);
-      toast(`已删除「${chapterLabel(chapter)}」`, { label: "撤销", run: () => restore(chapter.id, wasCurrent) });
+      const name = chapterLabel({ number: chapter.number, title: clip(chapter.title) });
+      undoable(numberedAfter ? `已删除「${name}」，后面的章号前移一位` : `已删除「${name}」`, {
+        what: "删除章",
+        run: () => restore(chapter.id, wasCurrent),
+      });
     });
   };
-  const confirming = signal<{ chapter: PlanChapter } | undefined>(undefined);
-  /** Deleting moves the numbers of the chapters after it: ask first. Otherwise delete, with 撤销. */
-  const remove = (chapter: PlanChapter) => {
-    const all = chapters();
-    const numberedAfter = chapter.number !== null && all.slice(all.findIndex((c) => c.id === chapter.id) + 1).some((c) => c.number !== null);
-    if (numberedAfter) confirming.set({ chapter });
-    else deleteNow(chapter);
-  };
+  const toggleExtra = (chapter: PlanChapter) => void call((c) => c.SetChapterExtra({ id: chapter.id, extra: !chapter.extra }));
+  const removeVolume = (volume: PlanVolume) =>
+    void call((c) => c.DeleteVolume({ id: volume.id })).then(() =>
+      undoable(`已删除「${clip(volumeLabel(volume))}」`, { what: "删除卷", run: () => restore(volume.id, false) }),
+    );
   const chapterMenu = (chapter: PlanChapter) =>
     void Menu.popup([
-      { label: chapter.extra ? "改回正文" : "改成番外", onSelect: () => void call((c) => c.SetChapterExtra({ id: chapter.id, extra: !chapter.extra })) },
+      { label: chapter.extra ? "改回正文" : "改成番外", onSelect: () => toggleExtra(chapter) },
       {
         label: "历史版本",
         shortcut: "alt+cmd+y",
@@ -255,19 +293,60 @@ export function BookWindow(props: BookWindowProps) {
         },
       },
       { type: "separator" },
-      { label: "删除", shortcut: "cmd+backspace", onSelect: () => remove(chapter) },
+      { label: "删除这一章", shortcut: "cmd+backspace", onSelect: () => remove(chapter) },
     ]);
   const volumeMenu = (volume: PlanVolume) =>
     void Menu.popup([
-      {
-        label: "删除",
-        disabled: volume.chapters.length > 0,
-        onSelect: () =>
-          void call((c) => c.DeleteVolume({ id: volume.id })).then(() =>
-            toast(`已删除「${volumeLabel(volume)}」`, { label: "撤销", run: () => restore(volume.id, false) }),
-          ),
-      },
+      { label: "新章", onSelect: () => newChapter(volume.id) },
+      { type: "separator" },
+      { label: "删除这一卷", disabled: volume.chapters.length > 0, onSelect: () => removeVolume(volume) },
     ]);
+
+  // The menu bar's 章 menu acts on the current chapter, and on the volume the keyboard is on in 目录, else its volume.
+  const focusedVolume = signal<string | undefined>(undefined);
+  const targetVolume = computed(() => {
+    const volumes = plan()?.volumes ?? [];
+    const id = current()?.id;
+    return volumes.find((v) => v.id === focusedVolume()) ?? volumes.find((v) => v.chapters.some((c) => c.id === id));
+  });
+  const chapterShown = computed(() => (!props.trash() && view().kind === "chapter" ? current() : undefined));
+  const menuState = computed(() => {
+    const chapter = chapterShown();
+    const volume = targetVolume();
+    const named = loreNamed(lore() ?? [], selectedText()) !== undefined;
+    return `${chapter?.id ?? ""}|${chapter?.extra ?? ""}|${volume?.id ?? ""}|${volume?.chapters.length ?? ""}|${named}`;
+  });
+  effect(() => {
+    menuState();
+    untracked(() => {
+      const chapter = chapterShown();
+      const volume = targetVolume();
+      props.onMenu({
+        extra: chapter?.extra,
+        volumeEmpty: volume === undefined ? undefined : volume.chapters.length === 0,
+        lore: loreNamed(lore() ?? [], selectedText()) !== undefined,
+        newChapter: () => {
+          const v = targetVolume();
+          if (v !== undefined) newChapter(v.id);
+        },
+        deleteChapter: () => {
+          const c = chapterShown();
+          if (c !== undefined) remove(c);
+        },
+        toggleExtra: () => {
+          const c = chapterShown();
+          if (c !== undefined) toggleExtra(c);
+        },
+        deleteVolume: () => {
+          const v = targetVolume();
+          if (v !== undefined && v.chapters.length === 0) removeVolume(v);
+        },
+        search,
+        showLore,
+      });
+    });
+  });
+  cleanup(() => props.onMenu(undefined));
 
   return (
     <View testID="book-window" class="flex-1 flex-row">
@@ -315,6 +394,7 @@ export function BookWindow(props: BookWindowProps) {
                 onNewVolume={newVolume}
                 onChapterMenu={chapterMenu}
                 onVolumeMenu={volumeMenu}
+                onFocusVolume={focusedVolume.set}
                 naming={naming()}
                 onNamed={named}
               />
@@ -349,7 +429,7 @@ export function BookWindow(props: BookWindowProps) {
         <If when={!props.trash() && props.history() && view().kind === "chapter" ? current() : undefined}>
           {(chapter) => (
             <Each of={[chapter().id]} key={(id) => id}>
-              {() => <HistoryView chapter={chapter()} onExit={() => props.setHistory(false)} toast={toast} find={props.find} />}
+              {() => <HistoryView chapter={chapter()} onExit={() => props.setHistory(false)} toast={undoable} find={props.find} />}
             </Each>
           )}
         </If>
@@ -364,6 +444,8 @@ export function BookWindow(props: BookWindowProps) {
                   find={props.find}
                   lore={lore() ?? []}
                   onSearch={(text) => props.setPalette(text)}
+                  onSelected={selectedText.set}
+                  loreCard={loreCard}
                   onOpenLore={(id) => {
                     tab.set("lore");
                     openLore(id);
@@ -373,33 +455,6 @@ export function BookWindow(props: BookWindowProps) {
           )}
         </If>
       </View>
-      <If when={confirming()}>
-        {(ask) => (
-          <Dialog open onOpenChange={(open) => !open && confirming.set(undefined)}>
-            <DialogContent width={448}>
-              <DialogHeader>
-                <DialogTitle>{`删除「${chapterLabel(ask().chapter)}」？`}</DialogTitle>
-                <DialogDescription>后面的章号会往前挪一位。可以在回收站恢复。</DialogDescription>
-              </DialogHeader>
-              <DialogFooter>
-                <Button variant="outline" onPress={() => confirming.set(undefined)}>
-                  取消
-                </Button>
-                <Button
-                  variant="destructive"
-                  testID="confirm-delete"
-                  onPress={() => {
-                    confirming.set(undefined);
-                    deleteNow(ask().chapter);
-                  }}
-                >
-                  删除
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-        )}
-      </If>
       <If when={props.palette() !== undefined ? plan() : undefined}>
         {(p) => (
           <SearchPalette

@@ -1,5 +1,5 @@
 import type { LoreEntry } from "@bunsho/contracts";
-import { Clipboard, Overlay, signal, Text, View, type Bounds } from "nsh";
+import { Clipboard, effect, Overlay, signal, Text, untracked, View, type Bounds, type ViewRef } from "nsh";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Copy, PanelLeft, Search } from "@/lib/ui/icons";
@@ -14,7 +14,7 @@ export const loreNamed = (entries: ReadonlyArray<LoreEntry>, selected: string) =
 };
 
 /** The entry the selection names: its name, category and other names, and the first four lines of its text. */
-function LoreCard(props: { entry: LoreEntry; onOpen: () => void }) {
+function LoreCard(props: { entry: LoreEntry; keyboard: boolean; onOpen: () => void }) {
   const text = useText(props.entry.id, "text");
   const meta = () => [props.entry.category, props.entry.aliases.length > 0 ? `外号 ${props.entry.aliases.join("、")}` : ""].filter((s) => s !== "").join(" · ");
   return (
@@ -22,7 +22,16 @@ function LoreCard(props: { entry: LoreEntry; onOpen: () => void }) {
       <View class="flex-row items-center gap-2">
         <Text class={`${type.title} text-foreground`}>{props.entry.name}</Text>
         <Text class={`line-clamp-1 min-w-0 flex-1 ${type.meta} text-fg3`}>{meta()}</Text>
-        <Button variant="ghost" size="sm" icon={PanelLeft} onPress={props.onOpen} focusable={false} testID="lore-card-open" class="-my-2 -mr-2">
+        <Button
+          variant="ghost"
+          size="sm"
+          icon={PanelLeft}
+          onPress={props.onOpen}
+          focusable={props.keyboard}
+          ref={(node: ViewRef) => props.keyboard && queueMicrotask(() => node.focus())}
+          testID="lore-card-open"
+          class="-my-2 -mr-2"
+        >
           在侧栏打开
         </Button>
       </View>
@@ -40,6 +49,9 @@ export interface SelectionBarProps {
   lore: ReadonlyArray<LoreEntry>;
   onSearch: (text: string) => void;
   onOpenLore: (entry: string) => void;
+  /** 查看设定 (⌘I) asked for the card: it opens with the focus on 在侧栏打开, and Esc folds it and calls `onReturn`. */
+  keyCard: boolean;
+  onReturn: () => void;
   onClose: () => void;
 }
 
@@ -51,6 +63,9 @@ export interface SelectionBarProps {
  */
 export function SelectionBar(props: SelectionBarProps) {
   const card = signal(false);
+  effect(() => {
+    if (props.keyCard && entry() !== undefined) untracked(() => card.set(true));
+  });
   const below = signal(false);
   const entry = () => loreNamed(props.lore, props.selected);
   const shown = () => (card() ? entry() : undefined);
@@ -60,7 +75,11 @@ export function SelectionBar(props: SelectionBarProps) {
       placement="top"
       align="start"
       offset={8}
-      onCancel={props.onClose}
+      onCancel={() => {
+        if (!props.keyCard) return props.onClose();
+        card.set(false);
+        props.onReturn();
+      }}
       onPosition={(e) => below.set(e.placement === "bottom")}
     >
       {/* One card, moved by the order alone: built again on each side, it would shrink while its text loads and flip back. */}
@@ -98,7 +117,7 @@ export function SelectionBar(props: SelectionBarProps) {
             搜索全书
           </Button>
         </View>
-        <If when={shown()}>{(e) => <LoreCard entry={e()} onOpen={() => props.onOpenLore(e().id)} />}</If>
+        <If when={shown()}>{(e) => <LoreCard entry={e()} keyboard={props.keyCard} onOpen={() => props.onOpenLore(e().id)} />}</If>
       </View>
     </Overlay>
   );
