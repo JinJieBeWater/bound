@@ -3,7 +3,7 @@ import { IconButton } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
 import { tooltipBubble } from "@/components/ui/tooltip";
-import { ChevronDown, ChevronUp, X } from "@/lib/ui/icons";
+import { ChevronDown, ChevronUp, X } from "@/components/icons";
 import { popupSurface } from "@/lib/ui/popup";
 import { motion } from "@/lib/ui/runtime/motion";
 import { type } from "../look.ts";

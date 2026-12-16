@@ -3,7 +3,7 @@ import { computed, effect, keymap, List, resource, Scroll, signal, Text, token, 
 import { ListItem } from "@/components/ui/list-item";
 import { call, watch } from "../client.ts";
 import { Button } from "@/components/ui/button";
-import { ChevronLeft } from "@/lib/ui/icons";
+import { ChevronLeft } from "@/components/icons";
 import { chapterLabel, dayLabel, deltaLabel, timeLabel } from "./format.ts";
 import { column, paragraph, type } from "../look.ts";
 import { FindBar } from "./FindBar.tsx";

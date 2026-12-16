@@ -2,7 +2,7 @@ import type { LoreEntry } from "@bunsho/contracts";
 import { Clipboard, effect, Overlay, signal, Text, untracked, View, type Bounds, type ViewRef } from "nsh";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { Copy, PanelLeft, Search } from "@/lib/ui/icons";
+import { Copy, PanelLeft, Search } from "@/components/icons";
 import { popupSurface } from "@/lib/ui/popup";
 import { type } from "../look.ts";
 import { useText } from "./ChapterEditor.tsx";

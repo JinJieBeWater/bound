@@ -20,8 +20,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { createToaster } from "@/components/ui/toast";
 import { tooltipBubble } from "@/components/ui/tooltip";
-import { Trash2 } from "@/components/icons";
-import { ChevronDown, Plus, Search, X } from "@/lib/ui/icons";
+import { ChevronDown, Plus, Search, Trash2, X } from "@/components/icons";
 import { type } from "./look.ts";
 
 function Section(props: { title: string; children: JSX.Element }) {

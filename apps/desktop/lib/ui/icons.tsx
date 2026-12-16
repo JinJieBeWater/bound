@@ -3,6 +3,7 @@
 // image (`iconImage`) for what takes one (a native menu item).
 
 import { Canvas, Image, Path2D, Text } from "nsh";
+import { Icon as NshIcon } from "nsh-icon";
 
 import { terminal } from "./theme";
 import { joinClass, lookClasses, tintClass } from "./look";
@@ -599,20 +600,16 @@ export function Icon(props: IconProps) {
             />
           }
         >
-          {/* An image is its own drawing: `weight` and `fill` are the node's, and the terminal
-              lays out no image. */}
+          {/* bunsho: an icon set's SVG (nsh-icon-lucide) is drawn by nsh-icon as a vector in the
+              text colour, `tint`, instead of an image tinted through its alpha. `fill` is the
+              node's; the terminal lays out no icon. */}
           <If when={!terminal}>
-            <Image
-              src={props.icon as string}
-              class={joinClass(
-                lookClasses({ tintColor: props.tint }).class,
-                tintClass(props.class),
-              )}
-              style={{
-                pointerEvents: "none",
-                width: props.size ?? 20,
-                height: props.size ?? 20,
-              }}
+            <NshIcon
+              icon={props.icon as string}
+              size={props.size ?? 20}
+              strokeWidth={props.weight}
+              class={joinClass(lookClasses({ color: props.tint }).class, props.class)}
+              style={{ pointerEvents: "none" }}
             />
           </If>
         </If>

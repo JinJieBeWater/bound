@@ -1,7 +1,7 @@
 import type { LoreEntry } from "@bunsho/contracts";
 import { computed, Scroll, signal, token } from "nsh";
 import { ListItem } from "@/components/ui/list-item";
-import { ChevronRight, Plus } from "@/lib/ui/icons";
+import { ChevronRight, Plus } from "@/components/icons";
 import { animateLayout } from "../look.ts";
 import { treeKeys } from "./treeKeys.ts";
 

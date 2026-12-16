@@ -10,7 +10,8 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { createToaster } from "@/components/ui/toast";
-import { Icon, Plus } from "@/lib/ui/icons";
+import { Plus } from "@/components/icons";
+import { Icon } from "@/lib/ui/icons";
 import { motionClass } from "@/lib/ui/motion";
 import { feedback, motion as themeMotion } from "@/lib/ui/theme";
 import { type } from "../look.ts";

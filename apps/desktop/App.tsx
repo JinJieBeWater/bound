@@ -1,8 +1,7 @@
 import type { OpenedBook } from "@bunsho/contracts";
 import { computed, effect, mount, signal, Storage, Text, token, View } from "nsh";
 import { Application, focusedWindow, Menu, Window } from "nsh/desktop";
-import { FilePlus, History, Library, Trash2 } from "@/components/icons";
-import { ChevronDown, ChevronUp, FolderOpen, PanelLeft, Search } from "@/lib/ui/icons";
+import { ChevronDown, ChevronUp, FilePlus, FolderOpen, History, Library, PanelLeft, Search, Trash2 } from "@/components/icons";
 import { call, connect } from "./src/client.ts";
 import { createFind } from "./src/book/find.ts";
 import { finishSaves } from "./src/book/textSync.ts";

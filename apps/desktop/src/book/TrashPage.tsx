@@ -2,7 +2,7 @@ import type { Plan, Trash } from "@bunsho/contracts";
 import { computed, List, resource, signal, Text, token, View, type ViewRef } from "nsh";
 import { call } from "../client.ts";
 import { Button } from "@/components/ui/button";
-import { ChevronLeft } from "@/lib/ui/icons";
+import { ChevronLeft } from "@/components/icons";
 import { column, type } from "../look.ts";
 import { deletedLabel, volumeLabel } from "./format.ts";
 

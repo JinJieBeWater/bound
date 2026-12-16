@@ -3,7 +3,8 @@ import { computed, effect, List, type ListRef, signal, Text, token, untracked, V
 import { Input } from "nsh/base";
 import { watch } from "../client.ts";
 import { ListItem } from "@/components/ui/list-item";
-import { ChevronDown, ChevronRight, Icon, Plus } from "@/lib/ui/icons";
+import { ChevronDown, ChevronRight, Plus } from "@/components/icons";
+import { Icon } from "@/lib/ui/icons";
 import { animateLayout, type } from "../look.ts";
 import { chapterLabel, chapterRange, volumeLabel } from "./format.ts";
 import { treeKeys } from "./treeKeys.ts";

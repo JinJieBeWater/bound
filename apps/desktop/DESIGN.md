@@ -9,7 +9,7 @@ Where this file and the document disagree, the document wins, and this file gets
 - macOS desktop only, pointer and keyboard. Density is medium; toolbars and overlays are compact.
 - One book per window. The sidebar and the version column sit on the system sidebar material (`nsh.json` `window.backdrop: "sidebar"`). The text area, overlays and the bookshelf window are opaque.
 - Minimum window size is 760 × 520. The 640 column narrows to 480 first. After that the sidebar collapses, the same as ⌘B. In history the table of contents collapses before the version column does.
-- No sounds. Icons are lucide only (`components/icons.ts`), 14 or 16.
+- No sounds. Icons are Lucide only, from `nsh-icon-lucide` (re-exported in `components/icons.ts`, drawn by `nsh-icon`), 14 or 16.
 - Fonts are system fonts only, never bundled. The interface uses the system sans with PingFang SC. What the writer writes is set in `'Songti SC', ui-serif, serif`.
 
 ## Tokens
