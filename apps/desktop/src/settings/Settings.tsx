@@ -142,7 +142,8 @@ export function updateStatus(updates: Updates) {
   const version = updates.version();
   if (state.kind === "downloading") return `正在下载 ${state.version}…`;
   if (state.kind === "ready") return `新版本 ${state.version} 已就绪`;
-  return version === undefined ? "开发版不检查更新" : `已是最新版本 ${version}`;
+  if (version === undefined) return "开发版不检查更新";
+  return updates.checked() === undefined ? `bunsho ${version}` : `已是最新版本 ${version}`;
 }
 
 function General(props: { prefs: Preferences; updates: Updates }) {
@@ -159,8 +160,8 @@ function General(props: { prefs: Preferences; updates: Updates }) {
     const got = updates.progress();
     return got?.total ? Math.min(1, got.received / got.total) : 0;
   };
-  const home = process.env.HOME ?? "";
-  const shortPath = (path: string) => (home !== "" && path.startsWith(home) ? `~${path.slice(home.length)}` : path);
+  // The packaged app's environment has no HOME.
+  const shortPath = (path: string) => path.replace(/^\/Users\/[^/]+(?=\/|$)/, "~");
   return (
     <>
       <Group title="更新">
@@ -225,7 +226,7 @@ function General(props: { prefs: Preferences; updates: Updates }) {
           </Button>
         </Row>
         <Row label="启动时打开">
-          <View class="w-40">
+          <View class="w-48">
             <Select value={props.prefs.launch} onValueChange={(v) => setPrefs({ launch: v === "shelf" ? "shelf" : "lastBook" })}>
               <SelectTrigger size="sm" testID="pref-launch" accessibilityLabel="启动时打开">
                 <SelectValue />
