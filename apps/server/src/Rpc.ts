@@ -19,8 +19,10 @@ import { Lore } from "./Lore.ts";
 import { Plan } from "./Plan.ts";
 import { Search } from "./Search.ts";
 import { Shelf } from "./Shelf.ts";
+import app from "../../desktop/nsh.json" with { type: "json" };
 
-export const VERSION = "0.1.0";
+// The app's version is the server's: nsh.json has the one that `scripts/release.sh` raises.
+export const VERSION = app.version;
 
 type Translated<E> = Exclude<E, SqlError | MigrationError | Schema.SchemaError> | DatabaseFailed;
 

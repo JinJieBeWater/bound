@@ -1,0 +1,73 @@
+# Publishes a tag `vX.Y.Z` (made by scripts/release.sh) as a GitHub release: the macOS app for Apple silicon, signed
+# ad hoc, and the updater's signed manifest. Installed apps check releases/latest/download/latest.json.
+#
+# - `bunsho-<version>-macos-aarch64.tar.gz`: the updater's archive, named with its version (update-manifest)
+# - `bunsho-macos-aarch64.tar.gz`: the same, under a name `releases/latest/download/` always resolves (install.sh)
+name: Release
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      # nsh builds the app's Rust crates (nsh-icon).
+      - uses: dtolnay/rust-toolchain@stable
+
+      # bunsho-server compiles with --aot --trim, which Bun has only in canary for now.
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: canary
+
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: "0.10"
+
+      - run: bun install --frozen-lockfile
+
+      - name: The tag is nsh.json's version
+        run: |
+          version="$(bun -p 'require("./apps/desktop/nsh.json").version')"
+          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "nsh.json is $version, the tag $GITHUB_REF_NAME"; exit 1; }
+
+      - name: Test
+        run: |
+          (cd apps/desktop && nsh check)
+          (cd apps/server && bunx --bun vp test)
+
+      - name: Package
+        run: |
+          bun run --cwd apps/desktop build
+          codesign --verify --deep --strict apps/desktop/.nsh/out/bunsho.app
+
+      - name: Update manifest and checksums
+        env:
+          BUNSHO_UPDATE_KEY: ${{ secrets.BUNSHO_UPDATE_KEY }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          archive="bunsho-$version-macos-aarch64.tar.gz"
+          mkdir dist
+          cp "apps/desktop/.nsh/out/$archive" dist/
+          cp "apps/desktop/.nsh/out/$archive" dist/bunsho-macos-aarch64.tar.gz
+          key="$RUNNER_TEMP/update.secret"
+          printf '%s' "$BUNSHO_UPDATE_KEY" > "$key"
+          nsh update-manifest "dist/$archive" --entry apps/desktop --key "$key" \
+            --base-url "https://github.com/${{ github.repository }}/releases/download/$GITHUB_REF_NAME" -o dist
+          rm -f "$key"
+          # What install.sh checks its download against.
+          (cd dist && shasum -a 256 bunsho-*.tar.gz > SHA256SUMS && cat SHA256SUMS)
+          ls -l dist
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "bunsho ${GITHUB_REF_NAME#v}" --generate-notes

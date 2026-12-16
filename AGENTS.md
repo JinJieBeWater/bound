@@ -87,6 +87,10 @@ An empty database is a bad test. Seed your sandbox with a copy of real data inst
 - User-visible changes get one integrated pass in a real client. The primary agent does this once after integrating. Subagents do not launch their own dev servers.
 - Real agent turns cost money. Use a free replay or mock provider when one exists. Use a real provider only when the change depends on that provider's behavior, and then pick its cheapest model.
 
+## Releasing
+
+- `scripts/release.sh <version>` raises `apps/desktop/nsh.json`, checks, packages, and commits and tags `v<version>`; `scripts/release.sh publish <version>` pushes them, and CI (`.github/workflows/release.yml`) builds and publishes the GitHub release the app updates from.
+
 ## Pull requests
 
 - Never make a PR unless the developer explicitly asks you to do so.

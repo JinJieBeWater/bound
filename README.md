@@ -2,6 +2,22 @@
 
 This project was created with [Better-T-Stack](https://github.com/AmanVarshney01/create-better-t-stack), a modern TypeScript stack.
 
+## 安装
+
+bunsho 是 macOS 应用，只支持 Apple 芯片的 Mac（macOS 14 起）。在终端里运行：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/JinJieBeWater/bunsho/main/install.sh | sh
+```
+
+它从 [Releases](https://github.com/JinJieBeWater/bunsho/releases) 下载最新版，核对校验和，装进 `/Applications`；装好以后 bunsho 自己检查和安装更新。卸载用 `sh install.sh --uninstall`，书和设置都会留下。
+
+也可以在 Releases 页下载 `bunsho-macos-aarch64.tar.gz`，解开后把 `bunsho.app` 拖进「应用程序」。这个版本没有经过 Apple 公证，用浏览器下载的副本第一次打开会被 macOS 拦下：到「系统设置 › 隐私与安全性」里点「仍要打开」。
+
+从源码构建：装好 Bun canary（`bun upgrade --canary`）、Rust 和 NSH 0.10，运行 `bun install` 和 `bun run --cwd apps/desktop build`，再把 `apps/desktop/.nsh/out/bunsho.app` 拖进「应用程序」。发布新版本用 `scripts/release.sh`。
+
+新书默认存在 `~/Documents/bunsho/`，书架和设置在 `~/Library/Application Support/bunsho/`。
+
 ## Features
 
 - **TypeScript** - For type safety and improved developer experience
