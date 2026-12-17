@@ -19,7 +19,8 @@
   },
   "type": "module",
   "scripts": {
-    "dev": "vp run -r dev",
+    "dev": "bun run --cwd apps/desktop dev",
+    "dev:sandbox": "bun run --cwd apps/desktop dev:sandbox",
     "build": "vp run -r build",
     "check-types": "vp run -r check-types",
     "check": "vp check && vp run -r check-types",

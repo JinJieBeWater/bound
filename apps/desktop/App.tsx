@@ -1,5 +1,5 @@
 import type { OpenedBook } from "@bound/contracts";
-import { computed, effect, mount, openUrl, signal, Storage, Text, token, untracked, View } from "nsh";
+import { cleanup, computed, effect, mount, openUrl, signal, Storage, Text, token, untracked, View } from "nsh";
 import { Application, focusedWindow, Menu, Window } from "nsh/desktop";
 import { ChevronDown, ChevronUp, Download, FilePlus, FolderOpen, History, Library, PanelLeft, Search, Settings as SettingsIcon, Trash2 } from "@/components/icons";
 import { call, connect } from "./src/client.ts";
@@ -142,6 +142,7 @@ function App() {
     void Promise.all([finishSaves(), settleUndos()]).finally(() => Application.quit());
   });
   Application.on("quit", () => server?.stop());
+  cleanup(() => server?.stop());
 
   // A restart into an update opens again the book that was open; otherwise 启动时打开 says whether the book open at
   // the last quit opens. Its place brings back the chapter and caret.

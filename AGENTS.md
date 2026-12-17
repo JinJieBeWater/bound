@@ -59,7 +59,7 @@ Surfaces here: the NSH desktop app, the Effect server, and the agent tools of `b
 ## Dev servers
 
 - The NSH CLI (`nsh` 0.10) is not on npm; it must be installed on the host.
-- `bun run --cwd apps/desktop dev` compiles the server into `apps/desktop/@bound/` (the app needs the file to bundle) and runs the app against `bun apps/server/src/main.ts`; the bundled server only runs in a packaged app. The desktop app's tests need a real host: `nsh test apps/desktop --target macos` with `BOUND_SERVER_ENTRY` (the path to `apps/server/src/main.ts`) and one throwaway folder as both `BOUND_DATA_DIR` and `BOUND_BOOKS_DIR` (where new books go, `~/Documents` otherwise).
+- `bun run dev` runs `bound Dev` with hot reload against `bun apps/server/src/main.ts` and the writer's real data (building `apps/desktop/@bound/bound-server` only when absent); `bun run dev:sandbox` runs `bound Sandbox` isolated in `.dev-data/`. The desktop app's tests need a real host: `nsh test apps/desktop --target macos` with `BOUND_SERVER_ENTRY` (the path to `apps/server/src/main.ts`) and one throwaway folder as both `BOUND_DATA_DIR` and `BOUND_BOOKS_DIR` (where new books go, `~/Documents` otherwise).
 
 - Stop what you started, by the PID you tracked. See "Killing by pattern".
 - Run dev servers and builds from your own shell so they end with your session. Do not detach them with `systemd-run`, `nohup`, `setsid`, or `tmux` unless the user asks for one that outlives the session. Detached servers ran for weeks and filled RAM and swap.
