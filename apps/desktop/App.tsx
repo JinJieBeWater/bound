@@ -1,7 +1,7 @@
 import type { OpenedBook } from "@bound/contracts";
 import { cleanup, computed, effect, mount, openUrl, signal, Storage, Text, token, untracked, View } from "nsh";
 import { Application, focusedWindow, Menu, Window } from "nsh/desktop";
-import { ChevronDown, ChevronUp, Download, FilePlus, FolderOpen, History, Library, PanelLeft, Search, Settings as SettingsIcon, Trash2 } from "@/components/icons";
+import { ChevronDown, ChevronUp, Download, FilePlus, FolderOpen, FolderPlus, History, Library, PanelLeft, Search, Settings as SettingsIcon, TextAlignStart, Trash2 } from "@/components/icons";
 import { call, connect } from "./src/client.ts";
 import { createFind } from "./src/book/find.ts";
 import { finishSaves } from "./src/book/textSync.ts";
@@ -249,7 +249,9 @@ function App() {
       {
         label: "章节",
         submenu: [
-          { label: "新建章节", disabled: b?.volumeEmpty === undefined, onSelect: () => b?.newChapter() },
+          { label: "新建章节", disabled: !b?.hasVolume, onSelect: () => b?.newChapter() },
+          { label: "新建卷", disabled: b === undefined, onSelect: () => b?.newVolume() },
+          { type: "separator" },
           // ⌘⌫ is the shelf's 移到废纸篓 while the shelf has the keyboard.
           {
             label: "删除章节",
@@ -272,6 +274,7 @@ function App() {
           { label: "查看设定", shortcut: "cmd+i", disabled: !b?.lore, onSelect: () => b?.showLore() },
           { type: "separator" },
           { label: sidebar() ? "隐藏侧栏" : "显示侧栏", shortcut: "cmd+b", disabled: b === undefined, onSelect: toggleSidebar },
+          { label: b?.outlineOpen ? "隐藏章纲" : "显示章纲", shortcut: "cmd+\\", checked: b?.outlineOpen, disabled: b?.extra === undefined, onSelect: () => b?.toggleOutline() },
           { label: "历史版本", shortcut: "alt+cmd+y", checked: history(), disabled: b === undefined, onSelect: toggleHistory },
           { type: "separator" },
           { role: "toggleFullScreen", label: fullScreen() ? "退出全屏幕" : "进入全屏幕" },
@@ -380,7 +383,6 @@ function App() {
               toggleSidebar={toggleSidebar}
               sidebarWidth={sidebarWidth}
               setSidebarWidth={setSidebarWidth}
-              showShelf={showShelf}
               collapse={() => {
                 animateLayout();
                 sidebar.set(false);
@@ -397,7 +399,9 @@ function App() {
                 { id: "shelf", label: "书架…", shortcut: "shift+mod+o", icon: Library, run: showShelf },
                 { id: "new-book", label: "新建书籍…", shortcut: "mod+n", icon: FilePlus, run: newBook },
                 { id: "open", label: "打开…", shortcut: "mod+o", icon: FolderOpen, run: openFromDisk },
+                { id: "new-volume", label: "新建卷", icon: FolderPlus, run: () => bookMenu()?.newVolume() },
                 { id: "sidebar", label: sidebar() ? "隐藏侧栏" : "显示侧栏", shortcut: "mod+b", icon: PanelLeft, run: toggleSidebar },
+                { id: "outline", label: bookMenu()?.outlineOpen ? "隐藏章纲" : "显示章纲", shortcut: "mod+\\", icon: TextAlignStart, run: () => bookMenu()?.toggleOutline() },
                 { id: "history", label: "历史版本", shortcut: "alt+mod+y", icon: History, run: () => setHistory(true) },
                 { id: "trash", label: "回收站", icon: Trash2, run: () => trash.set(true) },
                 { id: "find", label: "查找", shortcut: "mod+f", icon: Search, run: find.open },

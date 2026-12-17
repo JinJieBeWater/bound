@@ -41,6 +41,18 @@ export function volumeLabel(volume: Pick<PlanVolume, "number" | "title">): strin
   return volume.title === "" ? number : `${number} · ${volume.title}`;
 }
 
+/** Eyebrow over a chapter's heading: 第一章, 番外, or 第二卷 · 第六十一章 when the book has multiple volumes. */
+export function chapterEyebrow(
+  volume: Pick<PlanVolume, "number" | "title"> | undefined,
+  chapter: Pick<PlanChapter, "number">,
+  multiVolume: boolean,
+): string {
+  const num = chapter.number === null ? "番外" : `第${chineseNumber(chapter.number)}章`;
+  if (!multiVolume || volume === undefined) return num;
+  if (volume.number === null && chapter.number === null) return volume.title || "番外";
+  return `${volume.number === null ? volume.title || "番外" : `第${chineseNumber(volume.number)}卷`} · ${num}`;
+}
+
 /** The chapter numbers a volume holds, as 49–64; 未开始 while it has none. */
 export function chapterRange(volume: Pick<PlanVolume, "chapters">): string {
   const numbers = volume.chapters.flatMap((c) => (c.number === null ? [] : [c.number]));

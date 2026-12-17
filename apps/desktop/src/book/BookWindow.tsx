@@ -7,9 +7,11 @@ import { createToaster } from "@/components/ui/toast";
 import { chapterLabel, chineseNumber, clip, volumeLabel } from "./format.ts";
 import { animateLayout, sidebarGround, type } from "../look.ts";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { ListItem } from "@/components/ui/list-item";
 import { tooltipBubble } from "@/components/ui/tooltip";
 import { IconButton } from "@/components/ui/button";
-import { History, Library, PanelLeft, Search } from "@/components/icons";
+import { FilePlus, FolderPlus, History, PanelLeft, Plus, Search, TextAlignStart } from "@/components/icons";
 import { motionClass } from "@/lib/ui/motion";
 import { feedback } from "@/lib/ui/theme";
 import { ChapterEditor } from "./ChapterEditor.tsx";
@@ -45,15 +47,21 @@ export interface BookMenu {
   notify: (notice: UpdateNotice) => void;
   /** The current chapter is an extra; undefined without a current chapter. */
   extra: boolean | undefined;
-  /** The volume 新章 and 删除这一卷 act on (the one the keyboard is on in 目录, else the current chapter's) is empty;
+  /** The volume 删除卷 acts on (the one the keyboard is on in 目录, else the current chapter's) is empty;
    * undefined without one. */
   volumeEmpty: boolean | undefined;
+  /** Whether the book has at least one volume for 新建章节. */
+  hasVolume: boolean;
   /** The selection names a lore entry: 查看设定 can show its card. */
   lore: boolean;
+  /** Whether the chapter outline is currently visible (margin on wide, page on narrow). */
+  outlineOpen: boolean;
   newChapter: () => void;
+  newVolume: () => void;
   deleteChapter: () => void;
   toggleExtra: () => void;
   deleteVolume: () => void;
+  toggleOutline: () => void;
   /** ⌘K, holding the selected words. */
   search: () => void;
   showLore: () => void;
@@ -69,8 +77,6 @@ export interface BookWindowProps {
   /** The sidebar's width, dragged at its edge between 220 and 360; `done` once the drag ends. */
   sidebarWidth: () => number;
   setSidebarWidth: (width: number, done: boolean) => void;
-  /** 书架… from the main area's top bar. */
-  showShelf: () => void;
   /** ⌘K: open with the query given, closed while undefined. */
   palette: () => string | undefined;
   setPalette: (query: string | undefined) => void;
@@ -136,17 +142,39 @@ export function BookWindow(props: BookWindowProps) {
   const openLore = (id: string) => {
     props.setTrash(false);
     props.setHistory(false);
+    narrowOutline.set(false);
     view.set({ kind: "lore", id });
   };
+  // Main area width drives the unified outline presentation: right margin on wide (>= 920), page flip on narrow.
+  const mainWidth = signal(1000);
+  const wide = computed(() => mainWidth() >= 920);
+  const marginOpen = signal(true);
+  const narrowOutline = signal(false);
+  let wasWide = untracked(wide);
+  effect(() => {
+    const now = wide();
+    if (now && !wasWide && untracked(narrowOutline)) {
+      untracked(() => {
+        marginOpen.set(true);
+        narrowOutline.set(false);
+      });
+    }
+    wasWide = now;
+  });
+  const outlineOpen = computed(() => (wide() ? marginOpen() : narrowOutline()));
   // History is a chapter's: asked for on another page, it shows the chapter being written; 回收站 takes its place.
   effect(() => {
     if (props.history()) untracked(() => {
       props.setTrash(false);
+      narrowOutline.set(false);
       view.set({ kind: "chapter" });
     });
   });
   effect(() => {
-    if (props.trash()) untracked(() => props.setHistory(false));
+    if (props.trash()) untracked(() => {
+      props.setHistory(false);
+      narrowOutline.set(false);
+    });
   });
   const place = signal<Place | undefined>(undefined);
   const loaded = signal(false);
@@ -172,6 +200,7 @@ export function BookWindow(props: BookWindowProps) {
     clearTimeout(caretTimer);
     selecting = length;
     carets.set(chapter, caret);
+    narrowOutline.set(false);
     view.set({ kind: "chapter" });
     if (place()?.chapter === chapter) jumps.update((n) => n + 1);
     place.set({ chapter, caret });
@@ -179,6 +208,7 @@ export function BookWindow(props: BookWindowProps) {
   };
   const open = (chapter: string) => {
     props.setTrash(false);
+    narrowOutline.set(false);
     view.set({ kind: "chapter" });
     if (current()?.id !== chapter) props.setHistory(false);
     selecting = 0;
@@ -203,6 +233,12 @@ export function BookWindow(props: BookWindowProps) {
   const loreCard = signal(0);
   const showLore = () => {
     if (loreNamed(lore() ?? [], selectedText()) !== undefined) loreCard.update((n) => n + 1);
+  };
+  const toggleOutline = () => {
+    if (chapterShown() === undefined) return;
+    animateLayout();
+    if (wide()) marginOpen.update((on) => !on);
+    else narrowOutline.update((on) => !on);
   };
   keymap.bind("mod+k", search, { overFocused: true, when: "always" });
   keymap.bind("mod+i", showLore, { overFocused: true, when: "always" });
@@ -259,6 +295,7 @@ export function BookWindow(props: BookWindowProps) {
 
   // Operations on the table of contents.
   const naming = signal<string | undefined>(undefined);
+  const addOpen = signal(false);
   const newChapter = (volume: string) => void call((c) => c.CreateChapter({ volume })).then(open);
   const newVolume = () => void call((c) => c.CreateVolume({})).then((id) => naming.set(id));
   const named = (volume: string, title: string) => {
@@ -325,19 +362,33 @@ export function BookWindow(props: BookWindowProps) {
       { label: "删除卷", disabled: volume.chapters.length > 0, onSelect: () => removeVolume(volume) },
     ]);
 
-  // The menu bar's 章 menu acts on the current chapter, and on the volume the keyboard is on in 目录, else its volume.
+  // Global 新建章节 defaults to the latest volume (or the focused volume row in 目录); 删除卷 acts on focused or current volume.
   const focusedVolume = signal<string | undefined>(undefined);
+  const latestVolume = computed(() => plan()?.volumes.at(-1));
   const targetVolume = computed(() => {
     const volumes = plan()?.volumes ?? [];
     const id = current()?.id;
     return volumes.find((v) => v.id === focusedVolume()) ?? volumes.find((v) => v.chapters.some((c) => c.id === id));
   });
+  const newChapterVolume = computed(() => {
+    const volumes = plan()?.volumes ?? [];
+    return volumes.find((v) => v.id === focusedVolume()) ?? volumes.at(-1);
+  });
+  const currentVolume = computed(() => {
+    const id = current()?.id;
+    return plan()?.volumes.find((v) => v.chapters.some((c) => c.id === id));
+  });
+  const currentIndex = computed(() => {
+    const id = current()?.id;
+    return id === undefined ? -1 : chapters().findIndex((c) => c.id === id);
+  });
   const chapterShown = computed(() => (!props.trash() && view().kind === "chapter" ? current() : undefined));
   const menuState = computed(() => {
     const chapter = chapterShown();
     const volume = targetVolume();
+    const latest = latestVolume();
     const named = loreNamed(lore() ?? [], selectedText()) !== undefined;
-    return `${chapter?.id ?? ""}|${chapter?.extra ?? ""}|${volume?.id ?? ""}|${volume?.chapters.length ?? ""}|${named}`;
+    return `${chapter?.id ?? ""}|${chapter?.extra ?? ""}|${volume?.id ?? ""}|${volume?.chapters.length ?? ""}|${latest?.id ?? ""}|${named}|${outlineOpen()}`;
   });
   effect(() => {
     menuState();
@@ -348,11 +399,14 @@ export function BookWindow(props: BookWindowProps) {
         notify: (notice) => toastUpdate(show, notice),
         extra: chapter?.extra,
         volumeEmpty: volume === undefined ? undefined : volume.chapters.length === 0,
+        hasVolume: latestVolume() !== undefined,
         lore: loreNamed(lore() ?? [], selectedText()) !== undefined,
+        outlineOpen: outlineOpen(),
         newChapter: () => {
-          const v = targetVolume();
+          const v = newChapterVolume();
           if (v !== undefined) newChapter(v.id);
         },
+        newVolume,
         deleteChapter: () => {
           const c = chapterShown();
           if (c !== undefined) remove(c);
@@ -365,6 +419,7 @@ export function BookWindow(props: BookWindowProps) {
           const v = targetVolume();
           if (v !== undefined && v.chapters.length === 0) removeVolume(v);
         },
+        toggleOutline,
         search,
         showLore,
       });
@@ -432,16 +487,64 @@ export function BookWindow(props: BookWindowProps) {
           {titleRow()}
           {/* The search results take the sidebar's place: neither tab is current while they show. */}
           <If when={tab() !== "search"}>
-            <Tabs class="mx-2 mb-3" value={tab() === "lore" ? "lore" : "toc"} onValueChange={(value) => tab.set(value === "lore" ? "lore" : "toc")}>
-              <TabsList fill>
-                <TabsTrigger value="toc" testID="tab-toc">
-                  目录
-                </TabsTrigger>
-                <TabsTrigger value="lore" testID="tab-lore">
-                  设定
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
+            <View class="mx-2 mb-3 flex-row items-center gap-1.5">
+              <Tabs class="flex-1" value={tab() === "lore" ? "lore" : "toc"} onValueChange={(value) => tab.set(value === "lore" ? "lore" : "toc")}>
+                <TabsList fill>
+                  <TabsTrigger value="toc" testID="tab-toc">
+                    目录
+                  </TabsTrigger>
+                  <TabsTrigger value="lore" testID="tab-lore">
+                    设定
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
+              <If
+                when={tab() === "lore"}
+                else={
+                  <Popover open={addOpen()} onOpenChange={addOpen.set}>
+                    <PopoverTrigger
+                      testID="sidebar-add"
+                      variant="ghost"
+                      size="sm"
+                      icon={Plus}
+                      accessibilityLabel="新建章节或卷"
+                      tooltip={tooltipBubble("新建章节或卷")}
+                    />
+                    <PopoverContent side="bottom" align="end" sideOffset={4} width={220} style={{ padding: 4 }}>
+                      <ListItem
+                        testID="new-chapter"
+                        icon={FilePlus}
+                        label="新建章节"
+                        detail={(plan()?.volumes.length ?? 0) > 1 && latestVolume() ? `${volumeLabel(latestVolume()!)}末尾` : undefined}
+                        onPress={() => {
+                          addOpen.set(false);
+                          const v = latestVolume();
+                          if (v !== undefined) newChapter(v.id);
+                        }}
+                      />
+                      <ListItem
+                        testID="new-volume"
+                        icon={FolderPlus}
+                        label="新建卷"
+                        onPress={() => {
+                          addOpen.set(false);
+                          newVolume();
+                        }}
+                      />
+                    </PopoverContent>
+                  </Popover>
+                }
+              >
+                <IconButton
+                  testID="new-lore"
+                  size="sm"
+                  icon={Plus}
+                  accessibilityLabel="新建设定"
+                  tooltip={tooltipBubble("新建设定")}
+                  onPress={newLore}
+                />
+              </If>
+            </View>
           </If>
           <If when={tab() === "toc" ? plan() : undefined}>
             {(p) => (
@@ -450,7 +553,6 @@ export function BookWindow(props: BookWindowProps) {
                 current={current()?.id}
                 onOpen={open}
                 onNewChapter={newChapter}
-                onNewVolume={newVolume}
                 onChapterMenu={chapterMenu}
                 onVolumeMenu={volumeMenu}
                 onFocusVolume={focusedVolume.set}
@@ -479,13 +581,16 @@ export function BookWindow(props: BookWindowProps) {
             )}
           </If>
           <If when={tab() === "lore"}>
-            <LoreTab entries={lore() ?? []} current={view().kind === "lore" ? (view() as { id: string }).id : undefined} onOpen={openLore} onNew={newLore} onMenu={loreMenu} />
+            <LoreTab entries={lore() ?? []} current={view().kind === "lore" ? (view() as { id: string }).id : undefined} onOpen={openLore} onMenu={loreMenu} />
           </If>
           <View testID="sidebar-edge" {...resize.panHandlers} style={{ cursor: "col-resize" }} class="absolute bottom-0 right-0 top-0 w-1.5" />
         </View>
       </If>
       <TitleInset.Provider value={() => (props.sidebar() ? 0 : inset())}>
-      <View class={`flex-1 ${props.history() && !props.trash() ? "" : "bg-background"}`}>
+      <View
+        class={`flex-1 ${props.history() && !props.trash() ? "" : "bg-background"}`}
+        onLayout={(e) => mainWidth.set(e.bounds.size.width)}
+      >
         <If when={props.trash() ? plan() : undefined}>
           {(p) => (
             <TrashPage plan={p} lore={lore} onExit={() => props.setTrash(false)} onRestored={announce} />
@@ -502,7 +607,16 @@ export function BookWindow(props: BookWindowProps) {
         <If when={!props.trash() && props.history() && view().kind === "chapter" ? current() : undefined}>
           {(chapter) => (
             <Each of={[chapter().id]} key={(id) => id}>
-              {() => <HistoryView chapter={chapter()} onExit={() => props.setHistory(false)} toast={undoable} find={props.find} />}
+              {() => (
+                <HistoryView
+                  chapter={chapter()}
+                  volume={currentVolume()}
+                  multiVolume={(plan()?.volumes.length ?? 0) > 1}
+                  onExit={() => props.setHistory(false)}
+                  toast={undoable}
+                  find={props.find}
+                />
+              )}
             </Each>
           )}
         </If>
@@ -511,6 +625,10 @@ export function BookWindow(props: BookWindowProps) {
             <Each of={[`${chapter().id}:${jumps()}`]} key={(id) => id}>
               {() => <ChapterEditor
                   chapter={chapter()}
+                  volume={currentVolume()}
+                  multiVolume={(plan()?.volumes.length ?? 0) > 1}
+                  prevChapter={currentIndex() > 0 ? chapters()[currentIndex() - 1] : undefined}
+                  nextChapter={currentIndex() >= 0 ? chapters()[currentIndex() + 1] : undefined}
                   caret={carets.get(chapter().id)}
                   select={selecting}
                   onCaret={caretMoved}
@@ -520,6 +638,10 @@ export function BookWindow(props: BookWindowProps) {
                   onSelected={selectedText.set}
                   loreCard={loreCard}
                   covered={props.palette() !== undefined}
+                  mainWidth={mainWidth()}
+                  wide={wide()}
+                  outlineOpen={outlineOpen()}
+                  onCloseOutline={() => narrowOutline.set(false)}
                   onOpenLore={(id) => {
                     tab.set("lore");
                     openLore(id);
@@ -528,21 +650,31 @@ export function BookWindow(props: BookWindowProps) {
             </Each>
           )}
         </If>
-        {/* 搜索全书, 历史版本 and 书架 at the top bar's end; they give way to the find bar, history and 回收站. */}
+        {/* Document-only actions at the top bar's end (never shelf or disabled icons); fade out for find, history and 回收站. */}
         <View
           style={{ pointerEvents: toolsShown() ? "box-none" : "none" }}
           class={`absolute right-4 top-0 h-(--h-bar) flex-row items-center gap-1 ${motionClass("opacity")} ${toolsShown() ? "opacity-100" : "opacity-0"}`}
         >
+          <If when={chapterShown() !== undefined}>
+            <IconButton
+              testID="outline-toggle"
+              variant={outlineOpen() ? "secondary" : "ghost"}
+              icon={TextAlignStart}
+              accessibilityLabel={outlineOpen() ? "隐藏章纲" : "显示章纲"}
+              tooltip={tooltipBubble(outlineOpen() ? "隐藏章纲" : "显示章纲", { shortcut: "mod+\\" })}
+              onPress={toggleOutline}
+            />
+          </If>
           <IconButton testID="top-search" icon={Search} accessibilityLabel="搜索全书" tooltip={tooltipBubble("搜索全书", { shortcut: "mod+k" })} onPress={search} />
-          <IconButton
-            testID="top-history"
-            icon={History}
-            accessibilityLabel="历史版本"
-            tooltip={tooltipBubble("历史版本", { shortcut: "alt+mod+y" })}
-            disabled={chapterShown() === undefined}
-            onPress={() => props.setHistory(true)}
-          />
-          <IconButton testID="top-shelf" icon={Library} accessibilityLabel="书架" tooltip={tooltipBubble("书架", { shortcut: "shift+mod+o" })} onPress={props.showShelf} />
+          <If when={chapterShown() !== undefined}>
+            <IconButton
+              testID="top-history"
+              icon={History}
+              accessibilityLabel="历史版本"
+              tooltip={tooltipBubble("历史版本", { shortcut: "alt+mod+y" })}
+              onPress={() => props.setHistory(true)}
+            />
+          </If>
         </View>
       </View>
       </TitleInset.Provider>

@@ -353,6 +353,7 @@ const KEYS: ReadonlyArray<{ title: string; keys: ReadonlyArray<[string, Readonly
     keys: [
       ["搜索全书与命令", ["⌘K"]],
       ["显示 / 隐藏侧栏", ["⌘B"]],
+      ["显示 / 隐藏章纲", ["⌘\\"]],
       ["书架", ["⇧⌘O"]],
       ["新建书籍", ["⌘N"]],
       ["打开", ["⌘O"]],

@@ -43,6 +43,8 @@ export interface ListItemProps {
   class?: string;
   /** Content after the label, before `end` (a button). */
   children?: JSX.Element;
+  /** Trailing action after `end` (such as a volume's quick add button). */
+  action?: JSX.Element;
 }
 
 export function ListItem(props: ListItemProps) {
@@ -96,6 +98,7 @@ export function ListItem(props: ListItemProps) {
       <If when={props.end}>
         <Text class="shrink-0 pl-2 text-meta tabular-nums text-fg3 antialiased">{props.end}</Text>
       </If>
+      {props.action}
     </Press>
   );
 }

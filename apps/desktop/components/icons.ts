@@ -1,5 +1,6 @@
 // The app's icons: Lucide from nsh-icon-lucide, each an SVG `data:` URI that `Icon` (lib/ui/icons) draws with nsh-icon.
 export {
+  BookOpen,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -8,6 +9,7 @@ export {
   Download,
   FilePlus,
   FolderOpen,
+  FolderPlus,
   History,
   Keyboard,
   Library,
@@ -16,6 +18,7 @@ export {
   Plus,
   Search,
   Settings,
+  TextAlignStart,
   Trash2,
   Type,
   X,

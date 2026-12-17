@@ -1,6 +1,7 @@
-import type { LoreEntry, PlanChapter, TextPart } from "@bound/contracts";
-import { cleanup, effect, Scroll, signal, Text, token, untracked, View, type Bounds, type ScrollRef } from "nsh";
+import type { LoreEntry, PlanChapter, PlanVolume, TextPart } from "@bound/contracts";
+import { cleanup, effect, keymap, Scroll, signal, Text, token, untracked, View, type Bounds, type ScrollRef } from "nsh";
 import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { tooltipBubble } from "@/components/ui/tooltip";
 import {
@@ -17,9 +18,9 @@ import {
   type RichEditorSession,
 } from "nsh/base";
 import { call, watch } from "../client.ts";
-import { chineseNumber, groupDigits } from "./format.ts";
+import { chapterEyebrow, chapterLabel, groupDigits } from "./format.ts";
 import { docOf, offsetOf, positionOf, schema, textOf } from "./paragraphs.ts";
-import { column, columnWidth, paragraph, prose, type } from "../look.ts";
+import { column, columnMax, columnWidth, paragraph, prose, type } from "../look.ts";
 import { TopBar } from "./TopBar.tsx";
 import { FindBar } from "./FindBar.tsx";
 import { pick, type Find, type Range } from "./find.ts";
@@ -61,6 +62,10 @@ export function useText(doc: string, part: TextPart) {
 
 export interface ChapterEditorProps {
   chapter: PlanChapter;
+  volume: PlanVolume | undefined;
+  multiVolume: boolean;
+  prevChapter: PlanChapter | undefined;
+  nextChapter: PlanChapter | undefined;
   lore: ReadonlyArray<LoreEntry>;
   onSearch: (text: string) => void;
   onOpenLore: (entry: string) => void;
@@ -76,7 +81,17 @@ export interface ChapterEditorProps {
   select: number;
   onCaret: (at: number) => void;
   find: Find;
+  /** Main area width in points, and whether it fits the right-hand margin outline beside prose. */
+  mainWidth: number;
+  wide: boolean;
+  /** Unified outline state: wide shows the right-hand margin note, narrow flips the page to the outline editor. */
+  outlineOpen: boolean;
+  onCloseOutline: () => void;
 }
+
+const MARGIN_W = 216;
+const MARGIN_GAP = 48;
+const SIDE_PAD = 24;
 
 const boxOf = (coords: unknown): Bounds | undefined => {
   if (coords === null || typeof coords !== "object") return undefined;
@@ -84,7 +99,61 @@ const boxOf = (coords: unknown): Bounds | undefined => {
   return { origin: { x, y }, size: { width, height } };
 };
 
-/** The chapter as the writer writes it: its number and title, the outline under it, the text, and its word count. */
+/** Read-only outline snippet of an adjacent chapter shown for continuity in the narrow outline view. */
+function NeighborOutline(props: { label: string; chapter: PlanChapter }) {
+  const text = watch((c) => c.WatchDocument({ doc: props.chapter.id, part: "outline" }));
+  return (
+    <If when={(text() ?? "").trim()}>
+      {(body) => (
+        <View>
+          <Text class={`mb-1 ${type.meta} text-fg3`}>
+            {props.label} · {chapterLabel(props.chapter)}
+          </Text>
+          <Text class={`${type.ui} text-muted-foreground`}>{body()}</Text>
+        </View>
+      )}
+    </If>
+  );
+}
+
+/** Narrow-screen full-canvas outline editor: Esc returns directly to prose at the preserved scroll and caret. */
+function NarrowOutlinePage(props: {
+  eyebrow: string;
+  title: string;
+  outline: ReturnType<typeof useText>;
+  prevChapter: PlanChapter | undefined;
+  nextChapter: PlanChapter | undefined;
+  onClose: () => void;
+}) {
+  keymap.bind("escape", props.onClose, { overFocused: true, when: "always" });
+  return (
+    <Scroll fadingEdgeLength={{ start: token("fade"), end: token("fade") }} class="flex-1" contentClass="items-center px-6">
+      <View testID="outline-page" class={`${column()} pb-24`}>
+        <Text class={`mb-1.5 ${type.meta} text-fg3`}>{props.eyebrow} · 章纲</Text>
+        <Text class={`${type.heading} ${props.title ? "text-foreground" : "text-fg3"}`}>{props.title || "无标题"}</Text>
+        <Input
+          testID="chapter-outline"
+          multiline
+          autoFocus
+          value={props.outline.value() ?? ""}
+          placeholder="写下本章的剧情走向、关键冲突与转折…"
+          accessibilityLabel="章纲"
+          onChange={(e) => props.outline.edit(e.value)}
+          class={`mt-6 min-h-[160px] border-0 bg-transparent p-0 ${type.ui} leading-7 text-foreground placeholder:text-fg3`}
+        />
+        <If when={props.prevChapter || props.nextChapter}>
+          <View class="mt-8 gap-4">
+            <Separator />
+            <If when={props.prevChapter}>{(ch) => <NeighborOutline label="上一章" chapter={ch()} />}</If>
+            <If when={props.nextChapter}>{(ch) => <NeighborOutline label="下一章" chapter={ch()} />}</If>
+          </View>
+        </If>
+      </View>
+    </Scroll>
+  );
+}
+
+/** The chapter as the writer writes it: eyebrow + title, prose, and the unified margin/narrow outline. */
 export function ChapterEditor(props: ChapterEditorProps) {
   const title = useText(props.chapter.id, "title");
   const outline = useText(props.chapter.id, "outline");
@@ -124,11 +193,22 @@ export function ChapterEditor(props: ChapterEditorProps) {
     });
   });
 
-  // The text is paragraphs in a RichEditor as tall as they are, inside the page's scroll with the title and the
-  // outline: the page, not the editor, scrolls, to keep the caret in sight as the writer types and to bring a search
-  // hit to the middle.
+  const narrowOutline = () => !props.wide && props.outlineOpen;
+  const wideMargin = () => props.wide && props.outlineOpen;
+  const spreadLayout = () => {
+    const avail = Math.max(0, props.mainWidth - SIDE_PAD * 2);
+    const proseW = Math.min(columnMax(), Math.max(480, avail - MARGIN_W - MARGIN_GAP));
+    const spreadW = proseW + MARGIN_GAP + MARGIN_W;
+    const right = Math.max(SIDE_PAD, Math.round((props.mainWidth - spreadW) / 2));
+    return { proseW, spreadW, right };
+  };
+  const eyebrow = () => chapterEyebrow(props.volume, props.chapter, props.multiVolume);
+
+  // The text is paragraphs in a RichEditor as tall as they are, inside the page's scroll with the title: the page,
+  // not the editor, scrolls, to keep the caret in sight as the writer types and to bring a search hit to the middle.
   let page: ScrollRef | undefined;
   let offset = 0;
+  let savedOffset: number | undefined;
   let viewport = 0;
   let textTop = 0;
   let typed = false;
@@ -144,6 +224,19 @@ export function ChapterEditor(props: ChapterEditorProps) {
     if (end > offset + viewport - 80) scrollTo(end - viewport + 80);
     else if (top < offset) scrollTo(top - 24);
   };
+
+  // Preserve the prose scroll position across narrow outline flips.
+  let wasNarrowOutline = untracked(narrowOutline);
+  effect(() => {
+    const now = narrowOutline();
+    if (now && !wasNarrowOutline) {
+      savedOffset = offset;
+      editor?.dispose();
+      editor = undefined;
+      placed = false;
+    }
+    wasNarrowOutline = now;
+  });
 
   let editor: RichEditorSession | undefined;
   let shown = "";
@@ -172,10 +265,17 @@ export function ChapterEditor(props: ChapterEditorProps) {
     shown = value;
     editor.setContent(docOf(value));
   });
-  // Once the text is laid out, the caret it opens at (a search hit's, the writer's last) comes into sight, mid-page.
+  // Once the text is laid out, restore a flip's scroll position or bring the opening caret into sight, mid-page.
   let placed = false;
   const place = () => {
     if (placed || editor === undefined || viewport === 0) return;
+    if (savedOffset !== undefined) {
+      placed = true;
+      const target = savedOffset;
+      savedOffset = undefined;
+      scrollTo(target);
+      return;
+    }
     const caret = boxOf(editor.coordsAtPos(positionOf(shown, props.caret ?? 0)));
     if (caret === undefined) return;
     placed = true;
@@ -183,7 +283,7 @@ export function ChapterEditor(props: ChapterEditorProps) {
     if (top + caret.size.height > viewport - 80) scrollTo(top - viewport / 2);
   };
 
-  // ⌘F: every hit of the word on the faint blue, the current one selected and brought into sight.
+  // ⌘F: every hit of the word on the faint highlight, the current one selected and brought into sight.
   const find = props.find;
   const hits = signal<Range[]>([]);
   const at = signal<Range>({ from: 0, to: 0 });
@@ -242,90 +342,128 @@ export function ChapterEditor(props: ChapterEditorProps) {
           </View>
         </If>
       </TopBar>
-      <Scroll
-        ref={(node: ScrollRef) => (page = node)}
-        onLayout={(e) => (viewport = e.bounds.size.height)}
-        onScroll={(e) => (offset = e.offset.y)}
-        fadingEdgeLength={{ start: token("fade"), end: token("fade") }}
-        class="flex-1"
-        contentClass="items-center px-6"
-      >
-        <View class={`${column()} pb-24`}>
-          <View class="flex-row items-baseline gap-2">
-            <Text class={`${type.heading} text-foreground`}>
-              {props.chapter.number === null ? "番外" : `第${chineseNumber(props.chapter.number)}章`}
-            </Text>
-            <Input
-              testID="chapter-title"
-              value={title.value() ?? ""}
-              placeholder="章名"
-              accessibilityLabel="章名"
-              onChange={(e) => title.edit(e.value)}
-              class={`flex-1 border-0 bg-transparent p-0 ${type.heading} text-foreground placeholder:text-fg3`}
-            />
+      <If
+        when={narrowOutline()}
+        else={
+          <View class="relative flex-1">
+            <Scroll
+              ref={(node: ScrollRef) => (page = node)}
+              onLayout={(e) => (viewport = e.bounds.size.height)}
+              onScroll={(e) => (offset = e.offset.y)}
+              fadingEdgeLength={{ start: token("fade"), end: token("fade") }}
+              class="flex-1"
+              contentClass="items-center px-6"
+            >
+              <View
+                class={wideMargin() ? "" : columnWidth()}
+                style={wideMargin() ? { width: spreadLayout().spreadW } : undefined}
+              >
+                <View
+                  class="pb-24 pt-(--page-inset)"
+                  style={wideMargin() ? { width: spreadLayout().proseW } : undefined}
+                >
+                  <Text testID="chapter-eyebrow" class={`mb-1.5 ${type.meta} text-fg3`}>
+                    {eyebrow()}
+                  </Text>
+                  <Input
+                    testID="chapter-title"
+                    value={title.value() ?? ""}
+                    placeholder="无标题"
+                    accessibilityLabel="章名"
+                    onChange={(e) => title.edit(e.value)}
+                    class={`mb-7 border-0 bg-transparent p-0 ${type.heading} text-foreground placeholder:text-fg3`}
+                  />
+                  <If when={text.value() !== undefined}>
+                    <RichEditor
+                      testID="chapter-text"
+                      accessibilityLabel="正文"
+                      placeholder="开始写作…"
+                      editor={editor ?? open(untracked(() => text.value()) ?? "")}
+                      autoFocus
+                      classes={{
+                        content: "p-0",
+                        caret: "bg-primary",
+                        selection: "bg-sel",
+                        placeholder: "text-fg3",
+                        nodes: { paragraph: `${prose()} ${paragraph} text-foreground` },
+                      }}
+                      onChange={() => {
+                        if (editor === undefined) return;
+                        typed = true;
+                        barHidden.set(true);
+                        shown = textOf(editor.doc);
+                        text.edit(shown);
+                        if (find.opened() > 0) hits.set(editor.getMatchHighlights());
+                      }}
+                      onSelectionChange={(e) => {
+                        if (editor === undefined) return;
+                        const { from, to, head } = e.selection;
+                        at.set({ from, to });
+                        selection.set({ start: offsetOf(shown, from), end: offsetOf(shown, to) });
+                        const first = boxOf(editor.pageCoordsAtPos(from));
+                        const last = boxOf(editor.pageCoordsAtPos(to));
+                        selectionBox.set(
+                          first && last
+                            ? { origin: first.origin, size: { width: Math.max(1, last.origin.x - first.origin.x), height: last.origin.y + last.size.height - first.origin.y } }
+                            : undefined,
+                        );
+                        if (typed) {
+                          const caret = boxOf(editor.coordsAtPos(head));
+                          if (caret !== undefined) follow(caret);
+                        }
+                        typed = false;
+                        if (!composing()) barHidden.set(false);
+                        props.onCaret(offsetOf(shown, head));
+                      }}
+                      onCompositionChange={(e) => {
+                        composing.set(e.composing);
+                        if (e.composing) barHidden.set(true);
+                      }}
+                      onLayout={(e) => {
+                        textTop = e.bounds.origin.y;
+                        place();
+                      }}
+                      onContentSizeChange={(e) => {
+                        height.set(Math.max(400, e.contentSize.height));
+                        place();
+                      }}
+                      style={{ height: height() }}
+                    />
+                  </If>
+                </View>
+              </View>
+            </Scroll>
+            {/* Tufte-style margin outline on the same paper surface: sticky as prose scrolls, zero box or border. */}
+            <If when={wideMargin()}>
+              <View
+                testID="outline-margin"
+                style={{ position: "absolute", top: token("page-inset"), right: spreadLayout().right, width: MARGIN_W }}
+              >
+                <Text class={`mb-2 ${type.meta} text-fg3`}>章纲</Text>
+                <Input
+                  testID="chapter-outline"
+                  multiline
+                  value={outline.value() ?? ""}
+                  placeholder="写几句章纲…"
+                  accessibilityLabel="章纲"
+                  onChange={(e) => outline.edit(e.value)}
+                  class={`max-h-[420px] border-0 bg-transparent p-0 ${type.ui} text-muted-foreground placeholder:text-fg3`}
+                />
+              </View>
+            </If>
           </View>
-          <Input
-            testID="chapter-outline"
-            multiline
-            value={outline.value() ?? ""}
-            placeholder="章纲"
-            accessibilityLabel="章纲"
-            onChange={(e) => outline.edit(e.value)}
-            class={`mb-8 mt-2 border-0 bg-transparent p-0 ${type.ui} text-muted-foreground placeholder:text-fg3`}
-          />
-          <If when={text.value() !== undefined}>
-            <RichEditor
-              testID="chapter-text"
-              accessibilityLabel="正文"
-              editor={editor ?? open(untracked(() => text.value()) ?? "")}
-              autoFocus
-              classes={{ content: "p-0", caret: "bg-primary", selection: "bg-sel", nodes: { paragraph: `${prose()} ${paragraph} text-foreground` } }}
-              onChange={() => {
-                if (editor === undefined) return;
-                typed = true;
-                barHidden.set(true);
-                shown = textOf(editor.doc);
-                text.edit(shown);
-                if (find.opened() > 0) hits.set(editor.getMatchHighlights());
-              }}
-              onSelectionChange={(e) => {
-                if (editor === undefined) return;
-                const { from, to, head } = e.selection;
-                at.set({ from, to });
-                selection.set({ start: offsetOf(shown, from), end: offsetOf(shown, to) });
-                const first = boxOf(editor.pageCoordsAtPos(from));
-                const last = boxOf(editor.pageCoordsAtPos(to));
-                selectionBox.set(
-                  first && last
-                    ? { origin: first.origin, size: { width: Math.max(1, last.origin.x - first.origin.x), height: last.origin.y + last.size.height - first.origin.y } }
-                    : undefined,
-                );
-                if (typed) {
-                  const caret = boxOf(editor.coordsAtPos(head));
-                  if (caret !== undefined) follow(caret);
-                }
-                typed = false;
-                if (!composing()) barHidden.set(false);
-                props.onCaret(offsetOf(shown, head));
-              }}
-              onCompositionChange={(e) => {
-                composing.set(e.composing);
-                if (e.composing) barHidden.set(true);
-              }}
-              onLayout={(e) => {
-                textTop = e.bounds.origin.y;
-                place();
-              }}
-              onContentSizeChange={(e) => {
-                height.set(Math.max(400, e.contentSize.height));
-                place();
-              }}
-              style={{ height: height() }}
-            />
-          </If>
-        </View>
-      </Scroll>
-      <If when={!props.covered && find.opened() === 0 && !barHidden() && !composing() && selected() !== "" ? selectionBox() : undefined}>
+        }
+      >
+        <NarrowOutlinePage
+          eyebrow={eyebrow()}
+          title={title.value() ?? ""}
+          outline={outline}
+          prevChapter={props.prevChapter}
+          nextChapter={props.nextChapter}
+          onClose={props.onCloseOutline}
+        />
+      </If>
+      <If when={!narrowOutline() && !props.covered && find.opened() === 0 && !barHidden() && !composing() && selected() !== "" ? selectionBox() : undefined}>
         {(anchor) => (
           <SelectionBar
             selected={selected()}
@@ -345,18 +483,31 @@ export function ChapterEditor(props: ChapterEditorProps) {
           />
         )}
       </If>
-      {/* The count has a strip of its own under the text, its end on the column's; a failed save says so there. */}
+      {/* Borderless status strip aligned to the prose/spread edge: word count, or save error + retry. */}
       <View class="h-8 items-center px-6">
-        <View class={`${columnWidth()} flex-row justify-end`}>
+        <View
+          class={wideMargin() ? "flex-row justify-end" : `${columnWidth()} flex-row justify-end`}
+          style={wideMargin() ? { width: spreadLayout().spreadW } : undefined}
+        >
           <If
             when={failures() > 0}
             else={
-              <If when={text.value() === undefined && slow()} else={
-                <Text testID="chapter-words" class={`${type.meta} text-fg3`}>
-                  本章 {groupDigits(props.chapter.words)} 字
-                </Text>
-              }>
-                <Spinner size="sm" tint={token("fg3") as string} accessibilityLabel="正在打开" />
+              <If
+                when={narrowOutline()}
+                else={
+                  <If
+                    when={text.value() === undefined && slow()}
+                    else={
+                      <Text testID="chapter-words" class={`${type.meta} text-fg3`}>
+                        当前 {groupDigits(props.chapter.words)} 字
+                      </Text>
+                    }
+                  >
+                    <Spinner size="sm" tint={token("fg3") as string} accessibilityLabel="正在打开" />
+                  </If>
+                }
+              >
+                <Text class={`${type.meta} text-fg3`}>按 ⌘\ 或 Esc 回到正文</Text>
               </If>
             }
           >

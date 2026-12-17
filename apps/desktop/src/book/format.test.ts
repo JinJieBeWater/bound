@@ -1,5 +1,5 @@
 import { expect, test } from "nsh/test";
-import { chapterLabel, chapterRange, chineseNumber, dayLabel, deletedLabel, deltaLabel, timeLabel, volumeLabel } from "./format.ts";
+import { chapterEyebrow, chapterLabel, chapterRange, chineseNumber, dayLabel, deletedLabel, deltaLabel, timeLabel, volumeLabel } from "./format.ts";
 
 test("chapter numbers read as Chinese numerals", () => {
   const cases: Array<[number, string]> = [
@@ -19,6 +19,10 @@ test("labels for chapters, extras and volumes, and a volume's range", () => {
   const chapter = (number: number | null) => ({ id: "", number, title: "", extra: number === null, words: 0 });
   expect(chapterRange({ chapters: [chapter(49), chapter(null), chapter(64)] })).toBe("49–64");
   expect(chapterRange({ chapters: [] })).toBe("未开始");
+  expect(chapterEyebrow({ number: 1, title: "入城" }, { number: 1 }, false)).toBe("第一章");
+  expect(chapterEyebrow({ number: 2, title: "京华" }, { number: 61 }, true)).toBe("第二卷 · 第六十一章");
+  expect(chapterEyebrow({ number: 2, title: "京华" }, { number: null }, true)).toBe("第二卷 · 番外");
+  expect(chapterEyebrow({ number: null, title: "番外卷" }, { number: null }, true)).toBe("番外卷");
 });
 
 test("a version's day, time and word change", () => {

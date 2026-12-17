@@ -61,7 +61,7 @@ test("the book window: write a chapter's title, outline and text, and find them 
   await app.type("id:chapter-title", "夜宴");
   await app.type("id:chapter-outline", "陆衡设宴请沈砚，席间提起师父，试探他知道多少。");
   await app.type("id:chapter-text", "陆衡的宅子在城东，门口两盏灯笼。\n沈砚进门时，席已经摆好了。");
-  await app.waitUntil(() => app.texts().includes("本章 25 字"), { timeout: 10000 });
+  await app.waitUntil(() => app.texts().includes("当前 25 字"), { timeout: 10000 });
   // ⌘Z and ⇧⌘Z go through the editor's own history.
   await app.type("id:chapter-text", "灯下无人。");
   await app.waitUntil(() => (app.value("id:chapter-text") ?? "").includes("灯下无人。"), { timeout: 10000 });
@@ -70,11 +70,28 @@ test("the book window: write a chapter's title, outline and text, and find them 
   await app.keyboard.press("shift+mod+z");
   await app.waitUntil(() => (app.value("id:chapter-text") ?? "").includes("灯下无人。"), { timeout: 10000 });
   await app.keyboard.press("mod+z");
-  await app.waitUntil(() => app.texts().includes("本章 25 字") && !(app.value("id:chapter-text") ?? "").includes("灯下无人。"), { timeout: 10000 });
+  await app.waitUntil(() => app.texts().includes("当前 25 字") && !(app.value("id:chapter-text") ?? "").includes("灯下无人。"), { timeout: 10000 });
+  // No persistent shelf button in the book window; outline toggle hides and shows the right-hand margin note.
+  if (app.count("id:top-shelf") > 0) throw new Error("top-shelf button should not be present");
   await app.setColorScheme("light");
   await app.window("book").screenshot(`${dataDir}/book.png`);
   await app.setColorScheme("dark");
   await app.window("book").screenshot(`${dataDir}/book-dark.png`);
+  await app.setColorScheme("light");
+  await app.press("id:outline-toggle");
+  await app.waitUntil(() => app.count("id:outline-margin") === 0, { timeout: 10000 });
+  await app.press("id:outline-toggle");
+  await app.waitFor("id:outline-margin", { timeout: 10000 });
+  // Narrow window (< 920 main width): the same toggle flips the page to the full outline editor, and Esc returns to prose.
+  await app.setViewport(760, 620);
+  await app.waitUntil(() => app.count("id:outline-margin") === 0 && app.shows("id:chapter-text"), { timeout: 10000 });
+  await app.window("book").screenshot(`${dataDir}/book-narrow.png`);
+  await app.press("id:outline-toggle");
+  await app.waitFor("id:outline-page", { timeout: 10000 });
+  await app.window("book").screenshot(`${dataDir}/book-narrow-outline.png`);
+  await app.keyboard.press("escape");
+  await app.waitFor("id:chapter-text", { timeout: 10000 });
+  await app.setViewport(1280, 820);
 
   await app.window("book").pressClose();
   await app.press("id:cover-照夜");
@@ -99,13 +116,20 @@ test("the table of contents: new chapters and volumes, deleting with 撤销 or �
     await app.press("id:tab-toc");
   };
 
-  await app.press("id:new-chapter");
+  const addFromSidebar = async (id: "new-chapter" | "new-volume") => {
+    await app.press("id:sidebar-add");
+    await app.waitFor(`id:${id}`, { timeout: 10000 });
+    await app.press(`id:${id}`);
+    await app.waitUntil(() => app.count(`id:${id}`) === 0, { timeout: 10000 });
+  };
+
+  await addFromSidebar("new-chapter");
   await shows("第二章");
-  await app.press("id:new-chapter");
+  await addFromSidebar("new-chapter");
   await shows("第三章");
 
   // The last chapter goes at once, with 撤销.
-  await app.rightClick("text:第三章 >> nth=0");
+  await app.rightClick("label:第三章，未写");
   await choose("删除章节");
   await shows("已删除「第三章」");
   await gone("第三章");
@@ -113,7 +137,7 @@ test("the table of contents: new chapters and volumes, deleting with 撤销 or �
   await shows("第三章");
 
   // A chapter before others goes at once too; ⌘Z takes it back, even in the text.
-  await app.rightClick("text:第一章 >> nth=0");
+  await app.rightClick("label:第一章，未写");
   await choose("删除章节");
   await shows("已删除「第一章」");
   await gone("第三章");
@@ -123,12 +147,12 @@ test("the table of contents: new chapters and volumes, deleting with 撤销 or �
   await gone("已删除「第一章」");
 
   // An extra takes no number.
-  await app.rightClick("text:第二章 >> nth=0");
+  await app.rightClick("label:第二章，未写");
   await choose("设为番外");
   await shows("番外");
 
   // A second volume brings the volume headers, its title typed in place.
-  await app.press("id:new-volume");
+  await addFromSidebar("new-volume");
   await app.waitFor("id:volume-name", { timeout: 10000 });
   await app.type("id:volume-name", "京华\n");
   await shows("第二卷 · 京华");
@@ -146,8 +170,10 @@ test("设定: a lore entry under its category; the home page renames the book an
   const shows = (text: string) => app.waitUntil(() => app.texts().includes(text), { timeout: 10000 });
 
   await app.press("id:tab-lore");
+  await app.waitFor("id:lore-empty", { timeout: 10000 });
   await app.press("id:new-lore");
   await app.waitFor("id:lore-name", { timeout: 10000 });
+  if (app.count("id:top-history") > 0) throw new Error("history icon should hide on lore page");
   await app.type("id:lore-name", "陆衡");
   await app.type("id:lore-category", "人物");
   await app.type("id:lore-aliases", "陆三");
@@ -158,6 +184,7 @@ test("设定: a lore entry under its category; the home page renames the book an
 
   await app.press("id:book-title");
   await app.waitFor("id:home-title", { timeout: 10000 });
+  if (app.count("id:top-history") > 0) throw new Error("history icon should hide on home page");
   // One volume: the home page, like the table of contents, shows no volumes.
   if (app.texts().some((t) => t.startsWith("第一卷"))) throw new Error(`volumes on the home page: ${app.texts()}`);
   await app.type("id:home-title", "传");
@@ -220,6 +247,7 @@ test("搜索全书 from a selection: the palette finds every place, lists them i
 
   await app.type("id:chapter-title", "告示");
   await app.type("id:chapter-text", "画像");
+  await app.press("id:sidebar-add");
   await app.waitFor("id:new-chapter", { timeout: 10000 });
   await app.press("id:new-chapter");
   await app.waitFor("text:第二章", { timeout: 10000 });
@@ -269,7 +297,7 @@ test("history: the chapter's versions in place of its text, left with 回到正�
   await app.waitFor("label:第一章 夜雨入城，未写", { timeout: 10000 });
   await app.press("label:第一章 夜雨入城，未写");
   await app.type("id:chapter-text", "雨是从黄昏开始下的。\n沈砚把斗笠压得更低些。");
-  await app.waitUntil(() => app.texts().includes("本章 19 字"), { timeout: 10000 });
+  await app.waitUntil(() => app.texts().includes("当前 19 字"), { timeout: 10000 });
 
   await app.rightClick("label:第一章 夜雨入城");
   await app.chooseMenuItem("历史版本");
@@ -295,6 +323,8 @@ test("回收站: a deleted chapter is listed with where it was, and 恢复 puts 
   await app.press("id:create-book");
   await app.waitFor("id:chapter-text", { timeout: 10000 });
   const shows = (text: string) => app.waitUntil(() => app.texts().some((t) => t.includes(text)), { timeout: 10000 });
+  await app.press("id:sidebar-add");
+  await app.waitFor("id:new-chapter", { timeout: 10000 });
   await app.press("id:new-chapter");
   await app.waitFor("text:第二章", { timeout: 10000 });
   await app.type("id:chapter-title", "旧城");
@@ -416,6 +446,8 @@ test("the page follows the caret while typing, a chapter opened again shows its 
   }, { timeout: 10000 });
 
   // Opened again after the book was closed, the chapter starts at its top: its text is on screen.
+  await app.press("id:sidebar-add");
+  await app.waitFor("id:new-chapter", { timeout: 10000 });
   await app.press("id:new-chapter");
   await app.waitFor("text:第二章", { timeout: 10000 });
   await app.window("book").pressClose();

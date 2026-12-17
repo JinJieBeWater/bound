@@ -1,10 +1,11 @@
-import type { DiffSegment, PlanChapter, Version } from "@bound/contracts";
+import type { DiffSegment, PlanChapter, PlanVolume, Version } from "@bound/contracts";
 import { computed, effect, keymap, List, resource, Scroll, signal, Text, token, untracked, View, type ListRef, type ScrollRef, type ViewRef } from "nsh";
 import { ListItem } from "@/components/ui/list-item";
 import { call, watch } from "../client.ts";
 import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 import { ChevronLeft } from "@/components/icons";
-import { chapterLabel, dayLabel, deltaLabel, timeLabel } from "./format.ts";
+import { chapterEyebrow, dayLabel, deltaLabel, timeLabel } from "./format.ts";
 import { column, columnWidth, paragraph, prose, sidebarGround, type } from "../look.ts";
 import { TopBar } from "./TopBar.tsx";
 import { FindBar } from "./FindBar.tsx";
@@ -14,6 +15,8 @@ import type { Undo } from "../undo.ts";
 
 export interface HistoryViewProps {
   chapter: PlanChapter;
+  volume: PlanVolume | undefined;
+  multiVolume: boolean;
   onExit: () => void;
   /** Says what was restored, with 撤销. */
   toast: (text: string, undo: Undo) => void;
@@ -250,11 +253,16 @@ export function HistoryView(props: HistoryViewProps) {
             <If when={shown()}>
               {(v) => (
                 <>
-                  <Text class={`${type.heading} text-foreground`}>{chapterLabel({ number: props.chapter.number, title: v().title })}</Text>
+                  <Text class={`mb-1.5 ${type.meta} text-fg3`}>{chapterEyebrow(props.volume, props.chapter, props.multiVolume)}</Text>
+                  <Text class={`${type.heading} ${v().title ? "text-foreground" : "text-fg3"}`}>{v().title || "无标题"}</Text>
                   <If when={v().outline}>
-                    <Text class={`mt-2 ${type.ui} text-muted-foreground`}>{v().outline}</Text>
+                    <View class="mt-4">
+                      <Text class={`mb-1 ${type.meta} text-fg3`}>章纲</Text>
+                      <Text class={`${type.ui} text-muted-foreground`}>{v().outline}</Text>
+                      <Separator class="mt-5" />
+                    </View>
                   </If>
-                  <View class="mt-8" onLayout={(e) => (textTop = e.bounds.origin.y)}>
+                  <View class="mt-7" onLayout={(e) => (textTop = e.bounds.origin.y)}>
                     <Marked
                       finding={find.opened() > 0}
                       paragraphs={paragraphs()}

@@ -1,8 +1,9 @@
 import type { LoreEntry } from "@bound/contracts";
-import { computed, Scroll, signal, token } from "nsh";
+import { computed, Scroll, signal, Text, token, View } from "nsh";
 import { ListItem } from "@/components/ui/list-item";
-import { ChevronRight, Plus } from "@/components/icons";
-import { animateLayout } from "../look.ts";
+import { BookOpen, ChevronRight } from "@/components/icons";
+import { Icon } from "@/lib/ui/icons";
+import { animateLayout, type } from "../look.ts";
 import { treeKeys } from "./treeKeys.ts";
 
 interface Category {
@@ -35,7 +36,6 @@ export interface LoreTabProps {
   entries: ReadonlyArray<LoreEntry>;
   current: string | undefined;
   onOpen: (entry: string) => void;
-  onNew: () => void;
   onMenu: (entry: LoreEntry) => void;
 }
 
@@ -70,51 +70,58 @@ export function LoreTab(props: LoreTabProps) {
     return out;
   });
   const keys = treeKeys({
-    rows: () => [
-      ...rows().map((r) => ({ key: r.key, parent: r.parent, open: r.kind === "category" ? !closed().has(r.node.path) : undefined })),
-      { key: "new-lore" },
-    ],
+    rows: () => rows().map((r) => ({ key: r.key, parent: r.parent, open: r.kind === "category" ? !closed().has(r.node.path) : undefined })),
     toggle: (key) => toggle(key.slice(2)),
   });
 
   return (
-    <Scroll class="flex-1" contentClass="px-2 pb-4" fadingEdgeLength={{ start: token("fade") }} onKeyDown={keys.onKeyDown}>
-      {/* Keyed by the row, so a row keeps its view (and the keyboard's focus) when the rows around it change. */}
-      <Each of={rows()} key={(r) => r.key}>
-        {(row) => {
-          const entry = () => (row() as Extract<Row, { kind: "entry" }>).entry;
-          const node = () => (row() as Extract<Row, { kind: "category" }>).node;
-          return row().kind === "entry" ? (
-            <ListItem
-              testID={`lore-${entry().name}`}
-              material
-              class="mb-0.5"
-              indent={row().depth}
-              current={props.current === entry().id}
-              label={entry().name || "未命名"}
-              end={entry().aliases[0]}
-              onPress={() => props.onOpen(entry().id)}
-              onContextMenu={() => props.onMenu(entry())}
-              ref={keys.ref(row().key)}
-              onFocus={keys.focus(row().key)}
-            />
-          ) : (
-            <ListItem
-              material
-              class="mb-0.5"
-              indent={row().depth}
-              tone="heading"
-              icon={ChevronRight}
-              expanded={!closed().has(node().path)}
-              label={node().name}
-              onPress={() => toggle(node().path)}
-              ref={keys.ref(row().key)}
-              onFocus={keys.focus(row().key)}
-            />
-          );
-        }}
-      </Each>
-      <ListItem testID="new-lore" material tone="quiet" icon={Plus} label="新建设定" onPress={props.onNew} ref={keys.ref("new-lore")} onFocus={keys.focus("new-lore")} />
-    </Scroll>
+    <If
+      when={props.entries.length > 0}
+      else={
+        <View testID="lore-empty" class="flex-1 items-center justify-center px-6 pb-8">
+          <Icon icon={BookOpen} size={20} tint={token("fg3")} />
+          <Text class={`mt-2.5 ${type.ui} font-semibold text-muted-foreground`}>还没有设定</Text>
+          <Text class={`mt-1 text-center ${type.meta} text-fg3`}>记录人物、地点与伏笔，写作时选中名字即可就地查看</Text>
+        </View>
+      }
+    >
+      <Scroll class="flex-1" contentClass="px-2 pb-4" fadingEdgeLength={{ start: token("fade") }} onKeyDown={keys.onKeyDown}>
+        {/* Keyed by the row, so a row keeps its view (and the keyboard's focus) when the rows around it change. */}
+        <Each of={rows()} key={(r) => r.key}>
+          {(row) => {
+            const entry = () => (row() as Extract<Row, { kind: "entry" }>).entry;
+            const node = () => (row() as Extract<Row, { kind: "category" }>).node;
+            return row().kind === "entry" ? (
+              <ListItem
+                testID={`lore-${entry().name}`}
+                material
+                class="mb-0.5"
+                indent={row().depth}
+                current={props.current === entry().id}
+                label={entry().name || "未命名"}
+                end={entry().aliases[0]}
+                onPress={() => props.onOpen(entry().id)}
+                onContextMenu={() => props.onMenu(entry())}
+                ref={keys.ref(row().key)}
+                onFocus={keys.focus(row().key)}
+              />
+            ) : (
+              <ListItem
+                material
+                class="mb-0.5"
+                indent={row().depth}
+                tone="heading"
+                icon={ChevronRight}
+                expanded={!closed().has(node().path)}
+                label={node().name}
+                onPress={() => toggle(node().path)}
+                ref={keys.ref(row().key)}
+                onFocus={keys.focus(row().key)}
+              />
+            );
+          }}
+        </Each>
+      </Scroll>
+    </If>
   );
 }

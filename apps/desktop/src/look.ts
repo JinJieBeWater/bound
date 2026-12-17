@@ -33,6 +33,7 @@ const LEADING = {
   22: { compact: "leading-[36px]", standard: "leading-[42px]", loose: "leading-[47px]" },
 };
 const WIDTH = { narrow: "max-w-[560px]", standard: "max-w-(--w-col)", wide: "max-w-[720px]" };
+const WIDTH_PX = { narrow: 560, standard: 640, wide: 720 };
 
 type Typesetting = Pick<Preferences, "proseFont" | "proseSize" | "leading">;
 const DEFAULT: Typesetting = { proseFont: "songti", proseSize: 18, leading: "standard" };
@@ -43,6 +44,9 @@ export const prose = (p: Typesetting = prefs() ?? DEFAULT) =>
 
 /** The column's width every page of the main area keeps to: 640 until the writer picks 560 or 720. */
 export const columnWidth = () => `w-full ${WIDTH[prefs()?.column ?? "standard"]}`;
+
+/** Numeric counterpart of `columnWidth` for calculating the wide-screen margin spread. */
+export const columnMax = () => WIDTH_PX[prefs()?.column ?? "standard"];
 
 /** The column with its first line 88 from the window's top. */
 export const column = () => `${columnWidth()} pt-(--page-inset)`;

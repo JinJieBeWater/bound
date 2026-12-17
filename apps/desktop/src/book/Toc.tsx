@@ -2,7 +2,9 @@ import type { ChapterOutline, Plan, PlanChapter, PlanVolume } from "@bound/contr
 import { computed, effect, List, type ListRef, signal, Text, token, untracked, View } from "nsh";
 import { Input } from "nsh/base";
 import { watch } from "../client.ts";
+import { IconButton } from "@/components/ui/button";
 import { ListItem } from "@/components/ui/list-item";
+import { tooltipBubble } from "@/components/ui/tooltip";
 import { ChevronDown, ChevronRight, Plus } from "@/components/icons";
 import { Icon } from "@/lib/ui/icons";
 import { animateLayout, sidebarGround, type } from "../look.ts";
@@ -14,7 +16,6 @@ export interface TocProps {
   current: string | undefined;
   onOpen: (chapter: string) => void;
   onNewChapter: (volume: string) => void;
-  onNewVolume: () => void;
   onChapterMenu: (chapter: PlanChapter) => void;
   onVolumeMenu: (volume: PlanVolume) => void;
   /** The keyboard came to a volume's row (its id) or left it (undefined): the menu bar's 章 menu acts on that volume. */
@@ -29,9 +30,7 @@ export interface TocProps {
 type Row =
   | { kind: "volume"; key: string; volume: PlanVolume }
   | { kind: "naming"; key: string; volume: PlanVolume }
-  | { kind: "chapter"; key: string; chapter: PlanChapter; volume: string; indented: boolean }
-  | { kind: "new-chapter"; key: string; volume: string }
-  | { kind: "new-volume"; key: string };
+  | { kind: "chapter"; key: string; chapter: PlanChapter; volume: string; indented: boolean };
 
 /** Reads an open volume's outlines into the table's map while the volume shows. */
 function Outlines(props: { volume: string; into: (volume: string, outlines: ReadonlyArray<ChapterOutline>) => void }) {
@@ -72,9 +71,7 @@ export function Toc(props: TocProps) {
       if (headers()) out.push(props.naming === volume.id ? { kind: "naming", key: `n:${volume.id}`, volume } : { kind: "volume", key: `v:${volume.id}`, volume });
       if (!shown(volume)) continue;
       for (const chapter of volume.chapters) out.push({ kind: "chapter", key: chapter.id, chapter, volume: volume.id, indented: headers() });
-      out.push({ kind: "new-chapter", key: `+:${volume.id}`, volume: volume.id });
     }
-    out.push({ kind: "new-volume", key: "new-volume" });
     return out;
   });
   const sticky = computed(() => rows().flatMap((r, i) => (r.kind === "volume" ? [i] : [])));
@@ -104,7 +101,7 @@ export function Toc(props: TocProps) {
       rows().map((r) =>
         r.kind === "volume"
           ? { key: r.key, open: isOpen(r.volume.id) }
-          : r.kind === "chapter" || r.kind === "new-chapter"
+          : r.kind === "chapter"
             ? { key: r.key, parent: headers() ? `v:${r.volume}` : undefined }
             : { key: r.key, skip: r.kind === "naming" },
       ),
@@ -153,10 +150,11 @@ export function Toc(props: TocProps) {
     if (kind === "volume") {
       const r = () => row() as Extract<Row, { kind: "volume" }>;
       return (
-        <View class={`${sidebarGround()} pb-0.5`}>
+        <View class={`${sidebarGround()} flex-row items-center gap-0.5 pb-0.5`}>
           <ListItem
             testID={`volume-${r().volume.id}`}
             material
+            class="min-w-0 flex-1"
             tone="heading"
             icon={ChevronRight}
             label={volumeLabel(r().volume)}
@@ -171,70 +169,58 @@ export function Toc(props: TocProps) {
             }}
             onBlur={() => props.onFocusVolume(undefined)}
           />
+          <IconButton
+            testID={`volume-add-${r().volume.id}`}
+            size="sm"
+            icon={Plus}
+            accessibilityLabel={`在${volumeLabel(r().volume)}新建章节`}
+            tooltip={tooltipBubble(`在${volumeLabel(r().volume)}末尾新建章节`)}
+            onPress={() => props.onNewChapter(r().volume.id)}
+          />
         </View>
       );
     }
     if (kind === "naming") {
       const r = () => row() as Extract<Row, { kind: "naming" }>;
       return (
-        <View class="mb-0.5 min-h-(--h-row) flex-row items-center gap-1 rounded-md px-3 py-2">
+        <View class="mb-0.5 min-h-(--h-row) flex-row items-center gap-1 rounded-md bg-sidebar-accent px-3 py-2">
           <View class="w-4 items-center">
             <Icon icon={ChevronDown} size={14} tint={token("fg3")} />
           </View>
-          <Text class={`${type.ui} font-semibold text-foreground`}>{volumeLabel({ ...r().volume, title: "" })} · </Text>
+          <Text class={`${type.ui} font-semibold text-muted-foreground`}>{volumeLabel({ ...r().volume, title: "" })} ·</Text>
           <Input
             testID="volume-name"
+            placeholder="输入卷名…"
             accessibilityLabel="卷名"
             autoFocus
             value={name()}
             onChange={(e) => name.set(e.value)}
             onSubmit={() => finishNaming(r().volume.id)}
             onBlur={() => finishNaming(r().volume.id)}
-            class={`flex-1 border-0 bg-transparent p-0 ${type.ui} font-semibold text-foreground`}
+            class={`flex-1 border-0 bg-transparent p-0 ${type.ui} font-semibold text-foreground placeholder:text-fg3`}
           />
         </View>
       );
     }
-    if (kind === "chapter") {
-      const r = () => row() as Extract<Row, { kind: "chapter" }>;
-      const todo = () => r().chapter.words === 0;
-      return (
-        <ListItem
-          testID={`toc-${r().chapter.id}`}
-          material
-          class="mb-0.5"
-          indent={r().indented ? 1 : 0}
-          current={props.current === r().chapter.id}
-          tone={todo() ? "quiet" : "default"}
-          label={chapterLabel(r().chapter)}
-          detail={outlineOf(r().volume, r().chapter.id) || undefined}
-          end={todo() ? "未写" : undefined}
-          accessibilityLabel={todo() ? `${chapterLabel(r().chapter)}，未写` : chapterLabel(r().chapter)}
-          onPress={() => props.onOpen(r().chapter.id)}
-          onContextMenu={() => props.onChapterMenu(r().chapter)}
-          ref={keys.ref(r().key)}
-          onFocus={keys.focus(r().key)}
-        />
-      );
-    }
-    if (kind === "new-chapter") {
-      const r = () => row() as Extract<Row, { kind: "new-chapter" }>;
-      return (
-        <ListItem
-          testID="new-chapter"
-          material
-          tone="quiet"
-          icon={Plus}
-          label="新建章节"
-          onPress={() => props.onNewChapter(r().volume)}
-          ref={keys.ref(r().key)}
-          onFocus={keys.focus(r().key)}
-        />
-      );
-    }
-    const r = row;
+    const r = () => row() as Extract<Row, { kind: "chapter" }>;
+    const todo = () => r().chapter.words === 0;
     return (
-      <ListItem testID="new-volume" material tone="quiet" icon={Plus} label="新建卷" onPress={props.onNewVolume} ref={keys.ref(r().key)} onFocus={keys.focus(r().key)} />
+      <ListItem
+        testID={`toc-${r().chapter.id}`}
+        material
+        class="mb-0.5"
+        indent={r().indented ? 1 : 0}
+        current={props.current === r().chapter.id}
+        tone={todo() ? "quiet" : "default"}
+        label={chapterLabel(r().chapter)}
+        detail={outlineOf(r().volume, r().chapter.id) || undefined}
+        end={todo() ? "未写" : undefined}
+        accessibilityLabel={todo() ? `${chapterLabel(r().chapter)}，未写` : chapterLabel(r().chapter)}
+        onPress={() => props.onOpen(r().chapter.id)}
+        onContextMenu={() => props.onChapterMenu(r().chapter)}
+        ref={keys.ref(r().key)}
+        onFocus={keys.focus(r().key)}
+      />
     );
   }
 }

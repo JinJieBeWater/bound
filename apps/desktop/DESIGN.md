@@ -8,6 +8,12 @@ Where this file and the document disagree, the document wins, and this file gets
 
 - macOS desktop only, pointer and keyboard. Density is medium; toolbars and overlays are compact.
 - One book per window. The sidebar and the version column sit on the system sidebar material (the book window's `backdrop="sidebar"`), or on the opaque `sidebar-solid` grey when 设置 › 外观 turns the material off. The text area, overlays and the bookshelf window are opaque.
+- Window zoning by scope:
+  - Traffic lights right side: always `PanelLeft` (sidebar toggle) → book title (opens book home), whether the sidebar is open or collapsed. No persistent shelf icon in the book window (shelf opens via menu bar, ⇧⌘O, or ⌘K).
+  - Sidebar header: `目录 | 设定` tabs + a single compact `+` button at the trailing edge (`目录` opens a 2-item popover for 新建章节 at the latest volume's end and 新建卷; `设定` creates a lore entry directly). Lists hold pure book data; multi-volume headers carry a trailing `+` and context menu to add chapters to any specific volume.
+  - Main area top & bottom bars: borderless unified paper (scroll edges fade over `fade` = 12pt). Top-right shows only controls valid for the current view (chapter: 章纲 `⌘\`, 搜索 `⌘K`, 历史版本 `⌥⌘Y`; lore/home: 搜索 only, never disabled dead icons). Bottom-right shows `当前 N 字` (or save error + 重试).
+  - Chapter canvas: eyebrow chapter number (`第一章` / `第二卷 · 第六十一章` / `番外`) above a standalone 28pt serif title (`无标题` placeholder), directly into prose (`开始写作…`). Chapter outline uses the single `⌘\` / top-right toggle: on wide main panes (≥ 920pt), a frameless sticky margin note on the same paper surface beside prose; on narrow panes (< 920pt), an in-place outline editor page that preserves prose scroll and caret.
+  - Lore & book home pages: eyebrow + heading + clean label-value rows / section headers parted by hairlines, no heavy gray boxes.
 - Minimum window size is 760 × 520. The 640 column narrows to 480 first. After that the sidebar collapses, the same as ⌘B. In history the table of contents collapses before the version column does.
 - No sounds. Icons are Lucide only, from `nsh-icon-lucide` (re-exported in `components/icons.ts`, drawn by `nsh-icon`), 14 or 16.
 - Fonts are system fonts only, never bundled. The interface uses the system sans with PingFang SC. What the writer writes is set in the font, size, leading and column width 设置 › 写作 picks (Songti SC 18 on 34 in 640 by default; the classes are in `src/look.ts`).
