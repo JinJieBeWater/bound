@@ -109,7 +109,7 @@ export function TrashPage(props: { plan: () => Plan; lore: () => unknown; onExit
             class="-ml-2"
             ref={(node: ViewRef) => (exit = node)}
           >
-            回到正文
+            返回正文
           </Button>
         </View>
       </TopBar>
@@ -125,7 +125,7 @@ export function TrashPage(props: { plan: () => Plan; lore: () => unknown; onExit
               回收站
             </Text>
             <If when={empty()}>
-              <Text class={`mt-4 ${type.ui} text-muted-foreground`}>回收站是空的</Text>
+              <Text class={`mt-4 ${type.ui} text-muted-foreground`}>回收站为空</Text>
             </If>
           </View>
         }

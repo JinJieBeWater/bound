@@ -46,7 +46,7 @@ test("the shelf makes a book, opens it in the book window, shows it on the shelf
   await app.keyboard.press("mod+k");
   await app.waitFor("id:palette", { timeout: 10000 });
   await app.press("id:palette-cmd:update");
-  await app.waitUntil(() => app.texts().includes("开发版不检查更新"), { timeout: 10000 });
+  await app.waitUntil(() => app.texts().includes("开发版本不支持检查更新"), { timeout: 10000 });
 });
 
 test("the book window: write a chapter's title, outline and text, and find them again after reopening", async () => {
@@ -106,25 +106,25 @@ test("the table of contents: new chapters and volumes, deleting with 撤销 or �
 
   // The last chapter goes at once, with 撤销.
   await app.rightClick("text:第三章 >> nth=0");
-  await choose("删除这一章");
+  await choose("删除章节");
   await shows("已删除「第三章」");
   await gone("第三章");
   await app.press("id:toast-action");
   await shows("第三章");
 
-  // A chapter before others goes at once too, the toast saying the numbers moved; ⌘Z takes it back, even in the text.
+  // A chapter before others goes at once too; ⌘Z takes it back, even in the text.
   await app.rightClick("text:第一章 >> nth=0");
-  await choose("删除这一章");
-  await shows("已删除「第一章」，后面的章号前移一位");
+  await choose("删除章节");
+  await shows("已删除「第一章」");
   await gone("第三章");
   await app.window("book").screenshot(`${dataDir}/delete-toast.png`);
   await app.keyboard.press("mod+z");
   await shows("第三章");
-  await gone("已删除「第一章」，后面的章号前移一位");
+  await gone("已删除「第一章」");
 
   // An extra takes no number.
   await app.rightClick("text:第二章 >> nth=0");
-  await choose("改成番外");
+  await choose("设为番外");
   await shows("番外");
 
   // A second volume brings the volume headers, its title typed in place.
@@ -306,10 +306,10 @@ test("回收站: a deleted chapter is listed with where it was, and 恢复 puts 
   await app.waitFor("id:palette", { timeout: 10000 });
   await app.press("id:palette-cmd:trash");
   await app.waitFor("id:trash", { timeout: 10000 });
-  await shows("回收站是空的");
+  await shows("回收站为空");
   // A chapter deleted while the page is open shows up on it.
   await app.rightClick("label:第二章 旧城，未写");
-  await app.chooseMenuItem("删除这一章");
+  await app.chooseMenuItem("删除章节");
   // After a native context menu the test's window takes one press to become key again.
   await app.press("id:tab-toc");
   await shows("第一卷 · 刚刚删除");

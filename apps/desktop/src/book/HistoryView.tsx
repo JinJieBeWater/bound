@@ -216,7 +216,7 @@ export function HistoryView(props: HistoryViewProps) {
         <TopBar>
           <View class={`${columnWidth()} flex-1 flex-row items-center gap-3`}>
             <Button variant="ghost" size="sm" icon={ChevronLeft} onPress={props.onExit} testID="history-exit" class="-ml-2">
-              回到正文
+              返回正文
             </Button>
             <View class="flex-1" />
             <If when={selected()}>
@@ -234,7 +234,7 @@ export function HistoryView(props: HistoryViewProps) {
               pending={restoring()}
               onPress={restore}
             >
-              恢复这一版
+              恢复此版本
             </Button>
           </View>
         </TopBar>

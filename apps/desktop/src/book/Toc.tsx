@@ -225,7 +225,7 @@ export function Toc(props: TocProps) {
           material
           tone="quiet"
           icon={Plus}
-          label="新章"
+          label="新建章节"
           onPress={() => props.onNewChapter(r().volume)}
           ref={keys.ref(r().key)}
           onFocus={keys.focus(r().key)}
@@ -234,7 +234,7 @@ export function Toc(props: TocProps) {
     }
     const r = row;
     return (
-      <ListItem testID="new-volume" material tone="quiet" icon={Plus} label="新卷" onPress={props.onNewVolume} ref={keys.ref(r().key)} onFocus={keys.focus(r().key)} />
+      <ListItem testID="new-volume" material tone="quiet" icon={Plus} label="新建卷" onPress={props.onNewVolume} ref={keys.ref(r().key)} onFocus={keys.focus(r().key)} />
     );
   }
 }

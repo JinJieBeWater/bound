@@ -114,7 +114,7 @@ function App() {
   const updateItem = () => {
     const update = updates.state();
     return update.kind === "ready"
-      ? { label: `重新启动以更新到 ${update.version}`, run: () => void updates.restart() }
+      ? { label: `重启并更新至 ${update.version}`, run: () => void updates.restart() }
       : { label: "检查更新…", run: () => void updates.check(true) };
   };
 
@@ -133,7 +133,7 @@ function App() {
     })
     .catch((error: unknown) => {
       console.error("服务启动失败", error);
-      failure.set("bound 没能启动，重新打开试试。");
+      failure.set("bound 启动失败，请重新打开。");
     });
   // Windows closing as the app quits are not the writer closing the book: it opens again next launch.
   let quitting = false;
@@ -212,8 +212,8 @@ function App() {
       {
         label: "文件",
         submenu: [
-          { label: "新建书…", shortcut: "cmd+n", onSelect: newBook },
-          { label: "打开书…", shortcut: "cmd+o", onSelect: openFromDisk },
+          { label: "新建书籍…", shortcut: "cmd+n", onSelect: newBook },
+          { label: "打开…", shortcut: "cmd+o", onSelect: openFromDisk },
           { label: "书架…", shortcut: "shift+cmd+o", onSelect: showShelf },
           { label: "回收站", disabled: b === undefined, onSelect: () => trash.set(true) },
           shelf && { type: "separator" },
@@ -246,22 +246,22 @@ function App() {
         ],
       },
       {
-        label: "章",
+        label: "章节",
         submenu: [
-          { label: "新章", disabled: b?.volumeEmpty === undefined, onSelect: () => b?.newChapter() },
+          { label: "新建章节", disabled: b?.volumeEmpty === undefined, onSelect: () => b?.newChapter() },
           // ⌘⌫ is the shelf's 移到废纸篓 while the shelf has the keyboard.
           {
-            label: "删除这一章",
+            label: "删除章节",
             shortcut: shelf ? undefined : "cmd+backspace",
             when: "auto",
             disabled: b?.extra === undefined,
             onSelect: () => b?.deleteChapter(),
           },
-          { label: b?.extra ? "改回正文" : "改成番外", disabled: b?.extra === undefined, onSelect: () => b?.toggleExtra() },
+          { label: b?.extra ? "设为正文" : "设为番外", disabled: b?.extra === undefined, onSelect: () => b?.toggleExtra() },
           { type: "separator" },
           { label: "历史版本", shortcut: "alt+cmd+y", disabled: b?.extra === undefined, onSelect: () => setHistory(true) },
           { type: "separator" },
-          { label: "删除这一卷", disabled: b?.volumeEmpty !== true, onSelect: () => b?.deleteVolume() },
+          { label: "删除卷", disabled: b?.volumeEmpty !== true, onSelect: () => b?.deleteVolume() },
         ],
       },
       {
@@ -394,8 +394,8 @@ function App() {
               onMenu={bookMenu.set}
               commands={[
                 { id: "shelf", label: "书架…", shortcut: "shift+mod+o", icon: Library, run: showShelf },
-                { id: "new-book", label: "新建书…", shortcut: "mod+n", icon: FilePlus, run: newBook },
-                { id: "open", label: "打开书…", shortcut: "mod+o", icon: FolderOpen, run: openFromDisk },
+                { id: "new-book", label: "新建书籍…", shortcut: "mod+n", icon: FilePlus, run: newBook },
+                { id: "open", label: "打开…", shortcut: "mod+o", icon: FolderOpen, run: openFromDisk },
                 { id: "sidebar", label: sidebar() ? "隐藏侧栏" : "显示侧栏", shortcut: "mod+b", icon: PanelLeft, run: toggleSidebar },
                 { id: "history", label: "历史版本", shortcut: "alt+mod+y", icon: History, run: () => setHistory(true) },
                 { id: "trash", label: "回收站", icon: Trash2, run: () => trash.set(true) },

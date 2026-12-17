@@ -50,7 +50,7 @@ export function FindBar(props: FindBarProps) {
 
   const found = () => props.total > 0;
   const count = () =>
-    props.at >= 0 ? `${props.at + 1}/${props.total}` : found() ? `共 ${props.total} 处` : find.query() === "" ? "" : "没有找到";
+    props.at >= 0 ? `${props.at + 1}/${props.total}` : found() ? `共 ${props.total} 处` : find.query() === "" ? "" : "无匹配结果";
   return (
     <View testID="find-bar" class="flex-row items-center gap-0.5" style={[popupSurface(), { padding: 4 }, fade.style]}>
       <View class="w-(--w-find) justify-center">

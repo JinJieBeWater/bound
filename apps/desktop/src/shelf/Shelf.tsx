@@ -9,7 +9,7 @@ import { toastUpdate, type UpdateNotice } from "../updates.ts";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
 import { createToaster } from "@/components/ui/toast";
@@ -85,7 +85,7 @@ function Cover(props: { book: RecentBook; onOpen: () => void; onTrash: () => voi
         </View>
       ))}
       <If when={props.book.missing}>
-        <Text class={`absolute bottom-3.5 left-4 ${type.meta} text-muted-foreground`}>找不到</Text>
+        <Text class={`absolute bottom-3.5 left-4 ${type.meta} text-muted-foreground`}>文件缺失</Text>
       </If>
     </Press>
   );
@@ -115,7 +115,7 @@ function NewBook(props: { open: boolean; onClose: () => void; onCancel: () => vo
       })
       .catch((e: unknown) => {
         console.error("建书失败", e);
-        error.set("没能创建，磁盘可能满了。");
+        error.set("无法创建书籍，请检查磁盘空间与写入权限。");
       })
       .finally(() => creating.set(false));
   };
@@ -124,7 +124,7 @@ function NewBook(props: { open: boolean; onClose: () => void; onCancel: () => vo
     <Dialog open={props.open} onOpenChange={(open) => !open && props.onCancel()}>
       <DialogContent width={400}>
         <DialogHeader>
-          <DialogTitle>新建书</DialogTitle>
+          <DialogTitle>新建书籍</DialogTitle>
         </DialogHeader>
         <Field invalid={error() !== ""}>
           <FieldLabel>书名</FieldLabel>
@@ -153,12 +153,12 @@ const GAP = 48;
 const nameOf = (path: string) => (path.split("/").at(-1) ?? path).replace(/\.bound$/, "");
 const openFailure = (tag: string | undefined, title: string) =>
   tag === "NotABook"
-    ? `《${title}》不是 bound 的书`
+    ? `无法打开《${title}》，文件格式不受支持`
     : tag === "BookInUse"
-      ? `《${title}》正在别处打开`
+      ? `《${title}》已在其他位置打开`
       : tag === "FileFailed"
-        ? `读不了《${title}》：在 系统设置 › 隐私与安全性 › 文件和文件夹 里允许 bound`
-        : `打不开《${title}》，文件可能坏了`;
+        ? `无权访问《${title}》，请在「系统设置 › 隐私与安全性 › 文件和文件夹」中允许 bound`
+        : `无法打开《${title}》，文件可能已损坏`;
 
 /** The shelf: every book opened before, newest first, and 新建书 last. */
 export function Shelf(props: ShelfProps) {
@@ -194,7 +194,7 @@ export function Shelf(props: ShelfProps) {
       toastUndo(toast, `已将《${title}》移到废纸篓`, { what: "移到废纸篓", run: () => hide(book.path, false) }, () =>
         moveToTrash(book.path).then(forget(book.path), () => {
           hide(book.path, false);
-          const where = book.path.startsWith("/Volumes/") ? `《${title}》在外接磁盘上，没法移到废纸篓` : `《${title}》没法移到废纸篓`;
+          const where = book.path.startsWith("/Volumes/") ? `无法将外接磁盘上的《${title}》移到废纸篓` : `无法将《${title}》移到废纸篓`;
           toastPlain(toast, where, reveal(book.path));
         }),
       );
@@ -221,7 +221,7 @@ export function Shelf(props: ShelfProps) {
       .then((file) => file !== null && open(file))
       .catch((e: unknown) => {
         console.error("打开对话框失败", e);
-        toastPlain(toast, "打不开选的文件");
+        toastPlain(toast, "无法打开所选文件");
       });
   });
   // As many columns as fit, the grid centred: the same room left and right.
@@ -235,12 +235,12 @@ export function Shelf(props: ShelfProps) {
       testID="new-book"
       ref={(node: ViewRef) => (newBookTile = node)}
       onPress={() => props.setCreating(true)}
-      accessibilityLabel="新建书"
+      accessibilityLabel="新建书籍"
       focusVisibleStyle={feedback.focusRing()}
       class={`aspect-[3/4] w-(--w-cover) items-center justify-center gap-2 rounded-md border border-border hover:bg-hover active:bg-press ${motionClass("colors")}`}
     >
       <Icon icon={Plus} size={16} tint={token("fg3")} />
-      <Text class={`${type.ui} text-fg3`}>新建书</Text>
+      <Text class={`${type.ui} text-fg3`}>新建书籍</Text>
     </Press>
   );
   return (
@@ -252,23 +252,19 @@ export function Shelf(props: ShelfProps) {
           <View testID="shelf-empty" class="flex-1 items-center justify-center pb-(--h-bar)">
             <Empty>
               <EmptyHeader>
-                <EmptyTitle>开始写你的第一本书</EmptyTitle>
-                <EmptyDescription>每本书是一个独立的 .bound 文件，存在你自己的文件夹里，随时拷贝备份。</EmptyDescription>
+                <EmptyTitle>书架为空</EmptyTitle>
               </EmptyHeader>
-              <EmptyContent class="items-center gap-6">
+              <EmptyContent class="items-center gap-5">
                 {newBook()}
-                <View class="flex-row items-center gap-2">
-                  <Button variant="secondary" testID="open-existing" onPress={() => props.setChoosing(true)}>
-                    打开已有书…
-                  </Button>
-                  <Kbd>⌘O</Kbd>
-                </View>
+                <Button variant="secondary" testID="open-existing" onPress={() => props.setChoosing(true)}>
+                  打开…
+                </Button>
               </EmptyContent>
             </Empty>
             <View class="absolute bottom-6 flex-row items-center gap-4">
               {[
-                ["⌘N", "新建书"],
-                ["⌘O", "打开书"],
+                ["⌘N", "新建书籍"],
+                ["⌘O", "打开"],
                 ["⌘,", "设置"],
               ].map(([key, what]) => (
                 <View class="flex-row items-center gap-1">

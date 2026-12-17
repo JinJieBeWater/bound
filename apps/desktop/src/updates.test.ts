@@ -60,7 +60,7 @@ test("a check the writer asks for always says how it went; a background one only
   await updates.check(true);
   feed.fails();
   await updates.check(true);
-  expect(texts(feed.said)).toEqual(["已是最新版本 0.1.0", "没能检查更新，稍后再试"]);
+  expect(texts(feed.said)).toEqual(["已是最新版本 0.1.0", "检查更新失败，请稍后重试"]);
   expect(updates.state().kind).toBe("idle");
 });
 
@@ -81,8 +81,8 @@ test("a found update downloads, waits to install on quit, and 现在重启 saves
 
   expect(updates.state()).toEqual({ kind: "ready", version: "0.2.0", onQuit: true });
   expect(feed.calls).toEqual(["installOnQuit"]);
-  expect(texts(feed.said)).toEqual(["正在下载 0.2.0…", "正在下载 0.2.0…", "新版本 0.2.0 已下载，退出 bound 时更新"]);
-  expect(feed.said[2]?.action?.label).toBe("现在重启");
+  expect(texts(feed.said)).toEqual(["正在下载 0.2.0…", "正在下载 0.2.0…", "新版本 0.2.0 已就绪，退出时自动安装"]);
+  expect(feed.said[2]?.action?.label).toBe("立即重启");
 
   feed.said[2]?.action?.run();
   await feed.restarted;
@@ -98,7 +98,7 @@ test("a background check finds an update without a word until it is ready", asyn
   await Promise.resolve();
   feed.finishDownload();
   await checking;
-  expect(texts(feed.said)).toEqual(["新版本 0.2.0 已下载，退出 bound 时更新"]);
+  expect(texts(feed.said)).toEqual(["新版本 0.2.0 已就绪，退出时自动安装"]);
 });
 
 test("an update restart that fails leaves the app as it was", async () => {
@@ -116,7 +116,7 @@ test("an update restart that fails leaves the app as it was", async () => {
   await checking;
   await updates.restart();
   expect(feed.calls).toEqual(["installOnQuit", "prepare", "recover"]);
-  expect(texts(feed.said).at(-1)).toBe("没能更新，退出 bound 时再试");
+  expect(texts(feed.said).at(-1)).toBe("更新失败，将在下次退出时重试");
 });
 
 test("an update this copy cannot install itself is offered as a download, and a development run checks nothing", async () => {
@@ -131,7 +131,7 @@ test("an update this copy cannot install itself is offered as a download, and a 
   const devUpdates = createUpdates(dev.api, dev.hooks);
   devUpdates.start()();
   await devUpdates.check(true);
-  expect(texts(dev.said)).toEqual(["开发版不检查更新"]);
+  expect(texts(dev.said)).toEqual(["开发版本不支持检查更新"]);
 });
 
 test("with 自动检查 off nothing checks in the background; with 退出时自动安装 off the update waits for 现在重启 until it is turned on", async () => {
@@ -152,7 +152,7 @@ test("with 自动检查 off nothing checks in the background; with 退出时自�
   await checking;
   expect(updates.checked() !== undefined).toBe(true);
   expect(updates.state()).toEqual({ kind: "ready", version: "0.2.0", onQuit: false });
-  expect(texts(feed.said).at(-1)).toBe("新版本 0.2.0 已下载");
+  expect(texts(feed.said).at(-1)).toBe("新版本 0.2.0 已就绪");
   expect(feed.calls).toEqual([]);
 
   feed.prefs.installOnQuit = true;

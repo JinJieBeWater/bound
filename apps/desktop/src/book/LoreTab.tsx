@@ -114,7 +114,7 @@ export function LoreTab(props: LoreTabProps) {
           );
         }}
       </Each>
-      <ListItem testID="new-lore" material tone="quiet" icon={Plus} label="新设定" onPress={props.onNew} ref={keys.ref("new-lore")} onFocus={keys.focus("new-lore")} />
+      <ListItem testID="new-lore" material tone="quiet" icon={Plus} label="新建设定" onPress={props.onNew} ref={keys.ref("new-lore")} onFocus={keys.focus("new-lore")} />
     </Scroll>
   );
 }

@@ -131,7 +131,7 @@ const make = Effect.gen(function* () {
 
   /** The system's open dialog for a `.bound` file (through AppleScript: the app's own picker gives no paths). */
   const choose = Effect.fn("Library.choose")(function* () {
-    const script = 'POSIX path of (choose file with prompt "打开一本书" of type {"bound"})';
+    const script = 'POSIX path of (choose file with prompt "打开书籍" of type {"bound"})';
     const fail = (e: { message: string }) => new FileFailed({ path: "", detail: e.message });
     const handle = yield* spawner.spawn(ChildProcess.make("osascript", ["-e", script])).pipe(Effect.mapError(fail));
     const out = yield* handle.stdout.pipe(Stream.decodeText(), Stream.mkString, Effect.mapError(fail));

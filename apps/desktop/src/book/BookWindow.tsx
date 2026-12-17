@@ -284,18 +284,17 @@ export function BookWindow(props: BookWindowProps) {
     if (restored.kind === "chapter") restoredChapter.set(restored);
     else toast(`已恢复「${restored.name || "未命名"}」`);
   };
-  /** Deletes at once, with 撤销: a chapter in the middle says the numbers after it moved up. */
+  /** Deletes at once, with 撤销. */
   const remove = (chapter: PlanChapter) => {
     const all = chapters();
     const at = all.findIndex((c) => c.id === chapter.id);
     const wasCurrent = current()?.id === chapter.id;
-    const numberedAfter = chapter.number !== null && all.slice(at + 1).some((c) => c.number !== null);
     void call((c) => c.DeleteChapter({ id: chapter.id })).then(() => {
       const neighbour = all[at + 1] ?? all[at - 1];
       if (wasCurrent && neighbour) open(neighbour.id);
       const name = chapterLabel({ number: chapter.number, title: clip(chapter.title) });
-      undoable(numberedAfter ? `已删除「${name}」，后面的章号前移一位` : `已删除「${name}」`, {
-        what: "删除章",
+      undoable(`已删除「${name}」`, {
+        what: "删除章节",
         run: () => restore(chapter.id, wasCurrent),
       });
     });
@@ -307,7 +306,7 @@ export function BookWindow(props: BookWindowProps) {
     );
   const chapterMenu = (chapter: PlanChapter) =>
     void Menu.popup([
-      { label: chapter.extra ? "改回正文" : "改成番外", onSelect: () => toggleExtra(chapter) },
+      { label: chapter.extra ? "设为正文" : "设为番外", onSelect: () => toggleExtra(chapter) },
       {
         label: "历史版本",
         shortcut: "alt+cmd+y",
@@ -317,13 +316,13 @@ export function BookWindow(props: BookWindowProps) {
         },
       },
       { type: "separator" },
-      { label: "删除这一章", shortcut: "cmd+backspace", onSelect: () => remove(chapter) },
+      { label: "删除章节", shortcut: "cmd+backspace", onSelect: () => remove(chapter) },
     ]);
   const volumeMenu = (volume: PlanVolume) =>
     void Menu.popup([
-      { label: "新章", onSelect: () => newChapter(volume.id) },
+      { label: "新建章节", onSelect: () => newChapter(volume.id) },
       { type: "separator" },
-      { label: "删除这一卷", disabled: volume.chapters.length > 0, onSelect: () => removeVolume(volume) },
+      { label: "删除卷", disabled: volume.chapters.length > 0, onSelect: () => removeVolume(volume) },
     ]);
 
   // The menu bar's 章 menu acts on the current chapter, and on the volume the keyboard is on in 目录, else its volume.
@@ -389,8 +388,8 @@ export function BookWindow(props: BookWindowProps) {
       {/* The book's name opens the book's home, current while that shows. */}
       <Press
         testID="book-title"
-        tooltip={tooltipBubble("书的首页")}
-        accessibilityLabel={`${plan()?.title || props.book.title || "未命名"}，书的首页`}
+        tooltip={tooltipBubble("书籍概览")}
+        accessibilityLabel={`${plan()?.title || props.book.title || "未命名"}，书籍概览`}
         selected={home()}
         focusVisibleStyle={feedback.focusRing()}
         onPress={() => {

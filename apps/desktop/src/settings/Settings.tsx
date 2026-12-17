@@ -126,7 +126,7 @@ function Segmented<T extends string | number>(props: { label: string; value: T; 
 }
 
 const ago = (at: Date | undefined) => {
-  if (at === undefined) return "还没检查过";
+  if (at === undefined) return "尚未检查";
   const minutes = Math.floor((Date.now() - at.getTime()) / 60_000);
   if (minutes < 1) return "刚刚检查";
   if (minutes < 60) return `${minutes} 分钟前检查`;
@@ -142,7 +142,7 @@ export function updateStatus(updates: Updates) {
   const version = updates.version();
   if (state.kind === "downloading") return `正在下载 ${state.version}…`;
   if (state.kind === "ready") return `新版本 ${state.version} 已就绪`;
-  if (version === undefined) return "开发版不检查更新";
+  if (version === undefined) return "开发版本不支持检查更新";
   return updates.checked() === undefined ? `bound ${version}` : `已是最新版本 ${version}`;
 }
 
@@ -153,7 +153,7 @@ function General(props: { prefs: Preferences; updates: Updates }) {
     const state = updates.state();
     const got = updates.progress();
     if (state.kind === "downloading") return got ? `${megabytes(got.received)}${got.total ? ` / ${megabytes(got.total)}` : ""}` : "";
-    if (state.kind === "ready") return state.onQuit ? "退出 bound 时自动更新" : "现在重启即可更新";
+    if (state.kind === "ready") return state.onQuit ? "退出时自动安装" : "重启后生效";
     return `${ago(updates.checked())}${updates.build() ? ` · Build ${updates.build()}` : ""}`;
   };
   const fraction = () => {
@@ -189,7 +189,7 @@ function General(props: { prefs: Preferences; updates: Updates }) {
               }
             >
               <Button size="sm" testID="update-restart" onPress={() => updates.restart()}>
-                现在重启
+                立即重启
               </Button>
             </If>
           </View>
@@ -199,15 +199,15 @@ function General(props: { prefs: Preferences; updates: Updates }) {
             </View>
           </If>
         </View>
-        <Row label="自动检查并后台下载更新" detail="打开时与每 6 小时检查一次">
+        <Row label="自动检查更新">
           <Switch
             testID="pref-auto-update"
-            accessibilityLabel="自动检查并后台下载更新"
+            accessibilityLabel="自动检查更新"
             checked={props.prefs.autoUpdate}
             onCheckedChange={(on) => setPrefs({ autoUpdate: on })}
           />
         </Row>
-        <Row label="退出时自动安装" detail="不打断写作，下次打开就是新版">
+        <Row label="退出时自动安装">
           <Switch
             testID="pref-install-on-quit"
             accessibilityLabel="退出时自动安装"
@@ -216,8 +216,8 @@ function General(props: { prefs: Preferences; updates: Updates }) {
           />
         </Row>
       </Group>
-      <Group title="书库与启动">
-        <Row first label="默认存书位置" detail={`${shortPath(props.prefs.booksDir)} · 只影响之后新建的书`}>
+      <Group title="文件与启动">
+        <Row first label="默认存储位置" detail={shortPath(props.prefs.booksDir)}>
           <Button variant="outline" size="sm" testID="pref-books-dir" onPress={chooseBooksDir}>
             更改…
           </Button>
@@ -232,7 +232,7 @@ function General(props: { prefs: Preferences; updates: Updates }) {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="lastBook">上次关闭时的书</SelectItem>
+                <SelectItem value="lastBook">上次打开的书籍</SelectItem>
                 <SelectItem value="shelf">书架</SelectItem>
               </SelectContent>
             </Select>
@@ -245,7 +245,7 @@ function General(props: { prefs: Preferences; updates: Updates }) {
 
 function Appearance(props: { prefs: Preferences }) {
   return (
-    <Group title="主题与材质">
+    <Group title="界面">
       <Row first label="外观">
         <Segmented
           label="外观"
@@ -258,10 +258,10 @@ function Appearance(props: { prefs: Preferences }) {
           onChange={(appearance) => setPrefs({ appearance })}
         />
       </Row>
-      <Row label="透明侧栏材质" detail="侧栏与历史栏透出桌面；关闭后用不透明的中性灰">
+      <Row label="侧栏半透明效果">
         <Switch
           testID="pref-translucent"
-          accessibilityLabel="透明侧栏材质"
+          accessibilityLabel="侧栏半透明效果"
           checked={props.prefs.translucentSidebar}
           onCheckedChange={(on) => setPrefs({ translucentSidebar: on })}
         />
@@ -354,8 +354,8 @@ const KEYS: ReadonlyArray<{ title: string; keys: ReadonlyArray<[string, Readonly
       ["搜索全书与命令", ["⌘K"]],
       ["显示 / 隐藏侧栏", ["⌘B"]],
       ["书架", ["⇧⌘O"]],
-      ["新建书", ["⌘N"]],
-      ["打开书", ["⌘O"]],
+      ["新建书籍", ["⌘N"]],
+      ["打开", ["⌘O"]],
       ["设置", ["⌘,"]],
     ],
   },
@@ -368,10 +368,10 @@ const KEYS: ReadonlyArray<{ title: string; keys: ReadonlyArray<[string, Readonly
     ],
   },
   {
-    title: "章与历史",
+    title: "章节与历史",
     keys: [
       ["历史版本", ["⌥⌘Y"]],
-      ["删除这一章", ["⌘⌫"]],
+      ["删除章节", ["⌘⌫"]],
       ["撤销", ["⌘Z"]],
     ],
   },

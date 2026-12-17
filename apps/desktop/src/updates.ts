@@ -70,15 +70,15 @@ export function createUpdates(api: Updater, hooks: UpdateHooks) {
   /** When the last check that reached the feed ended. */
   const checked = signal<Date | undefined>(undefined);
   const say = (text: string, action?: UpdateNotice["action"]) => hooks.notify({ text, action });
-  const restartAction = { label: "现在重启", run: () => void restart() };
-  const readyText = (version: string, onQuit: boolean) => `新版本 ${version} 已下载${onQuit ? "，退出 bound 时更新" : ""}`;
+  const restartAction = { label: "立即重启", run: () => void restart() };
+  const readyText = (version: string, onQuit: boolean) => `新版本 ${version} 已就绪${onQuit ? "，退出时自动安装" : ""}`;
   let checking = false;
 
   async function check(asked: boolean) {
     const now = state();
     if (now.kind === "ready") return asked && say(readyText(now.version, now.onQuit), restartAction);
     if (now.kind === "downloading") return asked && say(`正在下载 ${now.version}…`);
-    if (api.version() === undefined) return asked && say("开发版不检查更新");
+    if (api.version() === undefined) return asked && say("开发版本不支持检查更新");
     if (checking) return;
     checking = true;
     try {
@@ -87,7 +87,7 @@ export function createUpdates(api: Updater, hooks: UpdateHooks) {
       if (found === null) return asked && say(`已是最新版本 ${api.version()}`);
       if (!found.canInstall) {
         console.log(`新版本 ${found.version} 没法自动安装：这份 bound 所在的位置不能写`);
-        return asked && say(`新版本 ${found.version} 没法自动安装`, { label: "下载", run: () => void openUrl(found.url) });
+        return asked && say(`新版本 ${found.version} 无法自动安装`, { label: "下载", run: () => void openUrl(found.url) });
       }
       state.set({ kind: "downloading", version: found.version });
       if (asked) say(`正在下载 ${found.version}…`);
@@ -100,7 +100,7 @@ export function createUpdates(api: Updater, hooks: UpdateHooks) {
       if (state().kind === "downloading") state.set({ kind: "idle" });
       progress.set(undefined);
       console.error("检查更新失败", error);
-      if (asked) say("没能检查更新，稍后再试");
+      if (asked) say("检查更新失败，请稍后重试");
     } finally {
       checking = false;
     }
@@ -114,7 +114,7 @@ export function createUpdates(api: Updater, hooks: UpdateHooks) {
     } catch (error) {
       console.error("没能装上更新", error);
       hooks.recover();
-      say("没能更新，退出 bound 时再试");
+      say("更新失败，将在下次退出时重试");
     }
   }
 

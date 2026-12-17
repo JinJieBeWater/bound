@@ -55,7 +55,7 @@ const make = Effect.gen(function* () {
 
   /** The system's folder dialog (through AppleScript, as 打开书… does); cancelled, nothing changes. */
   const chooseBooksDir = Effect.fn("Preferences.chooseBooksDir")(function* () {
-    const script = 'POSIX path of (choose folder with prompt "新建的书存到这里")';
+    const script = 'POSIX path of (choose folder with prompt "选择默认存储位置")';
     const fail = (e: { message: string }) => new FileFailed({ path: "", detail: e.message });
     const handle = yield* spawner.spawn(ChildProcess.make("osascript", ["-e", script])).pipe(Effect.mapError(fail));
     const out = yield* handle.stdout.pipe(Stream.decodeText(), Stream.mkString, Effect.mapError(fail));

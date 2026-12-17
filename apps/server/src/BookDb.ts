@@ -113,7 +113,7 @@ const exists = (fs: FileSystem.FileSystem, file: string) => Effect.orElseSucceed
 const readable = (fs: FileSystem.FileSystem, file: string) =>
   Effect.scoped(Effect.flatMap(fs.open(file), (handle) => handle.readAlloc(16))).pipe(
     Effect.mapError((e) =>
-      e.reason._tag === "NotFound" ? new NotABook({ path: file, reason: "找不到这个文件" }) : new FileFailed({ path: file, detail: e.message }),
+      e.reason._tag === "NotFound" ? new NotABook({ path: file, reason: "文件不存在" }) : new FileFailed({ path: file, detail: e.message }),
     ),
   );
 
@@ -161,7 +161,7 @@ export const layer = (file: string) =>
       const fs = yield* FileSystem.FileSystem;
       yield* readable(fs, file);
       const client = yield* connect(file, { create: false });
-      if (!(yield* isBook(client))) return yield* new NotABook({ path: file, reason: "不是 bound 的书" });
+      if (!(yield* isBook(client))) return yield* new NotABook({ path: file, reason: "文件格式不受支持" });
       yield* oneFile(client);
       yield* migrate.pipe(Effect.provideService(SqlClient.SqlClient, client));
       const meta = yield* readMeta(client);

@@ -151,7 +151,7 @@ export function SearchPalette(props: SearchPaletteProps) {
               </View>
             );
           }}
-          empty={<Text class={`px-3 py-4 ${type.ui} text-muted-foreground`}>{`没有找到「${query().trim()}」`}</Text>}
+          empty={<Text class={`px-3 py-4 ${type.ui} text-muted-foreground`}>{`未找到「${query().trim()}」`}</Text>}
         />
       </View>
     </Overlay>
@@ -198,7 +198,7 @@ export function SearchResults(props: {
           </Text>
           <Button variant="ghost" size="sm" onPress={props.onBack} testID="search-back" class="-mr-2">
             <View class="flex-row items-center gap-1">
-              <Text class={`${type.ui} text-muted-foreground`}>回到目录</Text>
+              <Text class={`${type.ui} text-muted-foreground`}>返回目录</Text>
               <Kbd>Esc</Kbd>
             </View>
           </Button>
@@ -210,7 +210,7 @@ export function SearchResults(props: {
           </If>
         </View>
         <If when={query().trim() !== "" && total() === 0}>
-          <Text class={`px-3 py-4 ${type.ui} text-muted-foreground`}>{`没有找到「${query().trim()}」`}</Text>
+          <Text class={`px-3 py-4 ${type.ui} text-muted-foreground`}>{`未找到「${query().trim()}」`}</Text>
         </If>
       </View>
       <List each={rows()} keyExtractor={(r) => r.key} fadingEdgeLength={{ start: token("fade") }} class="flex-1" contentClass="px-2 pb-4">

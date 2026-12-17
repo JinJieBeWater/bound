@@ -362,7 +362,7 @@ export function ChapterEditor(props: ChapterEditorProps) {
           >
             <View
               class="flex-row items-center gap-2"
-              tooltip={tooltipBubble(failures() >= 3 ? "没存上，检查磁盘空间后重试" : "没存上，接着写会自动再试")}
+              tooltip={tooltipBubble(failures() >= 3 ? "保存失败，请检查磁盘空间后重试" : "保存失败，稍后将自动重试")}
             >
               <Text testID="unsaved" accessibilityLiveRegion="polite" class={`${type.meta} text-destructive`}>
                 未保存
