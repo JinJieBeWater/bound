@@ -157,7 +157,7 @@ const openFailure = (tag: string | undefined, title: string) =>
     : tag === "BookInUse"
       ? `《${title}》已在其他位置打开`
       : tag === "FileFailed"
-        ? `无权访问《${title}》，请在「系统设置 › 隐私与安全性 › 文件和文件夹」中允许 bound`
+        ? `无权访问《${title}》，请在「系统设置 › 隐私与安全性 › 文件和文件夹」中允许 Bound`
         : `无法打开《${title}》，文件可能已损坏`;
 
 /** The shelf: every book opened before, newest first, and 新建书 last. */

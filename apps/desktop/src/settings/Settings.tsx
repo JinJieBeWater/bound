@@ -26,7 +26,7 @@ const PAGES: ReadonlyArray<{ id: SettingsPage; label: string; icon: typeof Setti
 
 /** The app's icon, as in the Dock. */
 export function AppIcon(props: { size: number }) {
-  return <Image src={icon} style={{ width: props.size, height: props.size }} accessibilityLabel="bound" />;
+  return <Image src={icon} style={{ width: props.size, height: props.size }} accessibilityLabel="Bound" />;
 }
 
 /** 设置 (⌘,): the app's preferences, every change in force at once in every window. */
@@ -143,7 +143,7 @@ export function updateStatus(updates: Updates) {
   if (state.kind === "downloading") return `正在下载 ${state.version}…`;
   if (state.kind === "ready") return `新版本 ${state.version} 已就绪`;
   if (version === undefined) return "开发版本不支持检查更新";
-  return updates.checked() === undefined ? `bound ${version}` : `已是最新版本 ${version}`;
+  return updates.checked() === undefined ? `Bound ${version}` : `已是最新版本 ${version}`;
 }
 
 function General(props: { prefs: Preferences; updates: Updates }) {

@@ -133,7 +133,7 @@ function App() {
     })
     .catch((error: unknown) => {
       console.error("服务启动失败", error);
-      failure.set("bound 启动失败，请重新打开。");
+      failure.set("Bound 启动失败，请重新打开。");
     });
   // Windows closing as the app quits are not the writer closing the book: it opens again next launch.
   let quitting = false;
@@ -196,18 +196,18 @@ function App() {
     const update = updateItem();
     Menu.setApplicationMenu([
       {
-        label: "bound",
+        label: "Bound",
         submenu: [
-          { label: "关于 bound", onSelect: showAbout },
+          { label: "关于 Bound", onSelect: showAbout },
           { label: update.label, onSelect: update.run },
           { type: "separator" },
           { label: "设置…", shortcut: "cmd+,", onSelect: () => showSettings() },
           { type: "separator" },
-          { role: "hide", label: "隐藏 bound" },
+          { role: "hide", label: "隐藏 Bound" },
           { role: "hideOthers", label: "隐藏其他" },
           { role: "showAll", label: "全部显示" },
           { type: "separator" },
-          { role: "quit", label: "退出 bound" },
+          { role: "quit", label: "退出 Bound" },
         ],
       },
       {
@@ -340,7 +340,7 @@ function App() {
       <If when={aboutOpen()}>
         <Window
           id="about"
-          title="关于 bound"
+          title="关于 Bound"
           onOpenChange={(e) => aboutOpen.set(e.open)}
           defaultSize={{ width: 360, height: 320 }}
           resizable={false}

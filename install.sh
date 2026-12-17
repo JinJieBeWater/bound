@@ -30,8 +30,8 @@ case "$(uname -s):$(uname -m)" in
 esac
 repo=https://github.com/JinJieBeWater/bound
 asset=bound-macos-aarch64.tar.gz
-top=bound.app
-files='Contents/MacOS/bound Contents/Info.plist Contents/Resources/nsh/assets/@bound/bound-server'
+top=Bound.app
+files='Contents/MacOS/Bound Contents/Info.plist Contents/Resources/nsh/assets/@bound/bound-server'
 app="$destination/$top"
 # What tells an app in the way apart from bound.
 is_bound() { [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$1/Contents/Info.plist" 2>/dev/null)" = dev.bound.app ]; }
@@ -91,4 +91,4 @@ if ! mv "$staging/$top" "$app"; then
   if [ -e "$previous" ]; then mv "$previous" "$app"; fi
   die 'Could not replace the installed app; the previous version was kept.'
 fi
-printf 'Installed bound %s in %s\nOpen it from Finder or Spotlight. bound updates itself from then on.\n' "$version" "$app"
+printf 'Installed Bound %s in %s\nOpen it from Finder or Spotlight. Bound updates itself from then on.\n' "$version" "$app"

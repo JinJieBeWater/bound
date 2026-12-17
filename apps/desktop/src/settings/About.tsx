@@ -19,7 +19,7 @@ export function About(props: { updates: Updates; dataDir: () => string | undefin
     <View testID="about" class="flex-1 bg-background">
       <View desktop={{ windowDrag: true }} class="flex-1 items-center justify-center gap-1 px-6 pt-4">
         <AppIcon size={64} />
-        <Text class={`${type.title} mt-2 text-foreground`}>bound</Text>
+        <Text class={`${type.title} mt-2 text-foreground`}>Bound</Text>
         <Text class={`${type.meta} text-muted-foreground`}>{version === undefined ? "开发版" : `版本 ${version}${build ? `（${build}）` : ""}`}</Text>
         <Text class={`${type.ui} mt-2 text-muted-foreground`}>长篇小说写作工具</Text>
         <Button

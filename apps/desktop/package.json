@@ -5,8 +5,8 @@
   "scripts": {
     "build": "bun run --cwd ../server build && id=\"${BOUND_SIGN_IDENTITY:--}\" && codesign --force --sign \"$id\" @bound/bound-server && nsh package --target macos --sign \"$id\"",
     "check-types": "nsh check",
-    "dev": "PATH=\"$HOME/.cargo/bin:$PATH\" sh -c '[ -f @bound/bound-server ] || bun run --cwd ../server build; BOUND_SERVER_ENTRY=\"$(cd ../server && pwd)/src/main.ts\" exec nsh run --name \"bound Dev\"'",
-    "dev:sandbox": "PATH=\"$HOME/.cargo/bin:$PATH\" sh -c '[ -f @bound/bound-server ] || bun run --cwd ../server build; dir=\"$(cd ../.. && pwd)/.dev-data\"; mkdir -p \"$dir\"; BOUND_DATA_DIR=\"$dir\" BOUND_BOOKS_DIR=\"$dir\" BOUND_SERVER_ENTRY=\"$(cd ../server && pwd)/src/main.ts\" exec nsh run --name \"bound Sandbox\"'"
+    "dev": "PATH=\"$HOME/.cargo/bin:$PATH\" sh -c '[ -f @bound/bound-server ] || bun run --cwd ../server build; BOUND_SERVER_ENTRY=\"$(cd ../server && pwd)/src/main.ts\" exec nsh run --name \"Bound Dev\"'",
+    "dev:sandbox": "PATH=\"$HOME/.cargo/bin:$PATH\" sh -c '[ -f @bound/bound-server ] || bun run --cwd ../server build; dir=\"$(cd ../.. && pwd)/.dev-data\"; mkdir -p \"$dir\"; BOUND_DATA_DIR=\"$dir\" BOUND_BOOKS_DIR=\"$dir\" BOUND_SERVER_ENTRY=\"$(cd ../server && pwd)/src/main.ts\" exec nsh run --name \"Bound Sandbox\"'"
   },
   "dependencies": {
     "@bound/contracts": "workspace:*",

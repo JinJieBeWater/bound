@@ -76,21 +76,21 @@ trap 'signing_cleanup; [ -z "${BOUND_SIGN_P12:-}" ] || rm -f "$sign_p12"' EXIT
 signing_setup "$sign_p12" "$sign_password"
 bun run --cwd apps/desktop build
 out=apps/desktop/.nsh/out
-signing_verify "$out/bound.app"
+signing_verify "$out/Bound.app"
 signing_cleanup
 
 echo "› Update manifest (a trial: CI signs the published one)"
 rm -rf dist && mkdir dist
-archive="bound-$version-macos-aarch64.tar.gz"
+archive="Bound-$version-macos-aarch64.tar.gz"
 cp "$out/$archive" dist/
 cp "$out/$archive" dist/bound-macos-aarch64.tar.gz
 nsh update-manifest "dist/$archive" --entry apps/desktop --key "$key" \
   --base-url "https://github.com/$repo/releases/download/v$version" -o dist
-(cd dist && shasum -a 256 bound-*.tar.gz > SHA256SUMS)
+(cd dist && shasum -a 256 *.tar.gz > SHA256SUMS)
 
 git add apps/desktop/nsh.json
 git commit -q -m "chore(release): v$version"
-git tag -a "v$version" -m "bound $version"
+git tag -a "v$version" -m "Bound $version"
 
 echo
 ls -l dist

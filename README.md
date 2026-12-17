@@ -6,23 +6,23 @@
   </picture>
 </p>
 
-# bound
+# Bound
 
 本地优先的长篇小说写作工具（macOS），支持写作、版本历史、设定库与 MCP 协作。
 
 ## 安装
 
-bound 是 macOS 应用，只支持 Apple 芯片的 Mac（macOS 14 起）。在终端里运行：
+Bound 是 macOS 应用，只支持 Apple 芯片的 Mac（macOS 14 起）。在终端里运行：
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/JinJieBeWater/bound/main/install.sh | sh
 ```
 
-它从 [Releases](https://github.com/JinJieBeWater/bound/releases) 下载最新版，核对校验和，装进 `/Applications`；装好以后 bound 自己检查和安装更新。卸载用 `sh install.sh --uninstall`，书和设置都会留下。
+它从 [Releases](https://github.com/JinJieBeWater/bound/releases) 下载最新版，核对校验和，装进 `/Applications`；装好以后 Bound 自己检查和安装更新。卸载用 `sh install.sh --uninstall`，书和设置都会留下。
 
-也可以在 Releases 页下载 `bound-macos-aarch64.tar.gz`，解开后把 `bound.app` 拖进「应用程序」。这个版本没有经过 Apple 公证，用浏览器下载的副本第一次打开会被 macOS 拦下：到「系统设置 › 隐私与安全性」里点「仍要打开」。
+也可以在 Releases 页下载 `bound-macos-aarch64.tar.gz`，解开后把 `Bound.app` 拖进「应用程序」。这个版本没有经过 Apple 公证，用浏览器下载的副本第一次打开会被 macOS 拦下：到「系统设置 › 隐私与安全性」里点「仍要打开」。
 
-从源码构建：装好 Bun canary（`bun upgrade --canary`）、Rust 和 NSH 0.10，运行 `bun install` 和 `bun run --cwd apps/desktop build`，再把 `apps/desktop/.nsh/out/bound.app` 拖进「应用程序」。这样构建的是 ad hoc 签名，自更新后 macOS 会重新询问「文稿」权限；发布版用固定证书签名，由 `scripts/release.sh` 完成。
+从源码构建：装好 Bun canary（`bun upgrade --canary`）、Rust 和 NSH 0.10，运行 `bun install` 和 `bun run --cwd apps/desktop build`，再把 `apps/desktop/.nsh/out/Bound.app` 拖进「应用程序」。这样构建的是 ad hoc 签名，自更新后 macOS 会重新询问「文稿」权限；发布版用固定证书签名，由 `scripts/release.sh` 完成。
 
 新书默认存在 `~/Documents/bound/`（「设置 › 通用」里可以换），书架和设置在 `~/Library/Application Support/bound/`。
 
