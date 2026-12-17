@@ -38,7 +38,7 @@ export function Prose(props: { text: ReturnType<typeof useText>; testID?: string
         placeholder={props.placeholder}
         classes={{
           content: "p-0",
-          caret: "bg-primary",
+          caret: "bg-primary-ink",
           selection: "bg-sel",
           placeholder: "text-fg3",
           nodes: { paragraph: `${prose()} ${paragraph} text-foreground` },

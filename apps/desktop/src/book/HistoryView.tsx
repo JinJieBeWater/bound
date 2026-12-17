@@ -59,7 +59,7 @@ function Marked(props: {
     ]
       .filter((c) => c !== "")
       .join(" ");
-  const added = () => ({ textDecorationLine: "underline", textDecorationColor: token("primary"), textUnderlineOffset: 5 }) as const;
+  const added = () => ({ textDecorationLine: "underline", textDecorationColor: token("primary-ink"), textUnderlineOffset: 5 }) as const;
   const spoken = (segments: ReadonlyArray<DiffSegment>) =>
     segments.map((s) => (s.kind === "added" ? `新增：${s.text}` : s.kind === "removed" ? `删除：${s.text}` : s.text)).join("");
   return (

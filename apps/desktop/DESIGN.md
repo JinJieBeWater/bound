@@ -22,7 +22,7 @@ Every colour, size, radius and duration is a token. Presentation code never hold
 | Text | `foreground`, `muted-foreground`, `fg3` | Three greys. `fg3` passes 4.5:1 on hover and current grounds |
 | Lines | `border`; `input` | Section hairlines. A field's edge, at least 3:1 against its ground |
 | States | `hover` 4% < `accent` (current) 7% < `press` 10% | One grey at rising strength. On the material: `sidebar-hover` 3%, `sidebar-accent` 6%, `sidebar-press` 8% |
-| Blue | `primary`, `primary-hover`, `primary-press`, `ring`, `sel`, `hl`, `ins` | Only for the primary action, selection and find hits, the caret and focus ring, and text added in history |
+| Citrus | `primary`, `primary-hover`, `primary-press`, `primary-ink`, `ring`, `sel`, `hl`, `ins` | NSH citrus green accent (`#b4e04a` / `#c4ec6a`, dark ink `#13160c`, line ink `#4a840a` / `#c8f26d`). Only for the primary action, switches, selection and find hits, the caret and focus ring, and text added in history |
 | Red | `destructive` | Only for delete and 未保存 |
 
 The board's `--current` is `accent` here, because Tailwind's `bg-current` means `currentColor`.
