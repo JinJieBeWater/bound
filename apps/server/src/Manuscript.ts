@@ -1,4 +1,4 @@
-import { AGENT_NOTES, type ApplyResult, type DocumentRef, DocumentRef as DocumentRefSchema, NoBookOpen, NoSuchDocument, SYNOPSIS, TextPart } from "@bunsho/contracts";
+import { AGENT_NOTES, type ApplyResult, type DocumentRef, DocumentRef as DocumentRefSchema, NoBookOpen, NoSuchDocument, SYNOPSIS, TextPart } from "@bound/contracts";
 import { gunzipSync, gzipSync } from "node:zlib";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -245,6 +245,6 @@ const make = Effect.gen(function* () {
 });
 
 /** The one way manuscript text is written: editor saves, accepted agent changes, restores. */
-export class Manuscript extends Context.Service<Manuscript, Effect.Success<typeof make>>()("bunsho/Manuscript") {
+export class Manuscript extends Context.Service<Manuscript, Effect.Success<typeof make>>()("bound/Manuscript") {
   static readonly layer = Layer.effect(Manuscript, make);
 }

@@ -1,5 +1,5 @@
-import type { LoreEntry, Plan, SearchHit } from "@bunsho/contracts";
-import { SYNOPSIS } from "@bunsho/contracts";
+import type { LoreEntry, Plan, SearchHit } from "@bound/contracts";
+import { SYNOPSIS } from "@bound/contracts";
 import { findAll } from "./find.ts";
 import { chapterLabel, volumeLabel } from "./format.ts";
 

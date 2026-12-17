@@ -1,4 +1,4 @@
-import { FileFailed, Preferences as PreferencesSchema, type PreferencesChange } from "@bunsho/contracts";
+import { FileFailed, Preferences as PreferencesSchema, type PreferencesChange } from "@bound/contracts";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -10,9 +10,9 @@ import * as Stream from "effect/Stream";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import * as Rows from "./Rows.ts";
 
-/** Where new books go until the writer picks a folder: BUNSHO_BOOKS_DIR (the tests' folder), else ~/Documents/bunsho. */
-const DefaultBooksDir = Config.String("BUNSHO_BOOKS_DIR").pipe(
-  Config.orElse(() => Config.map(Config.String("HOME"), (home) => `${home}/Documents/bunsho`)),
+/** Where new books go until the writer picks a folder: BOUND_BOOKS_DIR (the tests' folder), else ~/Documents/bound. */
+const DefaultBooksDir = Config.String("BOUND_BOOKS_DIR").pipe(
+  Config.orElse(() => Config.map(Config.String("HOME"), (home) => `${home}/Documents/bound`)),
 );
 
 const defaults: Omit<PreferencesSchema, "booksDir"> = {
@@ -75,6 +75,6 @@ const make = Effect.gen(function* () {
 });
 
 /** The writer's preferences in the root database: its `preferences` table, which `Shelf` migrates and provides it over. */
-export class Preferences extends Context.Service<Preferences, Effect.Success<typeof make>>()("bunsho/Preferences") {
+export class Preferences extends Context.Service<Preferences, Effect.Success<typeof make>>()("bound/Preferences") {
   static readonly layer = Layer.effect(Preferences, make);
 }

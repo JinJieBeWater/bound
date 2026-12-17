@@ -106,7 +106,7 @@ function capStyle(): ViewStyle {
     // A key cap cannot grow: its name takes the capped system step, and the cap grows with it.
     height: capsuleHeight(side, BAR_TEXT_CAP),
     minWidth: side,
-    // bunsho: the design's key cap, the theme's 4 corner (`radius-sm`), the current fill and no edge.
+    // bound: the design's key cap, the theme's 4 corner (`radius-sm`), the current fill and no edge.
     paddingHorizontal: 4,
     flexDirection: "row",
     alignItems: "center",
@@ -123,7 +123,7 @@ function keyText(): TextStyle {
   return {
     fontSize: font.size("detail"),
     fontWeight: font.weight("label"),
-    // bunsho: the key's name in the second grey.
+    // bound: the key's name in the second grey.
     color: token("muted-foreground"),
     numberOfLines: 1,
   };

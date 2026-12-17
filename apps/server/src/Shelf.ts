@@ -1,4 +1,4 @@
-import type { RecentBook } from "@bunsho/contracts";
+import type { RecentBook } from "@bound/contracts";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -14,10 +14,10 @@ import * as Rows from "./Rows.ts";
 
 /**
  * Where the app keeps what is not part of any book (the root database, the server log, `server.json`):
- * `BUNSHO_DATA_DIR`, else the app's folder in the user's Application Support.
+ * `BOUND_DATA_DIR`, else the app's folder in the user's Application Support.
  */
-export const DataDir = Config.String("BUNSHO_DATA_DIR").pipe(
-  Config.orElse(() => Config.map(Config.String("HOME"), (home) => `${home}/Library/Application Support/bunsho`)),
+export const DataDir = Config.String("BOUND_DATA_DIR").pipe(
+  Config.orElse(() => Config.map(Config.String("HOME"), (home) => `${home}/Library/Application Support/bound`)),
 );
 
 /** The root database's tables. No real users yet: change this migration in place. */
@@ -65,8 +65,8 @@ const make = Effect.gen(function* () {
   };
 });
 
-/** The app's root database `bunsho.sqlite` in the data folder: what belongs to the app, not to one book. */
-export class Shelf extends Context.Service<Shelf, Effect.Success<typeof make>>()("bunsho/Shelf") {
+/** The app's root database `bound.sqlite` in the data folder: what belongs to the app, not to one book. */
+export class Shelf extends Context.Service<Shelf, Effect.Success<typeof make>>()("bound/Shelf") {
   // The root database's client stays inside this layer, so it never meets a book's `SqlClient`.
   // Preferences reads only on request, after the migration has run.
   static readonly layer = (dataDir: string) =>
@@ -75,7 +75,7 @@ export class Shelf extends Context.Service<Shelf, Effect.Success<typeof make>>()
         Layer.unwrap(
           Effect.gen(function* () {
             yield* (yield* FileSystem.FileSystem).makeDirectory(dataDir, { recursive: true });
-            return SqliteClient.layer({ filename: `${dataDir}/bunsho.sqlite` });
+            return SqliteClient.layer({ filename: `${dataDir}/bound.sqlite` });
           }),
         ),
       ),

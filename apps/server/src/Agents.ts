@@ -1,4 +1,4 @@
-import { AGENT_NOTES, type AgentToc, type DocumentTexts, type TextPart } from "@bunsho/contracts";
+import { AGENT_NOTES, type AgentToc, type DocumentTexts, type TextPart } from "@bound/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -39,7 +39,7 @@ const make = Effect.gen(function* () {
   return { toc, read };
 });
 
-/** What agents read through `bunsho mcp`. They write only into drafts (`Drafts`). */
-export class Agents extends Context.Service<Agents, Effect.Success<typeof make>>()("bunsho/Agents") {
+/** What agents read through `bound mcp`. They write only into drafts (`Drafts`). */
+export class Agents extends Context.Service<Agents, Effect.Success<typeof make>>()("bound/Agents") {
   static readonly layer = Layer.effect(Agents, make);
 }

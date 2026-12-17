@@ -1,4 +1,4 @@
-import { SYNOPSIS, type Plan, type PlanVolume } from "@bunsho/contracts";
+import { SYNOPSIS, type Plan, type PlanVolume } from "@bound/contracts";
 import { Scroll, signal, Text, View, token } from "nsh";
 import { Input } from "nsh/base";
 import { call } from "../client.ts";

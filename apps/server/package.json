@@ -1,14 +1,14 @@
 {
-  "name": "@bunsho/server",
+  "name": "@bound/server",
   "private": true,
   "type": "module",
   "scripts": {
     "check-types": "tsc --noEmit",
     "dev": "bun src/main.ts",
-    "build": "bun build --compile --aot --trim src/main.ts --outfile ../desktop/@bunsho/bunsho-server"
+    "build": "bun build --compile --aot --trim src/main.ts --outfile ../desktop/@bound/bound-server"
   },
   "dependencies": {
-    "@bunsho/contracts": "workspace:*",
+    "@bound/contracts": "workspace:*",
     "@effect/platform-bun": "catalog:",
     "@effect/sql-sqlite-bun": "catalog:",
     "diff": "catalog:",
@@ -16,7 +16,7 @@
     "node-diff3": "catalog:"
   },
   "devDependencies": {
-    "@bunsho/config": "workspace:*",
+    "@bound/config": "workspace:*",
     "@effect/vitest": "catalog:",
     "@types/bun": "catalog:",
     "typescript": "catalog:"

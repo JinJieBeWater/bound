@@ -1,4 +1,4 @@
-import type { DiffSegment, PlanChapter, Version } from "@bunsho/contracts";
+import type { DiffSegment, PlanChapter, Version } from "@bound/contracts";
 import { computed, effect, keymap, List, resource, Scroll, signal, Text, token, untracked, View, type ListRef, type ScrollRef, type ViewRef } from "nsh";
 import { ListItem } from "@/components/ui/list-item";
 import { call, watch } from "../client.ts";

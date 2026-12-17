@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="220" x2="0" y2="800">
+      <stop offset="0%" stop-color="#a7d834"/>
+      <stop offset="55%" stop-color="#7cb015"/>
+      <stop offset="100%" stop-color="#8cc01d"/>
+    </linearGradient>
+    <radialGradient id="b" gradientUnits="userSpaceOnUse" cx="512.0" cy="552.0" r="68.0" fx="487.5" fy="524.8">
+      <stop offset="0%" stop-color="#565c66"/>
+      <stop offset="72%" stop-color="#1b1e24"/>
+      <stop offset="100%" stop-color="#07080a"/>
+    </radialGradient>
+    <filter id="h" filterUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><feGaussianBlur stdDeviation="10.0"/></filter>
+    <filter id="s" filterUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><feGaussianBlur stdDeviation="4.3"/></filter>
+    <filter id="dropTube" filterUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <feDropShadow dx="0" dy="20" stdDeviation="22" flood-color="#1f3506" flood-opacity="0.22"/>
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#142204" flood-opacity="0.14"/>
+    </filter>
+    <filter id="dropPearl" filterUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <feDropShadow dx="0" dy="16" stdDeviation="16" flood-color="#0b1014" flood-opacity="0.28"/>
+    </filter>
+  </defs>
+
+  <g filter="url(#dropTube)">
+    <path d="M 330.0 290.0 L 330.0 552.0 A 182.0 182.0 0 1 0 505.6 370.1" fill="none" stroke="#3f6606" stroke-width="122.0" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 330.0 290.0 L 330.0 552.0 A 182.0 182.0 0 1 0 505.6 370.1" fill="none" stroke="url(#g)" stroke-width="92.7" stroke-linecap="round" stroke-linejoin="round" filter="url(#h)"/>
+    <path d="M 330.0 290.0 L 330.0 552.0 A 182.0 182.0 0 1 0 505.6 370.1" fill="none" stroke="#3f6606" stroke-opacity="0.45" stroke-width="31.7" stroke-linecap="round" stroke-linejoin="round" transform="translate(17.7 17.7)" filter="url(#h)"/>
+    <path d="M 330.0 290.0 L 330.0 552.0 A 182.0 182.0 0 1 0 505.6 370.1" fill="none" stroke="#d4f178" stroke-opacity="0.80" stroke-width="37.8" stroke-linecap="round" stroke-linejoin="round" transform="translate(-17.7 -17.7)" filter="url(#h)"/>
+    <path d="M 579.0 367.8 A 196.0 196.0 0 0 1 696.2 485.0" fill="none" stroke="#ffffff" stroke-opacity="0.92" stroke-width="20.1" stroke-linecap="round" filter="url(#s)"/>
+    <path d="M 312.0 312.0 L 312.0 448.0" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="17.1" stroke-linecap="round" filter="url(#s)"/>
+  </g>
+
+  <g filter="url(#dropPearl)">
+    <circle cx="512.0" cy="552.0" r="68.0" fill="url(#b)"/>
+    <circle cx="490.2" cy="528.9" r="13.6" fill="#ffffff" fill-opacity="0.95"/>
+  </g>
+</svg>

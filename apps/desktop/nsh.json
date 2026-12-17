@@ -1,8 +1,8 @@
 {
-  "name": "bunsho",
-  "id": "dev.bunsho.app",
+  "name": "bound",
+  "id": "dev.bound.app",
   "version": "0.1.0",
-  "build": 4,
+  "build": 0,
   "capabilities": {
     "network": {
       "hosts": [
@@ -11,13 +11,13 @@
     },
     "process": {
       "execute": [
-        "asset:/@bunsho/bunsho-server",
+        "asset:/@bound/bound-server",
         "bun"
       ],
       "env": [
-        "BUNSHO_SERVER_ENTRY",
-        "BUNSHO_DATA_DIR",
-        "BUNSHO_BOOKS_DIR"
+        "BOUND_SERVER_ENTRY",
+        "BOUND_DATA_DIR",
+        "BOUND_BOOKS_DIR"
       ]
     },
     "windows": true,
@@ -63,7 +63,7 @@
     "nsh-icon-lucide": "^0.2.4"
   },
   "updater": {
-    "github": "JinJieBeWater/bunsho",
-    "publicKey": "HsmDZ6wJUDTOADcr9Tcbp8VVsWg8aB70hXxCeW4rO9U="
+    "github": "JinJieBeWater/bound",
+    "publicKey": "N5zkkEGlScToq/vGZOM8F2YRCeNtDCXx+uIMe4euKVY="
   }
 }

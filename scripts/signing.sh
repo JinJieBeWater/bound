@@ -4,13 +4,13 @@
 # signature changes it with every build, so macOS forgets the 「文稿」 grant after each self-update.
 #
 #   signing_setup <p12 path> <password>   imports the identity into a temporary keychain at the front of the search
-#                                         list; sets BUNSHO_SIGN_IDENTITY to its SHA-1 (an untrusted self-signed
+#                                         list; sets BOUND_SIGN_IDENTITY to its SHA-1 (an untrusted self-signed
 #                                         certificate is not found by name, but codesign takes the hash)
 #   signing_cleanup                       restores the search list and deletes the keychain; safe to call twice
 
 signing_setup() {
   local p12="$1" password="$2"
-  signing_keychain="${TMPDIR:-/tmp}/bunsho-signing-$$.keychain-db"
+  signing_keychain="${TMPDIR:-/tmp}/bound-signing-$$.keychain-db"
   signing_search_list="$(security list-keychains -d user | sed -e 's/^ *"//' -e 's/"$//')"
   local kcpass
   kcpass="$(openssl rand -hex 16)"
@@ -21,9 +21,9 @@ signing_setup() {
   security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$kcpass" "$signing_keychain" >/dev/null
   # shellcheck disable=SC2046
   security list-keychains -d user -s "$signing_keychain" $(printf '%s\n' "$signing_search_list" | tr '\n' ' ')
-  BUNSHO_SIGN_IDENTITY="$(security find-identity -p codesigning "$signing_keychain" | awk '/^ +1\)/ {print $2}')"
-  [ -n "$BUNSHO_SIGN_IDENTITY" ] || { echo "signing: no identity in $p12" >&2; signing_cleanup; return 1; }
-  export BUNSHO_SIGN_IDENTITY
+  BOUND_SIGN_IDENTITY="$(security find-identity -p codesigning "$signing_keychain" | awk '/^ +1\)/ {print $2}')"
+  [ -n "$BOUND_SIGN_IDENTITY" ] || { echo "signing: no identity in $p12" >&2; signing_cleanup; return 1; }
+  export BOUND_SIGN_IDENTITY
 }
 
 signing_cleanup() {

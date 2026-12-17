@@ -1,11 +1,11 @@
 #!/bin/sh
-# Installs the published bunsho in /Applications, on a Mac with Apple silicon. Books and settings are left alone.
-#   curl -fsSL https://raw.githubusercontent.com/JinJieBeWater/bunsho/main/install.sh | sh
+# Installs the published bound in /Applications, on a Mac with Apple silicon. Books and settings are left alone.
+#   curl -fsSL https://raw.githubusercontent.com/JinJieBeWater/bound/main/install.sh | sh
 #   sh install.sh --version 0.1.0 | --dir ~/Applications | --uninstall
 set -eu
 
-version="${BUNSHO_VERSION:-latest}"
-destination="${BUNSHO_INSTALL_DIR:-/Applications}"
+version="${BOUND_VERSION:-latest}"
+destination="${BOUND_INSTALL_DIR:-/Applications}"
 uninstall=0
 usage() {
   printf '%s\n' 'Usage: install.sh [--version VERSION] [--dir DIRECTORY] [--uninstall]' \
@@ -22,25 +22,25 @@ while [ "$#" -gt 0 ]; do
     *) usage >&2; exit 2 ;;
   esac
 done
-die() { printf 'bunsho: %s\n' "$*" >&2; exit 1; }
+die() { printf 'bound: %s\n' "$*" >&2; exit 1; }
 case "$(uname -s):$(uname -m)" in
   Darwin:arm64|Darwin:aarch64) ;;
-  Darwin:*) die 'bunsho is built for Macs with Apple silicon only.' ;;
-  *) die 'bunsho is a macOS app.' ;;
+  Darwin:*) die 'bound is built for Macs with Apple silicon only.' ;;
+  *) die 'bound is a macOS app.' ;;
 esac
-repo=https://github.com/JinJieBeWater/bunsho
-asset=bunsho-macos-aarch64.tar.gz
-top=bunsho.app
-files='Contents/MacOS/bunsho Contents/Info.plist Contents/Resources/nsh/assets/@bunsho/bunsho-server'
+repo=https://github.com/JinJieBeWater/bound
+asset=bound-macos-aarch64.tar.gz
+top=bound.app
+files='Contents/MacOS/bound Contents/Info.plist Contents/Resources/nsh/assets/@bound/bound-server'
 app="$destination/$top"
-# What tells an app in the way apart from bunsho.
-is_bunsho() { [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$1/Contents/Info.plist" 2>/dev/null)" = dev.bunsho.app ]; }
+# What tells an app in the way apart from bound.
+is_bound() { [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$1/Contents/Info.plist" 2>/dev/null)" = dev.bound.app ]; }
 
 if [ "$uninstall" = 1 ]; then
-  [ -d "$app" ] || die "bunsho is not installed in $destination."
-  is_bunsho "$app" || die "$app is not bunsho; nothing was removed."
+  [ -d "$app" ] || die "bound is not installed in $destination."
+  is_bound "$app" || die "$app is not bound; nothing was removed."
   rm -rf "$app"
-  printf 'Removed %s. Your books, and bunsho'"'"'s settings in ~/Library/Application Support/bunsho, were kept.\n' "$app"
+  printf 'Removed %s. Your books, and bound'"'"'s settings in ~/Library/Application Support/bound, were kept.\n' "$app"
   exit 0
 fi
 
@@ -56,9 +56,9 @@ version="${version#v}"
 awk -v version="$version" 'BEGIN {exit !(version ~ /^[0-9]+\.[0-9]+\.[0-9]+$/)}' \
   || die 'Version must be a release version such as 0.1.0 or v0.1.0.'
 base="$repo/releases/download/v$version"
-work="$(mktemp -d "${TMPDIR:-/tmp}/bunsho-install.XXXXXXXX")"
+work="$(mktemp -d "${TMPDIR:-/tmp}/bound-install.XXXXXXXX")"
 trap 'rm -rf "$work"' 0
-printf 'Downloading bunsho %s...\n' "$version"
+printf 'Downloading bound %s...\n' "$version"
 download "$base/$asset" --output "$work/$asset" || die "Could not download $asset $version."
 download "$base/SHA256SUMS" --output "$work/SHA256SUMS" || die "Could not download the checksums of $version."
 expected="$(awk -v name="$asset" '$2 == name || $2 == "*" name { print $1 }' "$work/SHA256SUMS")"
@@ -73,11 +73,11 @@ if ! awk -v top="$top" '!($0 == top || index($0, top "/") == 1) || /(^|\/)\.\.(\
   die 'Release archive contains an unsafe path.'
 fi
 
-if [ -e "$app" ] && ! is_bunsho "$app"; then die "$app is not bunsho; nothing was replaced."; fi
+if [ -e "$app" ] && ! is_bound "$app"; then die "$app is not bound; nothing was replaced."; fi
 mkdir -p "$destination" 2>/dev/null || die "Cannot create $destination."
 [ -w "$destination" ] || die "Cannot write to $destination. Run it as an administrator, or pass --dir ~/Applications."
 # Unpack beside the app, so putting it in place is a rename.
-staging="$(mktemp -d "$destination/.bunsho-install.XXXXXXXX")"
+staging="$(mktemp -d "$destination/.bound-install.XXXXXXXX")"
 trap 'rm -rf "$work" "${staging:-}"' 0
 tar -xzf "$work/$asset" -C "$staging"
 for file in $files; do
@@ -91,4 +91,4 @@ if ! mv "$staging/$top" "$app"; then
   if [ -e "$previous" ]; then mv "$previous" "$app"; fi
   die 'Could not replace the installed app; the previous version was kept.'
 fi
-printf 'Installed bunsho %s in %s\nOpen it from Finder or Spotlight. bunsho updates itself from then on.\n' "$version" "$app"
+printf 'Installed bound %s in %s\nOpen it from Finder or Spotlight. bound updates itself from then on.\n' "$version" "$app"

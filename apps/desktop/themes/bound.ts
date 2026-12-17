@@ -1,5 +1,5 @@
 /**
- * bunsho's theme: shadcn Vega (shadcn's default style, `themes/shadcn.ts`) in T3 Code's neutral greys, in both
+ * bound's theme: shadcn Vega (shadcn's default style, `themes/shadcn.ts`) in T3 Code's neutral greys, in both
  * appearances, as the design's visual rules set them. `theme.json` holds the same colours and the rest of the rules
  * (the serif, the type sizes, the column and bar sizes) as tokens the interface's classes name; this file is what the
  * components read at run time.
@@ -12,9 +12,9 @@ const elevation = (sm: string, md: string, lg: string) => ({ sm, md, lg, xl: lg,
 // The board's state table: one grey at rising strength, hover 4% < current 7% < press 10%.
 const wash = (alpha: number) => ({ color: "foreground", alpha }) as const;
 
-export const bunsho = defineTheme({
-  id: "bunsho",
-  label: "bunsho (Vega, T3 Code greys)",
+export const bound = defineTheme({
+  id: "bound",
+  label: "bound (Vega, T3 Code greys)",
   extends: shadcn.spec,
   tokens: {
     font: { sans: '-apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif' },
@@ -103,4 +103,4 @@ export const bunsho = defineTheme({
   },
 });
 
-export default bunsho;
+export default bound;

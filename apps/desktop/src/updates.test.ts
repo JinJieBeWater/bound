@@ -81,7 +81,7 @@ test("a found update downloads, waits to install on quit, and 现在重启 saves
 
   expect(updates.state()).toEqual({ kind: "ready", version: "0.2.0", onQuit: true });
   expect(feed.calls).toEqual(["installOnQuit"]);
-  expect(texts(feed.said)).toEqual(["正在下载 0.2.0…", "正在下载 0.2.0…", "新版本 0.2.0 已下载，退出 bunsho 时更新"]);
+  expect(texts(feed.said)).toEqual(["正在下载 0.2.0…", "正在下载 0.2.0…", "新版本 0.2.0 已下载，退出 bound 时更新"]);
   expect(feed.said[2]?.action?.label).toBe("现在重启");
 
   feed.said[2]?.action?.run();
@@ -98,7 +98,7 @@ test("a background check finds an update without a word until it is ready", asyn
   await Promise.resolve();
   feed.finishDownload();
   await checking;
-  expect(texts(feed.said)).toEqual(["新版本 0.2.0 已下载，退出 bunsho 时更新"]);
+  expect(texts(feed.said)).toEqual(["新版本 0.2.0 已下载，退出 bound 时更新"]);
 });
 
 test("an update restart that fails leaves the app as it was", async () => {
@@ -116,7 +116,7 @@ test("an update restart that fails leaves the app as it was", async () => {
   await checking;
   await updates.restart();
   expect(feed.calls).toEqual(["installOnQuit", "prepare", "recover"]);
-  expect(texts(feed.said).at(-1)).toBe("没能更新，退出 bunsho 时再试");
+  expect(texts(feed.said).at(-1)).toBe("没能更新，退出 bound 时再试");
 });
 
 test("an update this copy cannot install itself is offered as a download, and a development run checks nothing", async () => {

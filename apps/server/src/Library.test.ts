@@ -33,7 +33,7 @@ describe("Library", () => {
   it.effect("creates a book file with its id and title, and opens it", () =>
     Effect.gen(function* () {
       const library = yield* Library;
-      const file = `${yield* tempDir}/夜行.bunsho`;
+      const file = `${yield* tempDir}/夜行.bound`;
 
       const opened = yield* library.create({ path: file, title: "夜行" });
 
@@ -48,7 +48,7 @@ describe("Library", () => {
   it.effect("refuses to create a book over an existing file", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
-      const file = `${yield* tempDir}/稿.bunsho`;
+      const file = `${yield* tempDir}/稿.bound`;
       yield* fs.writeFileString(file, "旧稿");
       const error = yield* Effect.flip((yield* Library).create({ path: file, title: "x" }));
       expect(error._tag).toBe("BookExists");
@@ -68,12 +68,12 @@ describe("Library", () => {
       other.close();
       const before = yield* fs.readFile(`${dir}/别的.sqlite`);
 
-      for (const file of [`${dir}/稿.txt`, `${dir}/别的.sqlite`, `${dir}/没有.bunsho`]) {
+      for (const file of [`${dir}/稿.txt`, `${dir}/别的.sqlite`, `${dir}/没有.bound`]) {
         expect((yield* Effect.flip(library.open(file)))._tag).toBe("NotABook");
       }
       expect(yield* fs.readFileString(`${dir}/稿.txt`)).toBe("旧稿");
       expect(yield* fs.readFile(`${dir}/别的.sqlite`)).toEqual(before);
-      expect(yield* fs.exists(`${dir}/没有.bunsho`)).toBe(false);
+      expect(yield* fs.exists(`${dir}/没有.bound`)).toBe(false);
       expect((yield* Effect.flip(library.use(Book)))._tag).toBe("NoBookOpen");
       expect(yield* library.recent()).toEqual([]);
     }).pipe(Effect.provide(TestLayer), Effect.scoped),
@@ -83,7 +83,7 @@ describe("Library", () => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const library = yield* Library;
-      const file = `${yield* tempDir}/锁.bunsho`;
+      const file = `${yield* tempDir}/锁.bound`;
       yield* library.create({ path: file, title: "锁" });
       yield* library.close();
       yield* fs.chmod(file, 0o000);
@@ -94,7 +94,7 @@ describe("Library", () => {
   it.effect("holds the book's file while it is open: no second server can read or write it", () =>
     Effect.gen(function* () {
       const library = yield* Library;
-      const file = `${yield* tempDir}/夜行.bunsho`;
+      const file = `${yield* tempDir}/夜行.bound`;
       yield* library.create({ path: file, title: "夜行" });
 
       const second = yield* Effect.flip(Effect.scoped(Layer.build(BookDb.layer(file))));
@@ -113,13 +113,13 @@ describe("Library", () => {
     Effect.gen(function* () {
       const library = yield* Library;
       const dir = yield* tempDir;
-      const first = yield* library.create({ path: `${dir}/一.bunsho`, title: "一" });
-      expect(yield* library.open(`${dir}/一.bunsho`)).toEqual(first);
-      yield* library.create({ path: `${dir}/二.bunsho`, title: "二" });
-      expect((yield* library.use(Book)).file).toBe(`${dir}/二.bunsho`);
-      expect((yield* Effect.promise(() => readElsewhere(`${dir}/一.bunsho`))).code).toBe(0);
-      expect((yield* Effect.flip(library.open(`${dir}/没有.bunsho`)))._tag).toBe("NotABook");
-      expect((yield* library.use(Book)).file).toBe(`${dir}/二.bunsho`);
+      const first = yield* library.create({ path: `${dir}/一.bound`, title: "一" });
+      expect(yield* library.open(`${dir}/一.bound`)).toEqual(first);
+      yield* library.create({ path: `${dir}/二.bound`, title: "二" });
+      expect((yield* library.use(Book)).file).toBe(`${dir}/二.bound`);
+      expect((yield* Effect.promise(() => readElsewhere(`${dir}/一.bound`))).code).toBe(0);
+      expect((yield* Effect.flip(library.open(`${dir}/没有.bound`)))._tag).toBe("NotABook");
+      expect((yield* library.use(Book)).file).toBe(`${dir}/二.bound`);
     }).pipe(Effect.provide(TestLayer), Effect.scoped),
   );
 
@@ -128,18 +128,18 @@ describe("Library", () => {
       const fs = yield* FileSystem.FileSystem;
       const library = yield* Library;
       const dir = yield* tempDir;
-      yield* library.create({ path: `${dir}/一.bunsho`, title: "一" });
+      yield* library.create({ path: `${dir}/一.bound`, title: "一" });
       yield* TestClock.adjust("1 minute");
-      yield* library.create({ path: `${dir}/二.bunsho`, title: "二" });
+      yield* library.create({ path: `${dir}/二.bound`, title: "二" });
       yield* library.close();
-      yield* fs.rename(`${dir}/一.bunsho`, `${dir}/挪走.bunsho`);
+      yield* fs.rename(`${dir}/一.bound`, `${dir}/挪走.bound`);
 
       const recent = yield* library.recent();
       expect(recent.map((b) => [b.title, b.missing])).toEqual([
         ["二", false],
         ["一", true],
       ]);
-      yield* library.forget(`${dir}/一.bunsho`);
+      yield* library.forget(`${dir}/一.bound`);
       expect((yield* library.recent()).map((b) => b.title)).toEqual(["二"]);
     }).pipe(Effect.provide(TestLayer), Effect.scoped),
   );
@@ -147,7 +147,7 @@ describe("Library", () => {
   it.effect("a new book comes with one untitled volume holding its first chapter", () =>
     Effect.gen(function* () {
       const library = yield* Library;
-      yield* library.create({ path: `${yield* tempDir}/夜行.bunsho`, title: "夜行" });
+      yield* library.create({ path: `${yield* tempDir}/夜行.bound`, title: "夜行" });
       const plan = yield* library.use(Effect.flatMap(Plan, (p) => p.get()));
       expect(plan.volumes.map((v) => [v.title, v.chapters.map((c) => [c.number, c.title])])).toEqual([["", [[1, ""]]]]);
     }).pipe(Effect.provide(TestLayer), Effect.scoped),
@@ -156,7 +156,7 @@ describe("Library", () => {
   it.effect("renames the open book, in the book and on the shelf", () =>
     Effect.gen(function* () {
       const library = yield* Library;
-      const path = `${yield* tempDir}/夜行.bunsho`;
+      const path = `${yield* tempDir}/夜行.bound`;
       yield* library.create({ path, title: "夜行" });
       yield* library.rename({ title: "夜雨行" });
       expect((yield* library.use(Effect.flatMap(Plan, (p) => p.get()))).title).toBe("夜雨行");
@@ -167,31 +167,31 @@ describe("Library", () => {
     }).pipe(Effect.provide(TestLayer), Effect.scoped),
   );
 
-  it.effect("puts new books in ~/Documents/bunsho/, numbered past files that exist, making the folder", () =>
+  it.effect("puts new books in ~/Documents/bound/, numbered past files that exist, making the folder", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const library = yield* Library;
       const home = yield* tempDir;
-      yield* fs.makeDirectory(`${home}/Documents/bunsho`, { recursive: true });
-      yield* fs.writeFileString(`${home}/Documents/bunsho/夜行.bunsho`, "");
+      yield* fs.makeDirectory(`${home}/Documents/bound`, { recursive: true });
+      yield* fs.writeFileString(`${home}/Documents/bound/夜行.bound`, "");
       const suggest = (title: string) =>
         library.suggestPath({ title }).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord({ HOME: home }))));
-      expect(yield* suggest("夜行")).toBe(`${home}/Documents/bunsho/夜行 2.bunsho`);
-      expect(yield* suggest("上/下")).toBe(`${home}/Documents/bunsho/上／下.bunsho`);
-      expect(yield* suggest(" ")).toBe(`${home}/Documents/bunsho/未命名.bunsho`);
-      // BUNSHO_BOOKS_DIR (the tests' throwaway folder) takes its place; a folder not there yet is made.
+      expect(yield* suggest("夜行")).toBe(`${home}/Documents/bound/夜行 2.bound`);
+      expect(yield* suggest("上/下")).toBe(`${home}/Documents/bound/上／下.bound`);
+      expect(yield* suggest(" ")).toBe(`${home}/Documents/bound/未命名.bound`);
+      // BOUND_BOOKS_DIR (the tests' throwaway folder) takes its place; a folder not there yet is made.
       const elsewhere = `${yield* tempDir}/书`;
       const suggestIn = library.suggestPath({ title: "夜行" }).pipe(
-        Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord({ HOME: home, BUNSHO_BOOKS_DIR: elsewhere }))),
+        Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord({ HOME: home, BOUND_BOOKS_DIR: elsewhere }))),
       );
       const file = yield* suggestIn;
-      expect(file).toBe(`${elsewhere}/夜行.bunsho`);
+      expect(file).toBe(`${elsewhere}/夜行.bound`);
       yield* library.create({ path: file, title: "夜行" });
       expect(yield* fs.exists(file)).toBe(true);
       // The folder the writer chose in 设置 comes before either.
       const chosen = `${yield* tempDir}/连载`;
       yield* (yield* Preferences).set({ booksDir: chosen });
-      expect(yield* suggestIn).toBe(`${chosen}/夜行.bunsho`);
+      expect(yield* suggestIn).toBe(`${chosen}/夜行.bound`);
     }).pipe(Effect.provide(TestLayer), Effect.scoped),
   );
 });

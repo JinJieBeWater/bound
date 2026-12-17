@@ -1,12 +1,12 @@
 import * as Schema from "effect/Schema";
 
-/** The file is not a bunsho book (missing, not SQLite, or without a book's tables); nothing was written to it. */
+/** The file is not a bound book (missing, not SQLite, or without a book's tables); nothing was written to it. */
 export class NotABook extends Schema.TaggedError<NotABook>()("NotABook", {
   path: Schema.String,
   reason: Schema.String,
 }) {}
 
-/** Another bunsho server has this book open. */
+/** Another bound server has this book open. */
 export class BookInUse extends Schema.TaggedError<BookInUse>()("BookInUse", { path: Schema.String }) {}
 
 /** A new book needs a path where no file exists yet. */

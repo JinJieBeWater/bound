@@ -1,8 +1,8 @@
 # Publishes a tag `vX.Y.Z` (made by scripts/release.sh) as a GitHub release: the macOS app for Apple silicon, signed
-# with the bunsho Local Signing certificate (its designated requirement stays the same across updates), and the updater's signed manifest. Installed apps check releases/latest/download/latest.json.
+# with the bound Local Signing certificate (its designated requirement stays the same across updates), and the updater's signed manifest. Installed apps check releases/latest/download/latest.json.
 #
-# - `bunsho-<version>-macos-aarch64.tar.gz`: the updater's archive, named with its version (update-manifest)
-# - `bunsho-macos-aarch64.tar.gz`: the same, under a name `releases/latest/download/` always resolves (install.sh)
+# - `bound-<version>-macos-aarch64.tar.gz`: the updater's archive, named with its version (update-manifest)
+# - `bound-macos-aarch64.tar.gz`: the same, under a name `releases/latest/download/` always resolves (install.sh)
 name: Release
 on:
   push:
@@ -23,7 +23,7 @@ jobs:
       # nsh builds the app's Rust crates (nsh-icon).
       - uses: dtolnay/rust-toolchain@stable
 
-      # bunsho-server compiles with --aot --trim, which Bun has only in canary for now.
+      # bound-server compiles with --aot --trim, which Bun has only in canary for now.
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: canary
@@ -46,43 +46,43 @@ jobs:
 
       - name: Package
         env:
-          BUNSHO_SIGN_P12: ${{ secrets.BUNSHO_SIGN_P12 }}
-          BUNSHO_SIGN_PASSWORD: ${{ secrets.BUNSHO_SIGN_PASSWORD }}
+          BOUND_SIGN_P12: ${{ secrets.BOUND_SIGN_P12 }}
+          BOUND_SIGN_PASSWORD: ${{ secrets.BOUND_SIGN_PASSWORD }}
         run: |
-          printf '%s' "$BUNSHO_SIGN_P12" | base64 -d > "$RUNNER_TEMP/signing.p12"
+          printf '%s' "$BOUND_SIGN_P12" | base64 -d > "$RUNNER_TEMP/signing.p12"
           . scripts/signing.sh
-          signing_setup "$RUNNER_TEMP/signing.p12" "$BUNSHO_SIGN_PASSWORD"
+          signing_setup "$RUNNER_TEMP/signing.p12" "$BOUND_SIGN_PASSWORD"
           bun run --cwd apps/desktop build
-          signing_verify apps/desktop/.nsh/out/bunsho.app
+          signing_verify apps/desktop/.nsh/out/bound.app
 
       - name: Remove the signing keychain
         if: always()
         run: |
           # signing_setup ran in the Package step's shell, so find its keychain by name.
-          for kc in "${TMPDIR:-/tmp}"/bunsho-signing-*.keychain-db; do
+          for kc in "${TMPDIR:-/tmp}"/bound-signing-*.keychain-db; do
             [ -e "$kc" ] && security delete-keychain "$kc" || true
           done
           rm -f "$RUNNER_TEMP/signing.p12"
 
       - name: Update manifest and checksums
         env:
-          BUNSHO_UPDATE_KEY: ${{ secrets.BUNSHO_UPDATE_KEY }}
+          BOUND_UPDATE_KEY: ${{ secrets.BOUND_UPDATE_KEY }}
         run: |
           version="${GITHUB_REF_NAME#v}"
-          archive="bunsho-$version-macos-aarch64.tar.gz"
+          archive="bound-$version-macos-aarch64.tar.gz"
           mkdir dist
           cp "apps/desktop/.nsh/out/$archive" dist/
-          cp "apps/desktop/.nsh/out/$archive" dist/bunsho-macos-aarch64.tar.gz
+          cp "apps/desktop/.nsh/out/$archive" dist/bound-macos-aarch64.tar.gz
           key="$RUNNER_TEMP/update.secret"
-          printf '%s' "$BUNSHO_UPDATE_KEY" > "$key"
+          printf '%s' "$BOUND_UPDATE_KEY" > "$key"
           nsh update-manifest "dist/$archive" --entry apps/desktop --key "$key" \
             --base-url "https://github.com/${{ github.repository }}/releases/download/$GITHUB_REF_NAME" -o dist
           rm -f "$key"
           # What install.sh checks its download against.
-          (cd dist && shasum -a 256 bunsho-*.tar.gz > SHA256SUMS && cat SHA256SUMS)
+          (cd dist && shasum -a 256 bound-*.tar.gz > SHA256SUMS && cat SHA256SUMS)
           ls -l dist
 
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --title "bunsho ${GITHUB_REF_NAME#v}" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "bound ${GITHUB_REF_NAME#v}" --generate-notes

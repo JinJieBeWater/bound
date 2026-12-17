@@ -10,15 +10,15 @@ import { HttpServer } from "effect/http";
 import { RpcClient, RpcSerialization } from "effect/rpc";
 import * as Socket from "effect/socket/Socket";
 import { BunHttpServer, BunServices } from "@effect/platform-bun";
-import { BunshoRpcs } from "@bunsho/contracts";
+import { BoundRpcs } from "@bound/contracts";
 import { announce, PROTOCOLS, Registrations } from "./Mcp.ts";
 import { RpcRoute } from "./Rpc.ts";
 
-/** A server in this process that announced itself in a temp data folder, a client of it, and an MCP client of `bunsho mcp`'s tools. */
+/** A server in this process that announced itself in a temp data folder, a client of it, and an MCP client of `bound mcp`'s tools. */
 const setup = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
-  const dataDir = yield* fs.makeTempDirectoryScoped({ prefix: "bunsho-home-" });
-  const root = yield* fs.makeTempDirectoryScoped({ prefix: "bunsho-book-" });
+  const dataDir = yield* fs.makeTempDirectoryScoped({ prefix: "bound-home-" });
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "bound-book-" });
   const server = yield* Layer.build(
     RpcRoute({ dataDir, token: "t" }).pipe(Layer.provideMerge(BunHttpServer.layer({ port: 0, hostname: "127.0.0.1" }))),
   );
@@ -32,7 +32,7 @@ const setup = Effect.gen(function* () {
       Layer.provide(RpcSerialization.layerJson),
     ),
   );
-  const client = yield* RpcClient.make(BunshoRpcs).pipe(Effect.provide(protocol));
+  const client = yield* RpcClient.make(BoundRpcs).pipe(Effect.provide(protocol));
   const mcp = yield* McpTest.makeClient(Registrations(dataDir), { protocols: PROTOCOLS });
   const call = (name: string, args: Record<string, unknown> = {}) =>
     Effect.map(mcp.callTool({ name, arguments: args }), (result) => {
@@ -50,11 +50,11 @@ const setup = Effect.gen(function* () {
   return { client, call, root, dataDir };
 });
 
-describe("bunsho mcp", () => {
+describe("bound mcp", () => {
   it.live("every tool works on the open book, and none writes the book; the draft reaches the writer", () =>
     Effect.gen(function* () {
       const { client, call, root } = yield* setup;
-      yield* client.CreateBook({ path: `${root}/夜行.bunsho`, title: "夜行" });
+      yield* client.CreateBook({ path: `${root}/夜行.bound`, title: "夜行" });
       const volume = yield* client.CreateVolume({ title: "卷一" });
       const chapter = yield* client.CreateChapter({ volume });
       yield* client.ApplyChange({ doc: chapter, part: "text", base: "", text: "雨下得很急。\n" });
@@ -90,23 +90,23 @@ describe("bunsho mcp", () => {
     }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
   );
 
-  it.live("tells the agent when bunsho is not running or has no book open", () =>
+  it.live("tells the agent when bound is not running or has no book open", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const { call, dataDir } = yield* setup;
-      expect(yield* call("toc")).toEqual({ error: true, text: "bunsho has no book open; ask the writer to open one." });
+      expect(yield* call("toc")).toEqual({ error: true, text: "bound has no book open; ask the writer to open one." });
       const file = `${dataDir}/server.json`;
       yield* fs.writeFileString(file, JSON.stringify({ ...JSON.parse(yield* fs.readFileString(file)), pid: 2 ** 22 + 1 }));
-      expect(yield* call("toc")).toEqual({ error: true, text: "bunsho is not running; ask the writer to start it." });
+      expect(yield* call("toc")).toEqual({ error: true, text: "bound is not running; ask the writer to start it." });
       yield* fs.remove(file);
-      expect(yield* call("toc")).toEqual({ error: true, text: "bunsho is not running; ask the writer to start it." });
+      expect(yield* call("toc")).toEqual({ error: true, text: "bound is not running; ask the writer to start it." });
     }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
   );
 
   it.effect("gives up on a server file whose process does not answer", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
-      const dataDir = yield* fs.makeTempDirectoryScoped({ prefix: "bunsho-home-" });
+      const dataDir = yield* fs.makeTempDirectoryScoped({ prefix: "bound-home-" });
       // This process is alive but serves nothing on port 9.
       yield* fs.writeFileString(`${dataDir}/server.json`, JSON.stringify({ port: 9, token: "t", pid: process.pid }));
       const mcp = yield* McpTest.makeClient(Registrations(dataDir), { protocols: PROTOCOLS });
@@ -115,7 +115,7 @@ describe("bunsho mcp", () => {
       const { isError, content } = yield* Fiber.join(result);
       expect({ isError, content }).toEqual({
         isError: true,
-        content: [{ type: "text", text: JSON.stringify("bunsho did not answer; ask the writer whether it is running.") }],
+        content: [{ type: "text", text: JSON.stringify("bound did not answer; ask the writer whether it is running.") }],
       });
     }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
   );

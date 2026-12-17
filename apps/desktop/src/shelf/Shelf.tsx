@@ -1,4 +1,4 @@
-import type { RecentBook } from "@bunsho/contracts";
+import type { RecentBook } from "@bound/contracts";
 import { cleanup, effect, reduceMotion, resource, Scroll, signal, Text, token, untracked, View, type ViewRef } from "nsh";
 import { Button as Press } from "nsh/base";
 import { Menu, moveToTrash, revealPath } from "nsh/desktop";
@@ -91,7 +91,7 @@ function Cover(props: { book: RecentBook; onOpen: () => void; onTrash: () => voi
   );
 }
 
-/** The new-book dialog: only the title. The book goes to ~/Documents/bunsho/, numbered past a name taken. */
+/** The new-book dialog: only the title. The book goes to ~/Documents/bound/, numbered past a name taken. */
 function NewBook(props: { open: boolean; onClose: () => void; onCancel: () => void; onOpen: (path: string) => void }) {
   const title = signal("");
   const error = signal("");
@@ -150,14 +150,14 @@ function NewBook(props: { open: boolean; onClose: () => void; onCancel: () => vo
 const COVER = 176;
 const GAP = 48;
 
-const nameOf = (path: string) => (path.split("/").at(-1) ?? path).replace(/\.bunsho$/, "");
+const nameOf = (path: string) => (path.split("/").at(-1) ?? path).replace(/\.bound$/, "");
 const openFailure = (tag: string | undefined, title: string) =>
   tag === "NotABook"
-    ? `《${title}》不是 bunsho 的书`
+    ? `《${title}》不是 bound 的书`
     : tag === "BookInUse"
       ? `《${title}》正在别处打开`
       : tag === "FileFailed"
-        ? `读不了《${title}》：在 系统设置 › 隐私与安全性 › 文件和文件夹 里允许 bunsho`
+        ? `读不了《${title}》：在 系统设置 › 隐私与安全性 › 文件和文件夹 里允许 bound`
         : `打不开《${title}》，文件可能坏了`;
 
 /** The shelf: every book opened before, newest first, and 新建书 last. */
@@ -253,7 +253,7 @@ export function Shelf(props: ShelfProps) {
             <Empty>
               <EmptyHeader>
                 <EmptyTitle>开始写你的第一本书</EmptyTitle>
-                <EmptyDescription>每本书是一个独立的 .bunsho 文件，存在你自己的文件夹里，随时拷贝备份。</EmptyDescription>
+                <EmptyDescription>每本书是一个独立的 .bound 文件，存在你自己的文件夹里，随时拷贝备份。</EmptyDescription>
               </EmptyHeader>
               <EmptyContent class="items-center gap-6">
                 {newBook()}

@@ -1,4 +1,4 @@
-import type { OpenedBook } from "@bunsho/contracts";
+import type { OpenedBook } from "@bound/contracts";
 import { computed, effect, mount, openUrl, signal, Storage, Text, token, untracked, View } from "nsh";
 import { Application, focusedWindow, Menu, Window } from "nsh/desktop";
 import { ChevronDown, ChevronUp, Download, FilePlus, FolderOpen, History, Library, PanelLeft, Search, Settings as SettingsIcon, Trash2 } from "@/components/icons";
@@ -17,11 +17,11 @@ import { Settings, type SettingsPage } from "./src/settings/Settings.tsx";
 import { About } from "./src/settings/About.tsx";
 
 // The component overview is for whoever works on the app: only the dev run (bun, not the bundled server) offers it.
-const DEV = process.env.BUNSHO_SERVER_ENTRY !== undefined;
-const ISSUES = "https://github.com/JinJieBeWater/bunsho/issues";
+const DEV = process.env.BOUND_SERVER_ENTRY !== undefined;
+const ISSUES = "https://github.com/JinJieBeWater/bound/issues";
 // The book to open again after 现在重启 installed an update.
 const REOPEN = "reopen";
-// The book open when bunsho last quit, for 启动时打开 › 上次关闭时的书; closing its window forgets it.
+// The book open when bound last quit, for 启动时打开 › 上次关闭时的书; closing its window forgets it.
 const LAST = "last";
 
 /** The app: the shelf window, and the window of the one open book. */
@@ -133,7 +133,7 @@ function App() {
     })
     .catch((error: unknown) => {
       console.error("服务启动失败", error);
-      failure.set("bunsho 没能启动，重新打开试试。");
+      failure.set("bound 没能启动，重新打开试试。");
     });
   // Windows closing as the app quits are not the writer closing the book: it opens again next launch.
   let quitting = false;
@@ -195,18 +195,18 @@ function App() {
     const update = updateItem();
     Menu.setApplicationMenu([
       {
-        label: "bunsho",
+        label: "bound",
         submenu: [
-          { label: "关于 bunsho", onSelect: showAbout },
+          { label: "关于 bound", onSelect: showAbout },
           { label: update.label, onSelect: update.run },
           { type: "separator" },
           { label: "设置…", shortcut: "cmd+,", onSelect: () => showSettings() },
           { type: "separator" },
-          { role: "hide", label: "隐藏 bunsho" },
+          { role: "hide", label: "隐藏 bound" },
           { role: "hideOthers", label: "隐藏其他" },
           { role: "showAll", label: "全部显示" },
           { type: "separator" },
-          { role: "quit", label: "退出 bunsho" },
+          { role: "quit", label: "退出 bound" },
         ],
       },
       {
@@ -339,7 +339,7 @@ function App() {
       <If when={aboutOpen()}>
         <Window
           id="about"
-          title="关于 bunsho"
+          title="关于 bound"
           onOpenChange={(e) => aboutOpen.set(e.open)}
           defaultSize={{ width: 360, height: 320 }}
           resizable={false}

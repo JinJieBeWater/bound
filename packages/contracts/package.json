@@ -1,5 +1,5 @@
 {
-  "name": "@bunsho/contracts",
+  "name": "@bound/contracts",
   "private": true,
   "type": "module",
   "exports": {
@@ -12,7 +12,7 @@
     "effect": "catalog:"
   },
   "devDependencies": {
-    "@bunsho/config": "workspace:*",
+    "@bound/config": "workspace:*",
     "typescript": "catalog:"
   }
 }

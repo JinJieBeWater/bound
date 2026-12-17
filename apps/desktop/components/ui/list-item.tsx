@@ -1,4 +1,4 @@
-// bunsho: our own row, not a registry item. Every list in the app (目录, 设定, search results, ⌘K, 历史, 回收站) draws
+// bound: our own row, not a registry item. Every list in the app (目录, 设定, search results, ⌘K, 历史, 回收站) draws
 // its rows with it, so hover, press, current, the keyboard's ring and disabled look the same everywhere.
 import type { JSX, ViewRef } from "nsh";
 import { Text, token, View } from "nsh";

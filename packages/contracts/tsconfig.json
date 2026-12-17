@@ -1,5 +1,5 @@
 {
-  "extends": "@bunsho/config/tsconfig.base.json",
+  "extends": "@bound/config/tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
     "allowImportingTsExtensions": true,

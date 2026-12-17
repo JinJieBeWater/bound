@@ -1,4 +1,4 @@
-import type { LoreEntry, Plan, SearchHit } from "@bunsho/contracts";
+import type { LoreEntry, Plan, SearchHit } from "@bound/contracts";
 import { computed, effect, keymap, List, Overlay, signal, Text, token, View } from "nsh";
 import { type CommandItem } from "nsh/base";
 import { Button } from "@/components/ui/button";

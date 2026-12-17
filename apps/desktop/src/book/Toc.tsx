@@ -1,4 +1,4 @@
-import type { ChapterOutline, Plan, PlanChapter, PlanVolume } from "@bunsho/contracts";
+import type { ChapterOutline, Plan, PlanChapter, PlanVolume } from "@bound/contracts";
 import { computed, effect, List, type ListRef, signal, Text, token, untracked, View } from "nsh";
 import { Input } from "nsh/base";
 import { watch } from "../client.ts";

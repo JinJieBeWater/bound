@@ -1,4 +1,4 @@
-import { BunshoRpcs, DatabaseFailed, ServerFailure } from "@bunsho/contracts";
+import { BoundRpcs, DatabaseFailed, ServerFailure } from "@bound/contracts";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -49,7 +49,7 @@ const serveStream = <A, E, R>(stream: Stream.Stream<A, E, R>) =>
 
 /** Every rpc's handler; `dataDir` is the server's data folder, which `ServerInfo` tells the app. */
 export const RpcHandlers = (dataDir: string) =>
-  BunshoRpcs.toLayer(
+  BoundRpcs.toLayer(
     Effect.gen(function* () {
       const library = yield* Library;
       const preferences = yield* Preferences;
@@ -129,7 +129,7 @@ export const ServicesLayer = (dataDir: string) =>
 /** The rpc websocket route at `/rpc/<token>` with every handler; needs an `HttpServer`. */
 export const RpcRoute = (options: { dataDir: string; token: string }) =>
   HttpRouter.serve(
-    RpcServer.layerHttp({ group: BunshoRpcs, path: `/rpc/${options.token}`, protocol: "websocket" }).pipe(
+    RpcServer.layerHttp({ group: BoundRpcs, path: `/rpc/${options.token}`, protocol: "websocket" }).pipe(
       Layer.provide(RpcHandlers(options.dataDir)),
       Layer.provide(RpcSerialization.layerJson),
     ),

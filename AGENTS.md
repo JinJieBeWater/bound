@@ -1,12 +1,12 @@
-# bunsho
+# bound
 
-A macOS desktop editor for writing web serial novels, built for one writer. A book is one SQLite file; coding agents read it through `bunsho mcp` and propose edits in drafts that the writer accepts piece by piece. Design: [docs/artideck/specs/2026-12-13-bunsho-design.md](docs/artideck/specs/2026-12-13-bunsho-design.md), storage and drafts in [docs/artideck/specs/2026-12-15-book-sqlite-design.md](docs/artideck/specs/2026-12-15-book-sqlite-design.md).
+A macOS desktop editor for writing web serial novels, built for one writer. A book is one SQLite file; coding agents read it through `bound mcp` and propose edits in drafts that the writer accepts piece by piece. Design: [docs/artideck/specs/2026-12-13-bunsho-design.md](docs/artideck/specs/2026-12-13-bunsho-design.md), storage and drafts in [docs/artideck/specs/2026-12-15-book-sqlite-design.md](docs/artideck/specs/2026-12-15-book-sqlite-design.md).
 
 ## What we never compromise on
 
 ### A book is one file the writer owns
 
-A book is one `.bunsho` SQLite file, complete whenever no write is running (no `-wal` beside it), so copying it is a backup. What belongs to the app and not to one book lives in the root database `bunsho.sqlite` in the app's data folder, never in a book. The tables stay portable to Cloudflare Durable Objects: every query goes through Effect's `SqlClient`, transactions only through `sql.withTransaction`, and driver-specific settings stay in `BookDb.ts`.
+A book is one `.bound` SQLite file, complete whenever no write is running (no `-wal` beside it), so copying it is a backup. What belongs to the app and not to one book lives in the root database `bound.sqlite` in the app's data folder, never in a book. The tables stay portable to Cloudflare Durable Objects: every query goes through Effect's `SqlClient`, transactions only through `sql.withTransaction`, and driver-specific settings stay in `BookDb.ts`.
 
 ### The writer accepts every word
 
@@ -28,7 +28,7 @@ We need to be on the same page with terminology. When communicating, use this la
 - **we, us, and maintainers** mean the people building this project. These are who you are talking to now.
 - **user** means the person using what this project ships.
 
-- **book** is one novel's `.bunsho` file: volumes and chapters (ordered by integer position), lore entries (设定, filed under the writer's own category paths), and their texts.
+- **book** is one novel's `.bound` file: volumes and chapters (ordered by integer position), lore entries (设定, filed under the writer's own category paths), and their texts.
 - **text** is one part of one document, addressed as `{ doc, part }`: a chapter's `title`, `outline` and `text`, a volume's `title` and `outline`, a lore entry's `title` (its name) and `text`, and the book's `synopsis` (总纲) and `agent-notes` (what the writer tells agents).
 - **chapter number** is a chapter's place among the chapters that are not extras (番外, a flag on the chapter); it is computed, never stored. A volume holding only extras takes no volume number.
 - **outline** without a qualifier means a chapter outline (章纲).
@@ -41,7 +41,7 @@ We need to be on the same page with terminology. When communicating, use this la
 
 1. **Killing by pattern.** Never `pkill -f`, `pgrep | kill`, or `kill` a PID you found by matching a name, path, or worktree string. Your own agent process has this worktree's path in its argv, and this machine runs several other dev servers at once. Kill only a PID you captured at spawn, or the owner of your port after confirming its cwd is your worktree.
 
-2. **Writing to a real book.** Tests and spikes work on a copy of a book in a temp directory. A real book is a `.bunsho` file holding someone's manuscript.
+2. **Writing to a real book.** Tests and spikes work on a copy of a book in a temp directory. A real book is a `.bound` file holding someone's manuscript.
 3. **Upgrading pinned beta versions casually.** NSH 0.10, `effect` 4, and `vite-plus` are young; check NSH QuickJS compatibility before bumping any of them.
 
 ## Hit every surface
@@ -54,12 +54,12 @@ The most common defect is a change that works on the path you tested and is miss
 - **Reverse states.** If you added a way in, add the way out and the way to see it. Snooze needs unsnooze. Close needs reopen. A one-way door is a bug.
 - **Docs.** Check whether the change makes existing guidance inaccurate. Apply the [documentation rules](#documentation) before adding anything.
 
-Surfaces here: the NSH desktop app, the Effect server, and the agent tools of `bunsho mcp` (`Mcp.ts`). A change to what a book holds touches all three.
+Surfaces here: the NSH desktop app, the Effect server, and the agent tools of `bound mcp` (`Mcp.ts`). A change to what a book holds touches all three.
 
 ## Dev servers
 
 - The NSH CLI (`nsh` 0.10) is not on npm; it must be installed on the host.
-- `bun run --cwd apps/desktop dev` compiles the server into `apps/desktop/@bunsho/` (the app needs the file to bundle) and runs the app against `bun apps/server/src/main.ts`; the bundled server only runs in a packaged app. The desktop app's tests need a real host: `nsh test apps/desktop --target macos` with `BUNSHO_SERVER_ENTRY` (the path to `apps/server/src/main.ts`) and one throwaway folder as both `BUNSHO_DATA_DIR` and `BUNSHO_BOOKS_DIR` (where new books go, `~/Documents` otherwise).
+- `bun run --cwd apps/desktop dev` compiles the server into `apps/desktop/@bound/` (the app needs the file to bundle) and runs the app against `bun apps/server/src/main.ts`; the bundled server only runs in a packaged app. The desktop app's tests need a real host: `nsh test apps/desktop --target macos` with `BOUND_SERVER_ENTRY` (the path to `apps/server/src/main.ts`) and one throwaway folder as both `BOUND_DATA_DIR` and `BOUND_BOOKS_DIR` (where new books go, `~/Documents` otherwise).
 
 - Stop what you started, by the PID you tracked. See "Killing by pattern".
 - Run dev servers and builds from your own shell so they end with your session. Do not detach them with `systemd-run`, `nohup`, `setsid`, or `tmux` unless the user asks for one that outlives the session. Detached servers ran for weeks and filled RAM and swap.
@@ -89,7 +89,7 @@ An empty database is a bad test. Seed your sandbox with a copy of real data inst
 
 ## Releasing
 
-- `scripts/release.sh <version>` raises `apps/desktop/nsh.json`, checks, packages, and commits and tags `v<version>`; `scripts/release.sh publish <version>` pushes them, and CI (`.github/workflows/release.yml`) builds and publishes the GitHub release the app updates from. Releases are signed with the self-signed `bunsho Local Signing` certificate (`~/.config/bunsho/signing.p12` and `signing.password`, secrets `BUNSHO_SIGN_P12` and `BUNSHO_SIGN_PASSWORD` in CI, next to `BUNSHO_UPDATE_KEY`) so the designated requirement survives updates; never replace it casually, or macOS forgets every install's 文稿 grant. A local build signs ad hoc unless `BUNSHO_SIGN_IDENTITY` is set.
+- `scripts/release.sh <version>` raises `apps/desktop/nsh.json`, checks, packages, and commits and tags `v<version>`; `scripts/release.sh publish <version>` pushes them, and CI (`.github/workflows/release.yml`) builds and publishes the GitHub release the app updates from. Releases are signed with the self-signed `bound Local Signing` certificate (`~/.config/bound/signing.p12` and `signing.password`, secrets `BOUND_SIGN_P12` and `BOUND_SIGN_PASSWORD` in CI, next to `BOUND_UPDATE_KEY`) so the designated requirement survives updates; never replace it casually, or macOS forgets every install's 文稿 grant. A local build signs ad hoc unless `BOUND_SIGN_IDENTITY` is set.
 
 ## Pull requests
 
@@ -122,11 +122,11 @@ Most code changes do not need an internal documentation change. Agents can read 
 
 ## How it works
 
-The Effect 4 server (Bun, compiled to one binary) is the only process that writes a book; it holds the book file's lock while the book is open. The NSH desktop app spawns it at launch, stops it on quit, and talks to it with `effect/rpc` over a localhost WebSocket; schemas live in `packages/contracts`. Agents run `bunsho mcp` (the same binary with the `mcp` argument), an MCP server on stdio whose tools call the running server through the port and token it writes to `server.json` in the data folder. Diffs and three-way merges split text into sentences, because a whole paragraph is one line.
+The Effect 4 server (Bun, compiled to one binary) is the only process that writes a book; it holds the book file's lock while the book is open. The NSH desktop app spawns it at launch, stops it on quit, and talks to it with `effect/rpc` over a localhost WebSocket; schemas live in `packages/contracts`. Agents run `bound mcp` (the same binary with the `mcp` argument), an MCP server on stdio whose tools call the running server through the port and token it writes to `server.json` in the data folder. Diffs and three-way merges split text into sentences, because a whole paragraph is one line.
 
 ## Where code lives
 
-- `apps/desktop` - NSH (TSX on QuickJS). No `Intl`, no file watching, no listening sockets: anything that needs them belongs in the server. The screens follow [docs/artideck/specs/2026-12-15-desktop-ui-design.md](docs/artideck/specs/2026-12-15-desktop-ui-design.md). `components/ui/` and `lib/ui/` are [shadcn-nsh](https://shadcn-nsh.aning.dev/)'s NSH 0.10 line from its `main`, at the commit `nsh-ui.json`'s registry pins (no npm release has it yet; the 0.20.0 CLI installs from it), copied in with `bunx shadcn-nsh@0.20.0 add <name>` and ours to change; the theme is `themes/bunsho.ts` (T3 Code's colors over shadcn's, the build-time preset in `lib/ui/preset.ts`) with the same values in `theme.json`. Mark a change to a copied file with a `bunsho:` comment, and check `shadcn-nsh diff` before `add --overwrite`. To move to a newer registry commit, `add` every item from the old and the new commit into two scratch apps and three-way merge (`git merge-file`) those into ours: the registry's JSON has its imports before the CLI rewrites them. The macOS menu bar and context menus are native (`nsh/desktop` `Menu`), so a command lives in both the menu and ⌘K's command list in `App.tsx`. Native inputs draw above views, so anything that must cover one (a toast, a dialog) goes in an `Overlay`. A save that waits for a pause in typing goes through `TextSync` or `debounced` (`src/book/textSync.ts`): `finishSaves` runs them before another book opens, the book closes or the app quits, and a timer of its own would be lost.
+- `apps/desktop` - NSH (TSX on QuickJS). No `Intl`, no file watching, no listening sockets: anything that needs them belongs in the server. The screens follow [docs/artideck/specs/2026-12-15-desktop-ui-design.md](docs/artideck/specs/2026-12-15-desktop-ui-design.md). `components/ui/` and `lib/ui/` are [shadcn-nsh](https://shadcn-nsh.aning.dev/)'s NSH 0.10 line from its `main`, at the commit `nsh-ui.json`'s registry pins (no npm release has it yet; the 0.20.0 CLI installs from it), copied in with `bunx shadcn-nsh@0.20.0 add <name>` and ours to change; the theme is `themes/bound.ts` (T3 Code's colors over shadcn's, the build-time preset in `lib/ui/preset.ts`) with the same values in `theme.json`. Mark a change to a copied file with a `bound:` comment, and check `shadcn-nsh diff` before `add --overwrite`. To move to a newer registry commit, `add` every item from the old and the new commit into two scratch apps and three-way merge (`git merge-file`) those into ours: the registry's JSON has its imports before the CLI rewrites them. The macOS menu bar and context menus are native (`nsh/desktop` `Menu`), so a command lives in both the menu and ⌘K's command list in `App.tsx`. Native inputs draw above views, so anything that must cover one (a toast, a dialog) goes in an `Overlay`. A save that waits for a pause in typing goes through `TextSync` or `debounced` (`src/book/textSync.ts`): `finishSaves` runs them before another book opens, the book closes or the app quits, and a timer of its own would be lost.
 - NSH's official guides rule the desktop app: the `nsh` skill (Coding Guides) for its code, `nsh-design-guides` for any screen. Where our design doc or a web shadcn habit disagrees with them, follow the guide and fix the doc. The skills sit in `.agents/skills/`, locked in `skills-lock.json` to the NSH release we build with; when NSH moves, add them again from the new tag (`bunx skills add https://github.com/longbridge/nsh/tree/<tag>/skills -p -a claude-code codex --skill '*'`).
 - The desktop tests drive a real app (`App.test.tsx`). After `chooseMenuItem` the window swallows the next press while it becomes key again, so the tests press `id:tab-toc` first, except when the menu opens a dialog: that press would land outside it and close it.
 - `apps/server` - the Effect services; `Rpc.ts` maps each rpc to one service method and turns database failures into contract errors. Services that work on a book belong in `BookLayer` (`Library.ts`): built when the book opens, released in reverse when it closes, so the closing backup is made before the file is let go. The book's tables are the one migration in `BookDb.ts`; with no real users yet, change it in place. Every row read from a book is decoded with Schema (`SqlSchema` through `Rows.ts`), never cast: a book file can be damaged or edited outside the app. Time comes from `DateTime` in the writer's local zone, settings from `Config`. Tests make books in temp folders (`BookTestLayer`).

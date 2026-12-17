@@ -71,7 +71,7 @@ export function createUpdates(api: Updater, hooks: UpdateHooks) {
   const checked = signal<Date | undefined>(undefined);
   const say = (text: string, action?: UpdateNotice["action"]) => hooks.notify({ text, action });
   const restartAction = { label: "现在重启", run: () => void restart() };
-  const readyText = (version: string, onQuit: boolean) => `新版本 ${version} 已下载${onQuit ? "，退出 bunsho 时更新" : ""}`;
+  const readyText = (version: string, onQuit: boolean) => `新版本 ${version} 已下载${onQuit ? "，退出 bound 时更新" : ""}`;
   let checking = false;
 
   async function check(asked: boolean) {
@@ -86,7 +86,7 @@ export function createUpdates(api: Updater, hooks: UpdateHooks) {
       checked.set(new Date());
       if (found === null) return asked && say(`已是最新版本 ${api.version()}`);
       if (!found.canInstall) {
-        console.log(`新版本 ${found.version} 没法自动安装：这份 bunsho 所在的位置不能写`);
+        console.log(`新版本 ${found.version} 没法自动安装：这份 bound 所在的位置不能写`);
         return asked && say(`新版本 ${found.version} 没法自动安装`, { label: "下载", run: () => void openUrl(found.url) });
       }
       state.set({ kind: "downloading", version: found.version });
@@ -114,7 +114,7 @@ export function createUpdates(api: Updater, hooks: UpdateHooks) {
     } catch (error) {
       console.error("没能装上更新", error);
       hooks.recover();
-      say("没能更新，退出 bunsho 时再试");
+      say("没能更新，退出 bound 时再试");
     }
   }
 

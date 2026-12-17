@@ -1,4 +1,4 @@
-# bunsho desktop: design standards
+# bound desktop: design standards
 
 The rules every screen of the desktop app follows, for people and coding agents alike. They come from NSH's Design Guides (`.agents/skills/nsh-design-guides`). The screens themselves are designed in the desktop UI document (`.artideck/artifacts/document/desktop-ui`, read with `adeck get --artifact document/desktop-ui --project-dir . --detail`). The rules board is page 5 of the `bunsho-design-system` artboard, and its token values live in `pages/style/style.css`. That document also holds **each screen's motion inventory** (section 「动效清单」): write the inventory for a screen before its code, and check it line by line in the running app before calling the work done.
 
@@ -14,7 +14,7 @@ Where this file and the document disagree, the document wins, and this file gets
 
 ## Tokens
 
-Every colour, size, radius and duration is a token. Presentation code never holds a literal. The tokens live in `theme.json` for classes, and in `themes/bunsho.ts` for the values components read at run time. The names follow the guide's semantic roles. Names outside the role table are `fg3`, `hover`, `press`, `sel`, `ins`, `hl`, `cover` and the `sidebar-*` washes.
+Every colour, size, radius and duration is a token. Presentation code never holds a literal. The tokens live in `theme.json` for classes, and in `themes/bound.ts` for the values components read at run time. The names follow the guide's semantic roles. Names outside the role table are `fg3`, `hover`, `press`, `sel`, `ins`, `hl`, `cover` and the `sidebar-*` washes.
 
 | Role | Token | Use |
 |---|---|---|

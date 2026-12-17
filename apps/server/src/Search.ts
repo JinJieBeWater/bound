@@ -1,4 +1,4 @@
-import { SYNOPSIS, type SearchHit, TextPart } from "@bunsho/contracts";
+import { SYNOPSIS, type SearchHit, TextPart } from "@bound/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -63,6 +63,6 @@ const make = Effect.gen(function* () {
 });
 
 /** Full-text search over the book, scanning its texts. */
-export class Search extends Context.Service<Search, Effect.Success<typeof make>>()("bunsho/Search") {
+export class Search extends Context.Service<Search, Effect.Success<typeof make>>()("bound/Search") {
   static readonly layer = Layer.effect(Search, make);
 }

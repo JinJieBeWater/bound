@@ -1,4 +1,4 @@
-import type { LoreEntry } from "@bunsho/contracts";
+import type { LoreEntry } from "@bound/contracts";
 import { Scroll, signal, Text, View, token } from "nsh";
 import { Input } from "nsh/base";
 import { call } from "../client.ts";

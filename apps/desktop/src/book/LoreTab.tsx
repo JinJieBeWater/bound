@@ -1,4 +1,4 @@
-import type { LoreEntry } from "@bunsho/contracts";
+import type { LoreEntry } from "@bound/contracts";
 import { computed, Scroll, signal, token } from "nsh";
 import { ListItem } from "@/components/ui/list-item";
 import { ChevronRight, Plus } from "@/components/icons";

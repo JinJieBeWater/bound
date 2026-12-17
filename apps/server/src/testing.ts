@@ -12,7 +12,7 @@ import { Plan } from "./Plan.ts";
 import { ServicesLayer } from "./Rpc.ts";
 
 /** A fresh temp folder, removed when the scope closes. */
-export const tempDir = Effect.flatMap(Effect.service(FileSystem.FileSystem), (fs) => fs.makeTempDirectoryScoped({ prefix: "bunsho-test-" }));
+export const tempDir = Effect.flatMap(Effect.service(FileSystem.FileSystem), (fs) => fs.makeTempDirectoryScoped({ prefix: "bound-test-" }));
 
 /** The server's own services, over a fresh temp data folder; tests make their books in temp folders. */
 export const AppTestLayer = Effect.map(tempDir, ServicesLayer).pipe(Layer.unwrap, Layer.provideMerge(BunServices.layer));
@@ -22,7 +22,7 @@ export const BookTestLayer = Layer.effectContext(
   Effect.gen(function* () {
     const library = yield* Library;
     const root = yield* tempDir;
-    yield* library.create({ path: `${root}/夜行.bunsho`, title: "夜行" });
+    yield* library.create({ path: `${root}/夜行.bound`, title: "夜行" });
     // Tests build their own chapters: start from the new book's volume, without the chapter it comes with.
     yield* library.use(Effect.flatMap(SqlClient.SqlClient, (sql) => sql`DELETE FROM chapters`));
     // Close the book before its temp folder goes.

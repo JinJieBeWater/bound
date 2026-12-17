@@ -12,7 +12,7 @@ export const Preferences = Schema.Struct({
   autoUpdate: Schema.Boolean,
   installOnQuit: Schema.Boolean,
   booksDir: Schema.String,
-  /** What a launch opens: the book open when bunsho last quit, or the shelf. */
+  /** What a launch opens: the book open when bound last quit, or the shelf. */
   launch: Schema.Literals(["lastBook", "shelf"]),
   appearance: Schema.Literals(["system", "light", "dark"]),
   translucentSidebar: Schema.Boolean,

@@ -36,7 +36,7 @@ interface DialogTextLook {
 /** A card dialog's title: the title role at medium weight. */
 export function dialogTitle(): DialogTextLook {
   return lookClasses({
-    // bunsho: Vega's dialog title, the title role at medium weight.
+    // bound: Vega's dialog title, the title role at medium weight.
     fontSize: font.size("title"),
     lineHeight: font.lineHeight("title"),
     fontWeight: font.weight("label"),
@@ -47,7 +47,7 @@ export function dialogTitle(): DialogTextLook {
 /** A card dialog's text under its title: the body role in the muted colour. */
 export function dialogText(): DialogTextLook {
   return lookClasses({
-    // bunsho: the design's dialog text, 14 on 22 in the second grey.
+    // bound: the design's dialog text, 14 on 22 in the second grey.
     fontSize: font.size("label"),
     lineHeight: 22,
     color: token("muted-foreground"),
@@ -60,7 +60,7 @@ export function dialogText(): DialogTextLook {
  * it as the overlay's `backdropStyle`.
  */
 export function backdrop(): ViewStyle {
-  // bunsho: the scrim is theme.json's, lighter in the light appearance than in the dark.
+  // bound: the scrim is theme.json's, lighter in the light appearance than in the dark.
   return { backgroundColor: token("scrim") };
 }
 

@@ -1,4 +1,4 @@
-import { BookExists, BookInUse, FileFailed, NotABook } from "@bunsho/contracts";
+import { BookExists, BookInUse, FileFailed, NotABook } from "@bound/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -12,7 +12,7 @@ import { SqliteClient } from "@effect/sql-sqlite-bun";
 import * as Rows from "./Rows.ts";
 
 /** The open book: its file, and the id and title stored inside it. Every service built for one book reads it from here. */
-export class Book extends Context.Service<Book, { readonly file: string; readonly id: string; readonly title: string }>()("bunsho/Book") {}
+export class Book extends Context.Service<Book, { readonly file: string; readonly id: string; readonly title: string }>()("bound/Book") {}
 
 /** The book's tables. No real users yet: change this migration in place instead of adding another. */
 const migrations = Migrator.fromRecord({
@@ -161,7 +161,7 @@ export const layer = (file: string) =>
       const fs = yield* FileSystem.FileSystem;
       yield* readable(fs, file);
       const client = yield* connect(file, { create: false });
-      if (!(yield* isBook(client))) return yield* new NotABook({ path: file, reason: "不是 bunsho 的书" });
+      if (!(yield* isBook(client))) return yield* new NotABook({ path: file, reason: "不是 bound 的书" });
       yield* oneFile(client);
       yield* migrate.pipe(Effect.provideService(SqlClient.SqlClient, client));
       const meta = yield* readMeta(client);

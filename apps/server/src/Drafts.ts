@@ -10,7 +10,7 @@ import {
   type DocumentRef,
   NotInPlan,
   TextPart,
-} from "@bunsho/contracts";
+} from "@bound/contracts";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -321,6 +321,6 @@ const make = Effect.gen(function* () {
 });
 
 /** Agents' drafts, kept in the book: written through the agent tools, accepted into the book one change at a time. */
-export class Drafts extends Context.Service<Drafts, Effect.Success<typeof make>>()("bunsho/Drafts") {
+export class Drafts extends Context.Service<Drafts, Effect.Success<typeof make>>()("bound/Drafts") {
   static readonly layer = Layer.effect(Drafts, make);
 }

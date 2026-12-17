@@ -1,4 +1,4 @@
-import { AgentToc, BunshoRpcs, DocumentRef, DocumentTexts, DraftReview, SearchHit } from "@bunsho/contracts";
+import { AgentToc, BoundRpcs, DocumentRef, DocumentTexts, DraftReview, SearchHit } from "@bound/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -8,12 +8,12 @@ import { RpcClient, RpcSerialization } from "effect/rpc";
 import * as Socket from "effect/socket/Socket";
 import { BunStdio } from "@effect/platform-bun";
 
-/** Where a running server says how to reach it, for `bunsho mcp`. */
+/** Where a running server says how to reach it, for `bound mcp`. */
 export const serverFile = (dataDir: string) => `${dataDir}/server.json`;
 
 const ServerFile = Schema.fromJsonString(Schema.Struct({ port: Schema.Number, token: Schema.String, pid: Schema.Number }));
 
-/** No bunsho server is running for this data folder (no server file, or the process that wrote it is gone). */
+/** No bound server is running for this data folder (no server file, or the process that wrote it is gone). */
 class NotRunning extends Schema.TaggedError<NotRunning>()("NotRunning", {}) {}
 /** The server file names a live process, but nothing answered on its port. */
 class NoAnswer extends Schema.TaggedError<NoAnswer>()("NoAnswer", {}) {}
@@ -32,7 +32,7 @@ export const announce = (dataDir: string, server: { port: number; token: string 
     );
   });
 
-const INSTRUCTIONS = `bunsho is the writer's novel editor. Through these tools you read the book open in it and propose changes in drafts; nothing you do changes the book until the writer accepts it, change by change.
+const INSTRUCTIONS = `bound is the writer's novel editor. Through these tools you read the book open in it and propose changes in drafts; nothing you do changes the book until the writer accepts it, change by change.
 
 Start with \`toc\`: the volumes and chapters (by id, with numbers and titles), the lore entries, and the writer's notes for agents. Follow those notes. Read texts with \`read\`; find words with \`search\`. Texts are plain text, one paragraph per line.
 
@@ -90,11 +90,11 @@ const describe = (error: unknown): string => {
   const tagged = error as { _tag?: string; message?: string };
   switch (tagged._tag) {
     case "NotRunning":
-      return "bunsho is not running; ask the writer to start it.";
+      return "bound is not running; ask the writer to start it.";
     case "NoAnswer":
-      return "bunsho did not answer; ask the writer whether it is running.";
+      return "bound did not answer; ask the writer whether it is running.";
     case "NoBookOpen":
-      return "bunsho has no book open; ask the writer to open one.";
+      return "bound has no book open; ask the writer to open one.";
     case "EditNotApplicable":
       return `The edit does not apply: ${(error as { reason: string }).reason}`;
     case "DraftSubmitted":
@@ -106,10 +106,10 @@ const describe = (error: unknown): string => {
   }
 };
 
-const makeClient = RpcClient.make(BunshoRpcs);
+const makeClient = RpcClient.make(BoundRpcs);
 type Client = Effect.Success<typeof makeClient>;
 
-/** Runs `use` with a client of the bunsho server running for `dataDir`. */
+/** Runs `use` with a client of the bound server running for `dataDir`. */
 const withServer = <A, E>(dataDir: string, use: (client: Client) => Effect.Effect<A, E>) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -155,13 +155,13 @@ export const ToolHandlers = (dataDir: string) =>
 
 export const PROTOCOLS = [McpProtocol.v2025_11_25, McpProtocol.v2025_06_18, McpProtocol.v2025_03_26, McpProtocol.v2024_11_05] as const;
 
-/** The registrations of `bunsho mcp`: the tools, over the server running for `dataDir`. */
+/** The registrations of `bound mcp`: the tools, over the server running for `dataDir`. */
 export const Registrations = (dataDir: string) => McpServer.toolkit(Tools).pipe(Layer.provide(ToolHandlers(dataDir)));
 
-/** `bunsho mcp`: an MCP server on stdin and stdout for coding agents. */
+/** `bound mcp`: an MCP server on stdin and stdout for coding agents. */
 export const McpMain = (dataDir: string, version: string) =>
   McpServer.layerStdio({
-    name: "bunsho",
+    name: "bound",
     version,
     instructions: INSTRUCTIONS,
     protocols: PROTOCOLS,

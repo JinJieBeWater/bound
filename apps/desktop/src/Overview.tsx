@@ -115,7 +115,7 @@ export function Overview() {
             <Field>
               <FieldLabel>书名</FieldLabel>
               <Input placeholder="书名" />
-              <FieldDescription>放在「文稿」的 bunsho 文件夹里。</FieldDescription>
+              <FieldDescription>放在「文稿」的 bound 文件夹里。</FieldDescription>
             </Field>
             <Field invalid>
               <FieldLabel>书名</FieldLabel>
@@ -184,7 +184,7 @@ export function Overview() {
               <AlertDialogContent>
                 <AlertDialogHeader>
                   <AlertDialogTitle>永久删除这本书？</AlertDialogTitle>
-                  <AlertDialogDescription>只在总览页演示：bunsho 的删除都能撤销，不弹确认。</AlertDialogDescription>
+                  <AlertDialogDescription>只在总览页演示：bound 的删除都能撤销，不弹确认。</AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                   <AlertDialogCancel>取消</AlertDialogCancel>

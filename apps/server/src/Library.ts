@@ -1,4 +1,4 @@
-import { FileFailed, NoBookOpen, NotABook, type OpenedBook } from "@bunsho/contracts";
+import { FileFailed, NoBookOpen, NotABook, type OpenedBook } from "@bound/contracts";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -67,22 +67,22 @@ const make = Effect.gen(function* () {
   });
 
   /**
-   * A backup opens as a copy beside its book (`夜行 恢复 <time>.bunsho`): the book's next backups rotate the
+   * A backup opens as a copy beside its book (`夜行 恢复 <time>.bound`): the book's next backups rotate the
    * old ones away, and the writer goes on writing in what they opened.
    */
   const restoreCopy = Effect.fnUntraced(function* (file: string) {
     const backups = path.dirname(file);
     const fs = yield* FileSystem.FileSystem;
-    const name = `${path.basename(backups, ".backups")} 恢复 ${path.basename(file, ".bunsho")}`;
-    let copy = path.join(path.dirname(backups), `${name}.bunsho`);
-    for (let n = 2; yield* fs.exists(copy); n++) copy = path.join(path.dirname(backups), `${name} ${n}.bunsho`);
+    const name = `${path.basename(backups, ".backups")} 恢复 ${path.basename(file, ".bound")}`;
+    let copy = path.join(path.dirname(backups), `${name}.bound`);
+    for (let n = 2; yield* fs.exists(copy); n++) copy = path.join(path.dirname(backups), `${name} ${n}.bound`);
     yield* fs.copyFile(file, copy);
     return copy;
   });
 
   const open = Effect.fn("Library.open")(function* (input: string) {
     let file = path.resolve(input);
-    if (path.dirname(file).endsWith(".backups") && file.endsWith(".bunsho")) {
+    if (path.dirname(file).endsWith(".backups") && file.endsWith(".bound")) {
       file = yield* restoreCopy(file).pipe(
         Effect.provideContext(app),
         Effect.mapError((e) => new NotABook({ path: file, reason: `复制不出这份备份：${e.message}` })),
@@ -120,18 +120,18 @@ const make = Effect.gen(function* () {
     yield* shelf.opened(book.book.path, input.title);
   });
 
-  /** `<booksDir>/<title>.bunsho`, or `<title> 2.bunsho` and on while that file exists. */
+  /** `<booksDir>/<title>.bound`, or `<title> 2.bound` and on while that file exists. */
   const suggestPath = Effect.fn("Library.suggestPath")(function* (input: { title: string }) {
     const documents = (yield* preferences.get()).booksDir;
     const name = input.title.replaceAll("/", "／").trim() || "未命名";
-    let file = path.join(documents, `${name}.bunsho`);
-    for (let n = 2; yield* Effect.orElseSucceed(fs.exists(file), () => false); n++) file = path.join(documents, `${name} ${n}.bunsho`);
+    let file = path.join(documents, `${name}.bound`);
+    for (let n = 2; yield* Effect.orElseSucceed(fs.exists(file), () => false); n++) file = path.join(documents, `${name} ${n}.bound`);
     return file;
   });
 
-  /** The system's open dialog for a `.bunsho` file (through AppleScript: the app's own picker gives no paths). */
+  /** The system's open dialog for a `.bound` file (through AppleScript: the app's own picker gives no paths). */
   const choose = Effect.fn("Library.choose")(function* () {
-    const script = 'POSIX path of (choose file with prompt "打开一本书" of type {"bunsho"})';
+    const script = 'POSIX path of (choose file with prompt "打开一本书" of type {"bound"})';
     const fail = (e: { message: string }) => new FileFailed({ path: "", detail: e.message });
     const handle = yield* spawner.spawn(ChildProcess.make("osascript", ["-e", script])).pipe(Effect.mapError(fail));
     const out = yield* handle.stdout.pipe(Stream.decodeText(), Stream.mkString, Effect.mapError(fail));
@@ -158,6 +158,6 @@ const make = Effect.gen(function* () {
 });
 
 /** Creating and opening books, the one book that is open, and the books opened before. */
-export class Library extends Context.Service<Library, Effect.Success<typeof make>>()("bunsho/Library") {
+export class Library extends Context.Service<Library, Effect.Success<typeof make>>()("bound/Library") {
   static readonly layer = Layer.effect(Library, make);
 }

@@ -139,7 +139,7 @@ export interface ToastApi {
 export type ToastProps = BaseToastProps & {
   /** What it is about: gives it the type's icon, in a column of its own. */
   type?: ToastType;
-  // bunsho: a title with no description or progress under it takes every row, so it centres on the action beside it
+  // bound: a title with no description or progress under it takes every row, so it centres on the action beside it
   // instead of sitting at the top of the row the action stretched.
   /** Only a `ToastTitle` in the text column. */
   titleOnly?: boolean;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { BunshoRpcs } from "@bunsho/contracts";
+import { BoundRpcs } from "@bound/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -15,9 +15,9 @@ import { RpcRoute } from "./Rpc.ts";
 /** A server on a free localhost port in this process, and a client connected to it over a real websocket. */
 const connect = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
-  const home = yield* fs.makeTempDirectoryScoped({ prefix: "bunsho-home-" });
+  const home = yield* fs.makeTempDirectoryScoped({ prefix: "bound-home-" });
   // Made before the server, so it is removed after the server closed the book in it.
-  const root = yield* fs.makeTempDirectoryScoped({ prefix: "bunsho-book-" });
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "bound-book-" });
   const server = yield* Layer.build(
     RpcRoute({ dataDir: home, token: "test-token" }).pipe(Layer.provideMerge(BunHttpServer.layer({ port: 0, hostname: "127.0.0.1" }))),
   );
@@ -30,7 +30,7 @@ const connect = Effect.gen(function* () {
       Layer.provide(RpcSerialization.layerJson),
     ),
   );
-  const client = yield* RpcClient.make(BunshoRpcs).pipe(Effect.provide(protocol));
+  const client = yield* RpcClient.make(BoundRpcs).pipe(Effect.provide(protocol));
   return { client, root };
 });
 
@@ -38,7 +38,7 @@ describe("rpc", () => {
   it.live("creates, lists, closes and reopens a book over the websocket", () =>
     Effect.gen(function* () {
       const { client, root } = yield* connect;
-      const path = `${root}/夜行.bunsho`;
+      const path = `${root}/夜行.bound`;
 
       const created = yield* client.CreateBook({ path, title: "夜行" });
       expect(created).toMatchObject({ path, title: "夜行" });
@@ -47,8 +47,8 @@ describe("rpc", () => {
       expect(yield* client.OpenBook({ path })).toEqual(created);
       expect((yield* client.RecentBooks()).map((b) => b.path)).toEqual([path]);
 
-      const notABook = yield* Effect.flip(client.OpenBook({ path: `${root}/没有.bunsho` }));
-      expect(notABook).toMatchObject({ _tag: "NotABook", path: `${root}/没有.bunsho` });
+      const notABook = yield* Effect.flip(client.OpenBook({ path: `${root}/没有.bound` }));
+      expect(notABook).toMatchObject({ _tag: "NotABook", path: `${root}/没有.bound` });
 
       const synopsis = { doc: "synopsis", part: "text" } as const;
       expect(yield* client.ApplyChange({ ...synopsis, base: "", text: "总纲。" })).toEqual({ _tag: "Saved", text: "总纲。" });

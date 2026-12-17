@@ -1,4 +1,4 @@
 /**
  * Build-time theme preset (`init --theme`).
  */
-export { default as presetTheme } from "../../themes/bunsho";
+export { default as presetTheme } from "../../themes/bound";

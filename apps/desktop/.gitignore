@@ -1,4 +1,4 @@
 .nsh/
 target/
 # Built by `bun run --cwd ../server build`; shipped inside the app.
-@bunsho/
+@bound/

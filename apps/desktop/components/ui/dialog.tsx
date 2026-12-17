@@ -369,7 +369,7 @@ export function DialogHeader(props: DialogHeaderProps) {
       classList={props.classList}
       style={[{ flexDirection: "row", alignItems: "flex-start", gap: 8 }, props.style ?? null]}
     >
-      {/* bunsho: Vega's 8 between the title and its text. */}
+      {/* bound: Vega's 8 between the title and its text. */}
       <View style={{ ...CARD_BODY_FILL, gap: 8 }}>{props.children}</View>
       {props.action ?? null}
     </View>,
@@ -460,7 +460,7 @@ export function DialogFooter(props: DialogFooterProps) {
       class={props.class}
       classList={props.classList}
       style={[
-        // bunsho: Vega's footer, no band: the actions 24 under the text (the card's 12 and 12 more).
+        // bound: Vega's footer, no band: the actions 24 under the text (the card's 12 and 12 more).
         { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 12, justifyContent: pointer ? "flex-end" : undefined },
         props.style ?? null,
       ]}
@@ -554,7 +554,7 @@ function dialogCard(): ViewStyle {
     borderWidth: terminal
       ? stroke.hairline
       : surfaceBorderWidth(typeof edge === "string" ? edge : undefined),
-    // bunsho: Vega's dialog padding.
+    // bound: Vega's dialog padding.
     padding: 24,
     gap: 12,
     ...(modal ?? {}),

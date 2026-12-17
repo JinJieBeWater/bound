@@ -1,4 +1,4 @@
-import { NoSuchDocument, type TextPart, Version, VersionNotFound } from "@bunsho/contracts";
+import { NoSuchDocument, type TextPart, Version, VersionNotFound } from "@bound/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -63,6 +63,6 @@ const make = Effect.gen(function* () {
 });
 
 /** Each document's versions: listing, comparing and restoring them. Manuscript records them with every save. */
-export class History extends Context.Service<History, Effect.Success<typeof make>>()("bunsho/History") {
+export class History extends Context.Service<History, Effect.Success<typeof make>>()("bound/History") {
   static readonly layer = Layer.effect(History, make);
 }

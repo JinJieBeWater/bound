@@ -599,7 +599,7 @@ export function Icon(props: IconProps) {
             />
           }
         >
-          {/* bunsho: an icon set's SVG (nsh-icon-lucide) is drawn by nsh-icon as a vector in the
+          {/* bound: an icon set's SVG (nsh-icon-lucide) is drawn by nsh-icon as a vector in the
               text colour, `tint`, instead of an image tinted through its alpha. `fill` is the
               node's; the terminal lays out no icon. */}
           <If when={!terminal}>

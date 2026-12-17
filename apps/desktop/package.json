@@ -1,14 +1,14 @@
 {
-  "name": "@bunsho/desktop",
+  "name": "@bound/desktop",
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "bun run --cwd ../server build && id=\"${BUNSHO_SIGN_IDENTITY:--}\" && codesign --force --sign \"$id\" @bunsho/bunsho-server && nsh package --target macos --sign \"$id\"",
+    "build": "bun run --cwd ../server build && id=\"${BOUND_SIGN_IDENTITY:--}\" && codesign --force --sign \"$id\" @bound/bound-server && nsh package --target macos --sign \"$id\"",
     "check-types": "nsh check",
-    "dev": "bun run --cwd ../server build && BUNSHO_SERVER_ENTRY=$(cd ../server && pwd)/src/main.ts nsh run"
+    "dev": "bun run --cwd ../server build && BOUND_SERVER_ENTRY=$(cd ../server && pwd)/src/main.ts nsh run"
   },
   "dependencies": {
-    "@bunsho/contracts": "workspace:*",
+    "@bound/contracts": "workspace:*",
     "effect": "catalog:"
   }
 }

@@ -6,9 +6,9 @@ import { type } from "../look.ts";
 import type { Updates } from "../updates.ts";
 import { AppIcon, updateStatus } from "./Settings.tsx";
 
-export const REPO = "https://github.com/JinJieBeWater/bunsho";
+export const REPO = "https://github.com/JinJieBeWater/bound";
 
-/** 关于 bunsho: the version, 检查更新… and where to go next; Esc or ⌘W closes it. */
+/** 关于 bound: the version, 检查更新… and where to go next; Esc or ⌘W closes it. */
 export function About(props: { updates: Updates; dataDir: () => string | undefined }) {
   const win = currentWindow();
   keymap.bind("mod+w", () => win.close());
@@ -19,7 +19,7 @@ export function About(props: { updates: Updates; dataDir: () => string | undefin
     <View testID="about" class="flex-1 bg-background">
       <View desktop={{ windowDrag: true }} class="flex-1 items-center justify-center gap-1 px-6 pt-4">
         <AppIcon size={64} />
-        <Text class={`${type.title} mt-2 text-foreground`}>bunsho</Text>
+        <Text class={`${type.title} mt-2 text-foreground`}>bound</Text>
         <Text class={`${type.meta} text-muted-foreground`}>{version === undefined ? "开发版" : `版本 ${version}${build ? `（${build}）` : ""}`}</Text>
         <Text class={`${type.ui} mt-2 text-muted-foreground`}>本地优先的长篇小说写作工具</Text>
         <Button

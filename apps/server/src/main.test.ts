@@ -6,7 +6,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { RpcClient, RpcSerialization } from "effect/rpc";
 import * as Socket from "effect/socket/Socket";
-import { BunshoRpcs } from "@bunsho/contracts";
+import { BoundRpcs } from "@bound/contracts";
 
 const entry = new URL("./main.ts", import.meta.url).pathname;
 
@@ -33,14 +33,14 @@ const opens = (url: string) =>
   });
 
 describe("server process", () => {
-  it("serves rpc over a localhost websocket only at its secret path, tells `bunsho mcp` where, and exits when stdin closes", async () => {
-    const home = await fs.mkdtemp(path.join(os.tmpdir(), "bunsho-home-"));
+  it("serves rpc over a localhost websocket only at its secret path, tells `bound mcp` where, and exits when stdin closes", async () => {
+    const home = await fs.mkdtemp(path.join(os.tmpdir(), "bound-home-"));
     onTestFinished(() => fs.rm(home, { recursive: true, force: true }));
     const child = Bun.spawn(["bun", entry], {
       stdin: "pipe",
       stdout: "pipe",
       stderr: "inherit",
-      env: { ...process.env, BUNSHO_DATA_DIR: home },
+      env: { ...process.env, BOUND_DATA_DIR: home },
     });
     onTestFinished(() => child.kill());
     const { port, token } = await readAnnouncement(child.stdout);
@@ -49,7 +49,7 @@ describe("server process", () => {
 
     const info = await Effect.runPromise(
       Effect.gen(function* () {
-        const client = yield* RpcClient.make(BunshoRpcs);
+        const client = yield* RpcClient.make(BoundRpcs);
         return yield* client.ServerInfo();
       }).pipe(
         Effect.scoped,

@@ -135,7 +135,7 @@ function classRadius(value: string): number | undefined {
     const points = Number(raw.replace(/(?:px|rem)$/, "")) * (rem ? REM_POINTS : 1);
     return raw !== "" && Number.isFinite(points) ? points : undefined;
   }
-  // bunsho: NSH 0.10 draws these steps from the theme's `radius-*`, so read them there.
+  // bound: NSH 0.10 draws these steps from the theme's `radius-*`, so read them there.
   if (value === "sm" || value === "md" || value === "lg" || value === "xl") return token(`radius-${value}` as const);
   return RADIUS_STEP[value];
 }

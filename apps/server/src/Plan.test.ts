@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import type { Plan as PlanView } from "@bunsho/contracts";
+import type { Plan as PlanView } from "@bound/contracts";
 import * as Effect from "effect/Effect";
 import * as TestClock from "effect/testing/TestClock";
 import { Manuscript, Writer } from "./Manuscript.ts";

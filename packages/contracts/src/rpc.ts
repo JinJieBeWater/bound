@@ -16,7 +16,7 @@ export const ServerInfo = Schema.Struct({ version: Schema.String, dataDir: Schem
 export type ServerInfo = typeof ServerInfo.Type;
 
 /** Every failure a request can end with; each is a tagged error the client can match on. */
-export const BunshoError = Schema.Union([
+export const BoundError = Schema.Union([
   NotABook,
   BookInUse,
   BookExists,
@@ -33,24 +33,24 @@ export const BunshoError = Schema.Union([
   DatabaseFailed,
   ServerFailure,
 ]);
-export type BunshoError = typeof BunshoError.Type;
+export type BoundError = typeof BoundError.Type;
 
 const rpc = <const Tag extends string, P extends Schema.Struct.Fields, S extends Schema.Top>(
   tag: Tag,
   payload: P,
   success: S,
-) => Rpc.make(tag, { payload, success, error: BunshoError });
+) => Rpc.make(tag, { payload, success, error: BoundError });
 
 /** State that changes: the current value at once, then a new one after every change. */
 const watch = <const Tag extends string, P extends Schema.Struct.Fields, S extends Schema.Top>(
   tag: Tag,
   payload: P,
   success: S,
-) => Rpc.make(tag, { payload, success, error: BunshoError, stream: true });
+) => Rpc.make(tag, { payload, success, error: BoundError, stream: true });
 
 /** A request without input. */
 const query = <const Tag extends string, S extends Schema.Top>(tag: Tag, success: S) =>
-  Rpc.make(tag, { success, error: BunshoError });
+  Rpc.make(tag, { success, error: BoundError });
 
 /** What belongs to the app, not to one book. */
 export class AppRpcs extends RpcGroup.make(
@@ -58,13 +58,13 @@ export class AppRpcs extends RpcGroup.make(
   /** Newest first. */
   query("RecentBooks", Schema.Array(RecentBook)),
   rpc("ForgetBook", { path: Schema.String }, Schema.Void),
-  /** `path` is the new `.bunsho` file; it must not exist yet. */
+  /** `path` is the new `.bound` file; it must not exist yet. */
   rpc("CreateBook", { path: Schema.String, title: Schema.String }, OpenedBook),
   rpc("OpenBook", { path: Schema.String }, OpenedBook),
   query("CloseBook", Schema.Void),
-  /** Where a new book titled so goes: `<booksDir>/<title>.bunsho`, numbered when that file exists. */
+  /** Where a new book titled so goes: `<booksDir>/<title>.bound`, numbered when that file exists. */
   rpc("SuggestBookPath", { title: Schema.String }, Schema.String),
-  /** Asks the writer for a `.bunsho` file with the system's open dialog; null when they cancel. */
+  /** Asks the writer for a `.bound` file with the system's open dialog; null when they cancel. */
   query("ChooseBook", Schema.NullOr(Schema.String)),
   query("Preferences", Preferences),
   rpc("SetPreferences", PreferencesChange.fields, Preferences),
@@ -77,7 +77,7 @@ export class BookRpcs extends RpcGroup.make(
   /** Renames the open book. */
   rpc("RenameBook", { title: Schema.String }, Schema.Void),
   /** The whole plan now; then one chapter after its title or text changes, or the whole plan after any other change. */
-  Rpc.make("WatchPlan", { success: PlanUpdate, error: BunshoError, stream: true }),
+  Rpc.make("WatchPlan", { success: PlanUpdate, error: BoundError, stream: true }),
   /** The outlines of a volume's chapters, in order, now and after one changes. */
   watch("WatchOutlines", { volume: Schema.String }, Schema.Array(ChapterOutline)),
   /** Returns the new volume's id; `index` defaults to the end. Titles are renamed through ApplyChange on part `title`. */
@@ -113,7 +113,7 @@ export class BookRpcs extends RpcGroup.make(
   rpc("Search", { query: Schema.String }, Schema.Array(SearchHit)),
 
   /** The lore entries now, and after each change to one. */
-  Rpc.make("WatchLore", { success: Schema.Array(LoreEntry), error: BunshoError, stream: true }),
+  Rpc.make("WatchLore", { success: Schema.Array(LoreEntry), error: BoundError, stream: true }),
   /** The lore entries whose name or an alias appears in `text` (the writer's selection), longer names first. */
   rpc("FindLore", { text: Schema.String }, Schema.Array(LoreEntry)),
   /** Returns the new entry's id. Its name is renamed, and its text written, through ApplyChange. */
@@ -123,7 +123,7 @@ export class BookRpcs extends RpcGroup.make(
   rpc("DeleteLore", { id: Schema.String }, Schema.Void),
 
   /** The submitted drafts not yet closed, now and after each change to one. */
-  Rpc.make("WatchDrafts", { success: Schema.Array(Draft), error: BunshoError, stream: true }),
+  Rpc.make("WatchDrafts", { success: Schema.Array(Draft), error: BoundError, stream: true }),
   rpc("OpenDraft", { id: Schema.String }, DraftReview),
   /** Writes one change as the agent's save; a change whose sentences the writer rewrote since comes back `stale`. */
   rpc("AcceptChange", { draft: Schema.String, change: Schema.String }, DraftReview),
@@ -131,7 +131,7 @@ export class BookRpcs extends RpcGroup.make(
   /** Rejects every change still open. */
   rpc("DiscardDraft", { id: Schema.String }, DraftReview),
 
-  /** For agents, through `bunsho mcp`: nothing here writes the book; drafts wait for the writer. */
+  /** For agents, through `bound mcp`: nothing here writes the book; drafts wait for the writer. */
   query("AgentToc", AgentToc),
   rpc("ReadDocuments", { docs: Schema.Array(Schema.String) }, Schema.Array(DocumentTexts)),
   /** Returns the new draft's id. */
@@ -153,4 +153,4 @@ export class BookRpcs extends RpcGroup.make(
   rpc("RestoreVersion", { doc: Schema.String, version: Schema.Number }, Schema.Void),
 ) {}
 
-export const BunshoRpcs = AppRpcs.merge(BookRpcs);
+export const BoundRpcs = AppRpcs.merge(BookRpcs);

@@ -24,7 +24,7 @@ describe("Backups", () => {
       yield* library.open(file);
       const after = yield* library.use(backups);
       expect(after).toHaveLength(before + 1);
-      expect(after.at(-1)).toMatch(/夜行\.backups\/.+\.bunsho$/);
+      expect(after.at(-1)).toMatch(/夜行\.backups\/.+\.bound$/);
 
       yield* library.open(after.at(-1)!);
       const ref = { doc, part: "text" } as const;
@@ -63,7 +63,7 @@ describe("Backups", () => {
 
       const opened = yield* library.open(oldest!);
       expect(opened.path).not.toContain(".backups/");
-      expect(opened.path.startsWith(file.replace(/\.bunsho$/, ""))).toBe(true);
+      expect(opened.path.startsWith(file.replace(/\.bound$/, ""))).toBe(true);
       expect(yield* fs.exists(opened.path)).toBe(true);
       yield* library.use(Effect.flatMap(Manuscript, (m) => m.applyChange({ doc, part: "text", base: "", text: "雨。", author: Writer })));
       expect(yield* library.use(Effect.flatMap(Manuscript, (m) => m.read({ doc, part: "text" })))).toBe("雨。");

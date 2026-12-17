@@ -1,4 +1,4 @@
-import { type ChapterOutline, NotInPlan, type Plan as PlanView, type PlanChapter, type PlanUpdate, type PlanVolume, type Trash, VolumeNotEmpty } from "@bunsho/contracts";
+import { type ChapterOutline, NotInPlan, type Plan as PlanView, type PlanChapter, type PlanUpdate, type PlanVolume, type Trash, VolumeNotEmpty } from "@bound/contracts";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -333,6 +333,6 @@ const make = Effect.gen(function* () {
 });
 
 /** The book's structure: volumes and chapters, their order and numbers, and the recycle bin (lore included). Titles go through Manuscript. */
-export class Plan extends Context.Service<Plan, Effect.Success<typeof make>>()("bunsho/Plan") {
+export class Plan extends Context.Service<Plan, Effect.Success<typeof make>>()("bound/Plan") {
   static readonly layer = Layer.effect(Plan, make);
 }

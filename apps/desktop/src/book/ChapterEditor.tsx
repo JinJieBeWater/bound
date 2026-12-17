@@ -1,4 +1,4 @@
-import type { LoreEntry, PlanChapter, TextPart } from "@bunsho/contracts";
+import type { LoreEntry, PlanChapter, TextPart } from "@bound/contracts";
 import { cleanup, effect, Scroll, signal, Text, token, untracked, View, type Bounds, type ScrollRef } from "nsh";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";

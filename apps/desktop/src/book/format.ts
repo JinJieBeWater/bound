@@ -1,4 +1,4 @@
-import type { PlanChapter, PlanVolume } from "@bunsho/contracts";
+import type { PlanChapter, PlanVolume } from "@bound/contracts";
 
 const DIGITS = "零一二三四五六七八九";
 const UNITS = ["", "十", "百", "千"];

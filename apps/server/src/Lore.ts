@@ -1,4 +1,4 @@
-import { type LoreEntry, NotInPlan } from "@bunsho/contracts";
+import { type LoreEntry, NotInPlan } from "@bound/contracts";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -103,6 +103,6 @@ const make = Effect.gen(function* () {
 });
 
 /** The book's lore (设定): entries sorted into the writer's own categories, looked up by name. Restoring goes through Plan's recycle bin. */
-export class Lore extends Context.Service<Lore, Effect.Success<typeof make>>()("bunsho/Lore") {
+export class Lore extends Context.Service<Lore, Effect.Success<typeof make>>()("bound/Lore") {
   static readonly layer = Layer.effect(Lore, make);
 }

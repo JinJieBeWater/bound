@@ -1,4 +1,4 @@
-import { BunshoRpcs } from "@bunsho/contracts";
+import { BoundRpcs } from "@bound/contracts";
 import { cleanup, signal, type Accessor } from "nsh";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -9,11 +9,11 @@ import * as Stream from "effect/Stream";
 import { RpcClient } from "effect/rpc";
 import { ServerProtocol, type RunningServer } from "./server.ts";
 
-const make = RpcClient.make(BunshoRpcs);
+const make = RpcClient.make(BoundRpcs);
 type ClientShape = Effect.Success<typeof make>;
 
 /** The rpc client of the server this app started, for the app's whole life. */
-class Client extends Context.Service<Client, ClientShape>()("bunsho/desktop/Client") {}
+class Client extends Context.Service<Client, ClientShape>()("bound/desktop/Client") {}
 
 let runtime: ManagedRuntime.ManagedRuntime<Client, unknown> | undefined;
 

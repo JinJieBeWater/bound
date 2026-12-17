@@ -1,4 +1,4 @@
-import type { Preferences, PreferencesChange } from "@bunsho/contracts";
+import type { Preferences, PreferencesChange } from "@bound/contracts";
 import { setColorScheme, signal } from "nsh";
 import { call } from "./client.ts";
 

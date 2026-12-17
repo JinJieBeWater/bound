@@ -1,4 +1,4 @@
-import { BunshoRpcs } from "@bunsho/contracts";
+import { BoundRpcs } from "@bound/contracts";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -6,8 +6,8 @@ import { RpcClient, RpcSerialization } from "effect/rpc";
 import * as Socket from "effect/socket/Socket";
 import process from "process";
 // The compiled server ships inside the app. `process.spawn` runs only bundled files named
-// `asset:/@<package>/<file>`, hence the `@bunsho` folder.
-import bundledServer from "../@bunsho/bunsho-server?url";
+// `asset:/@<package>/<file>`, hence the `@bound` folder.
+import bundledServer from "../@bound/bound-server?url";
 
 export interface RunningServer {
   readonly port: number;
@@ -17,9 +17,9 @@ export interface RunningServer {
   readonly stop: () => void;
 }
 
-/** Starts the server: the bundled one in the packaged app, `bun <BUNSHO_SERVER_ENTRY>` in development. */
+/** Starts the server: the bundled one in the packaged app, `bun <BOUND_SERVER_ENTRY>` in development. */
 export function startServer(onLog: (line: string) => void): Promise<RunningServer> {
-  const entry = process.env.BUNSHO_SERVER_ENTRY;
+  const entry = process.env.BOUND_SERVER_ENTRY;
   const child = entry
     ? process.spawn("bun", [entry], { lines: true, stdin: "pipe" })
     : process.spawn(bundledServer, [], { lines: true, stdin: "pipe" });
@@ -36,7 +36,7 @@ export function startServer(onLog: (line: string) => void): Promise<RunningServe
 
 /**
  * The rpc client layer for a running server. No ping timeout: the server's exit closes the socket at once, and while
- * macOS asks whether bunsho may use 文稿 the server is blocked until the writer answers, its call still under way.
+ * macOS asks whether bound may use 文稿 the server is blocked until the writer answers, its call still under way.
  */
 export const ServerProtocol = (server: Pick<RunningServer, "port" | "token">) =>
   RpcClient.layerProtocolSocket({ pingTimeout: Duration.infinity }).pipe(
@@ -45,7 +45,7 @@ export const ServerProtocol = (server: Pick<RunningServer, "port" | "token">) =>
     Layer.provide(RpcSerialization.layerJson),
   );
 
-export const makeClient = RpcClient.make(BunshoRpcs);
+export const makeClient = RpcClient.make(BoundRpcs);
 
 /** One request to the server, for the verification client. */
 export const serverInfo = (server: RunningServer) =>

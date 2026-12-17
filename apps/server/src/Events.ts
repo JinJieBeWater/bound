@@ -1,4 +1,4 @@
-import type { TextPart } from "@bunsho/contracts";
+import type { TextPart } from "@bound/contracts";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -59,6 +59,6 @@ const make = Effect.gen(function* () {
 });
 
 /** Changes in the open book, for the watch streams clients read state from. */
-export class Events extends Context.Service<Events, Effect.Success<typeof make>>()("bunsho/Events") {
+export class Events extends Context.Service<Events, Effect.Success<typeof make>>()("bound/Events") {
   static readonly layer = Layer.effect(Events, make);
 }

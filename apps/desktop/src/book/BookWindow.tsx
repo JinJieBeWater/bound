@@ -1,4 +1,4 @@
-import type { LoreEntry, OpenedBook, Plan, PlanChapter, PlanUpdate, PlanVolume, SearchHit } from "@bunsho/contracts";
+import type { LoreEntry, OpenedBook, Plan, PlanChapter, PlanUpdate, PlanVolume, SearchHit } from "@bound/contracts";
 import { Button as Press, TitleBar } from "nsh/base";
 import { cleanup, computed, effect, keymap, PanResponder, signal, Text, untracked, View } from "nsh";
 import { currentWindow, Menu } from "nsh/desktop";

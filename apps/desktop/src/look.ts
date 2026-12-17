@@ -1,5 +1,5 @@
 import { LayoutAnimation, reduceMotion } from "nsh";
-import type { Preferences } from "@bunsho/contracts";
+import type { Preferences } from "@bound/contracts";
 import { motion as themeMotion } from "@/lib/ui/theme";
 import { prefs } from "./prefs.ts";
 

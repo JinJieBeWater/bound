@@ -8,11 +8,11 @@ import { announce, McpMain } from "./Mcp.ts";
 import { RpcRoute, VERSION } from "./Rpc.ts";
 import { DataDir } from "./Shelf.ts";
 
-// Any web page in a browser can reach a localhost port; only the app (from our stdout) and `bunsho mcp`
+// Any web page in a browser can reach a localhost port; only the app (from our stdout) and `bound mcp`
 // (from the server file, readable by this user only) know the rpc path.
 const token = crypto.randomUUID();
 
-// The app reads the port and token from stdout; `bunsho mcp` from the server file in the data folder.
+// The app reads the port and token from stdout; `bound mcp` from the server file in the data folder.
 const AnnouncePort = (dataDir: string) =>
   Layer.effectDiscard(
     Effect.gen(function* () {
@@ -54,7 +54,7 @@ const Server = Layer.unwrap(
   ),
 ).pipe(Layer.provide(BunFileSystem.layer));
 
-// `bunsho mcp`: stdout carries the MCP protocol, so logs go to stderr only.
+// `bound mcp`: stdout carries the MCP protocol, so logs go to stderr only.
 const Mcp = Layer.unwrap(Effect.map(DataDir, (dataDir) => McpMain(dataDir, VERSION))).pipe(
   Layer.provide(BunFileSystem.layer),
   Layer.provide(Logger.layer([Logger.withConsoleError(Logger.formatSimple)])),

@@ -1,4 +1,4 @@
-import type { Preferences } from "@bunsho/contracts";
+import type { Preferences } from "@bound/contracts";
 import { Image, keymap, Scroll, Text, View, type JSX } from "nsh";
 import { TitleBar } from "nsh/base";
 import { revealPath } from "nsh/desktop";
@@ -26,7 +26,7 @@ const PAGES: ReadonlyArray<{ id: SettingsPage; label: string; icon: typeof Setti
 
 /** The app's icon, as in the Dock. */
 export function AppIcon(props: { size: number }) {
-  return <Image src={icon} style={{ width: props.size, height: props.size }} accessibilityLabel="bunsho" />;
+  return <Image src={icon} style={{ width: props.size, height: props.size }} accessibilityLabel="bound" />;
 }
 
 /** 设置 (⌘,): the app's preferences, every change in force at once in every window. */
@@ -136,14 +136,14 @@ const ago = (at: Date | undefined) => {
 
 const megabytes = (bytes: number) => `${(bytes / 1_048_576).toFixed(1)} MB`;
 
-/** Where the updates are, in a line: the settings' card and 关于 bunsho say it the same way. */
+/** Where the updates are, in a line: the settings' card and 关于 bound say it the same way. */
 export function updateStatus(updates: Updates) {
   const state = updates.state();
   const version = updates.version();
   if (state.kind === "downloading") return `正在下载 ${state.version}…`;
   if (state.kind === "ready") return `新版本 ${state.version} 已就绪`;
   if (version === undefined) return "开发版不检查更新";
-  return updates.checked() === undefined ? `bunsho ${version}` : `已是最新版本 ${version}`;
+  return updates.checked() === undefined ? `bound ${version}` : `已是最新版本 ${version}`;
 }
 
 function General(props: { prefs: Preferences; updates: Updates }) {
@@ -153,7 +153,7 @@ function General(props: { prefs: Preferences; updates: Updates }) {
     const state = updates.state();
     const got = updates.progress();
     if (state.kind === "downloading") return got ? `${megabytes(got.received)}${got.total ? ` / ${megabytes(got.total)}` : ""}` : "";
-    if (state.kind === "ready") return state.onQuit ? "退出 bunsho 时自动更新" : "现在重启即可更新";
+    if (state.kind === "ready") return state.onQuit ? "退出 bound 时自动更新" : "现在重启即可更新";
     return `${ago(updates.checked())}${updates.build() ? ` · Build ${updates.build()}` : ""}`;
   };
   const fraction = () => {

@@ -1,4 +1,4 @@
-import type { Plan, Trash } from "@bunsho/contracts";
+import type { Plan, Trash } from "@bound/contracts";
 import { computed, List, resource, signal, Text, token, View, type ViewRef } from "nsh";
 import { call } from "../client.ts";
 import { Button } from "@/components/ui/button";
