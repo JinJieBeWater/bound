@@ -1,0 +1,34 @@
+# The fast checks and the server tests. The desktop's App.test.tsx needs a Mac with a screen and runs before a commit.
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      # nsh check builds the app's Rust crates (nsh-icon).
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: canary
+
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: "0.10"
+
+      - run: bun install --frozen-lockfile
+      # Formatting is not enforced yet: most files predate the formatter.
+      - run: bunx vp check --no-fmt
+      - run: bun run check-types
+      - run: bunx --bun vp test
+        working-directory: apps/server

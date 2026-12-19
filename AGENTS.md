@@ -20,6 +20,14 @@ Channel both "measure twice, cut once" and "yagni". Fight scope creep. Try to ho
 
 The rest of this document is meant to help you navigate the codebase and make changes effectively. Think of these instructions less as "hard rules", more as "good defaults". The developer's preferences should be able to override anything here.
 
+### How a change goes
+
+Most work is polish: a screen, its words, a bug. Polish goes straight to code: change it, run the tests that reach it, look at it once in the real app, commit. Your reply carries the proof: the test command with its result, and the screenshot paths. This is the whole process for polish, and it overrides the brainstorming, spec and verify-report steps workflow skills ask for.
+
+- **A new screen or a new way through the app.** Show it before building, as one artboard or the working screen, and build once we agree. Draw what a native macOS app or T3 Code would do; the conventional pattern wins over a distinctive one.
+- **A change to what a book holds, a contract, or what agents may do.** Write the decision and its reasons down first, beside the storage design in `docs/artideck/specs/`, and get it approved. Workflow skills (brainstorming, specs, verify reports) belong here, or wherever we ask for them.
+- **Motion inventories.** The `nsh` skills ask for one per screen; write one for a new screen or a change to what moves; a tweak to an existing screen goes without.
+
 ## A small glossary
 
 We need to be on the same page with terminology. When communicating, use this language:
@@ -59,7 +67,7 @@ Surfaces here: the NSH desktop app, the Effect server, and the agent tools of `b
 ## Dev servers
 
 - The NSH CLI (`nsh` 0.10) is not on npm; it must be installed on the host.
-- `bun run dev` runs `bound Dev` with hot reload against `bun apps/server/src/main.ts` and the writer's real data (building `apps/desktop/@bound/bound-server` only when absent); `bun run dev:sandbox` runs `bound Sandbox` isolated in `.dev-data/`. The desktop app's tests need a real host: `nsh test apps/desktop --target macos` with `BOUND_SERVER_ENTRY` (the path to `apps/server/src/main.ts`) and one throwaway folder as both `BOUND_DATA_DIR` and `BOUND_BOOKS_DIR` (where new books go, `~/Documents` otherwise).
+- `bun run dev` runs `bound Dev` with hot reload against `bun apps/server/src/main.ts` and the writer's real data (building `apps/desktop/@bound/bound-server` only when absent); `bun run dev:sandbox` runs `bound Sandbox` isolated in `.dev-data/`. The desktop app's tests need a real host, because the app spawns the server: `nsh test apps/desktop --target macos` with `BOUND_SERVER_ENTRY` (the path to `apps/server/src/main.ts`) and one throwaway folder as both `BOUND_DATA_DIR` and `BOUND_BOOKS_DIR` (where new books go, `~/Documents` otherwise).
 
 - Stop what you started, by the PID you tracked. See "Killing by pattern".
 - Run dev servers and builds from your own shell so they end with your session. Do not detach them with `systemd-run`, `nohup`, `setsid`, or `tmux` unless the user asks for one that outlives the session. Detached servers ran for weeks and filled RAM and swap.
@@ -71,20 +79,20 @@ An empty database is a bad test. Seed your sandbox with a copy of real data inst
 
 ## Verifying
 
-- Fast check: `bun run check`. One test file: `bunx --bun vp test <path>` (tests run under Bun, as the server does).
+- Fast check: `bun run check`. One test file: `bunx --bun vp test <path>` (tests run under Bun, as the server does). One desktop flow: `nsh test apps/desktop --target macos --filter <part of its name>` while you iterate, and the whole of `App.test.tsx` once before you commit.
 
 - Test behavior that can break, such as orchestration, protocol translation, auth and permission guards, persistence and migrations, external-format parsing, race fixes, and the logic a bug fix changed. Leave out tests for what types already guarantee, trivial logic, copy text, smoke runs, mock-call mirrors, callback wiring, and props rendered to static markup.
 - Extend before you add. When an existing test or table covers the behavior, add a row or an assertion there. Write a new test only when no case fits.
 - Test at one layer: the lowest one that fails on `main`. Do not repeat the case in a wrapper test, at each call site, or in copies of the same logic.
-- Write a browser test only for behavior that needs a real browser: layout and scrolling, focus and pointer input, real workers, or a component wired to its hooks. Logic a component calls gets a unit test beside it.
-- **Do not run repo-wide checks** unless asked. CI owns the full suite.
+- Write a desktop test in `App.test.tsx` only for behavior that needs the real app: layout and scrolling, focus and pointer input, native menus, or a screen wired to the server. Logic a screen calls gets a unit test beside it.
+- **Do not run repo-wide checks** unless asked. CI (`.github/workflows/ci.yml`) runs lint, the type checks and the server tests on every push; the desktop tests run only on a Mac with a screen, before you commit.
 - Backend behavior changes ship with focused tests for that behavior.
 - Proof for a bug fix depends on the bug. Logic, data, state, and protocol bugs get a failing test first (the fewest that fail on `main` for that reason, in an existing case where one fits), then the fix. Purely visual bugs (spacing, colour, alignment, a layout shift) get before/after captures as their proof and no test. A server-only fix with no visible surface ships the test plus a short runtime transcript.
 - Never wait on sleeps or polling. Await the event, promise, or queue item that marks the milestone. A test that needs a timeout to pass is wrong.
   - No per-test timeout argument or `retry`. Flaky tests are fixed, not retried.
   - No `performance.now()` or `Date.now()` deltas. Assert on events and counts, not elapsed time.
   - `it.skip` and friends need a tracking issue on the line above: `// quarantine: #1234 <why>`.
-- User-visible changes get one integrated pass in a real client. The primary agent does this once after integrating. Subagents do not launch their own dev servers.
+- User-visible changes get one integrated pass in a real client (`test-bound-app`). The primary agent does this once after integrating. Subagents do not launch their own dev servers.
 - Real agent turns cost money. Use a free replay or mock provider when one exists. Use a real provider only when the change depends on that provider's behavior, and then pick its cheapest model.
 
 ## Releasing
@@ -126,8 +134,8 @@ The Effect 4 server (Bun, compiled to one binary) is the only process that write
 
 ## Where code lives
 
-- `apps/desktop` - NSH (TSX on QuickJS). No `Intl`, no file watching, no listening sockets: anything that needs them belongs in the server. The screens follow [docs/artideck/specs/2026-12-15-desktop-ui-design.md](docs/artideck/specs/2026-12-15-desktop-ui-design.md). `components/ui/` and `lib/ui/` are [shadcn-nsh](https://shadcn-nsh.aning.dev/)'s NSH 0.10 line from its `main`, at the commit `nsh-ui.json`'s registry pins (no npm release has it yet; the 0.20.0 CLI installs from it), copied in with `bunx shadcn-nsh@0.20.0 add <name>` and ours to change; the theme is `themes/bound.ts` (NSH Gallery's theme with our sizes, the build-time preset in `lib/ui/preset.ts`) with the same values in `theme.json`. Mark a change to a copied file with a `bound:` comment, and check `shadcn-nsh diff` before `add --overwrite`. To move to a newer registry commit, `add` every item from the old and the new commit into two scratch apps and three-way merge (`git merge-file`) those into ours: the registry's JSON has its imports before the CLI rewrites them. The macOS menu bar and context menus are native (`nsh/desktop` `Menu`), so a command lives in both the menu and ⌘K's command list in `App.tsx`. Native inputs draw above views, so anything that must cover one (a toast, a dialog) goes in an `Overlay`. A save that waits for a pause in typing goes through `TextSync` or `debounced` (`src/book/textSync.ts`): `finishSaves` runs them before another book opens, the book closes or the app quits, and a timer of its own would be lost.
-- NSH's official guides rule the desktop app: the `nsh` skill (Coding Guides) for its code, `nsh-design-guides` for any screen. Where our design doc or a web shadcn habit disagrees with them, follow the guide and fix the doc. The skills sit in `.agents/skills/`, locked in `skills-lock.json` to the NSH release we build with; when NSH moves, add them again from the new tag (`bunx skills add https://github.com/longbridge/nsh/tree/<tag>/skills -p -a claude-code codex --skill '*'`).
+- `apps/desktop` - NSH (TSX on QuickJS). No `Intl`, no file watching, no listening sockets: anything that needs them belongs in the server. The screens follow [apps/desktop/DESIGN.md](apps/desktop/DESIGN.md). `components/ui/` and `lib/ui/` are [shadcn-nsh](https://shadcn-nsh.aning.dev/)'s NSH 0.10 line from its `main`, at the commit `nsh-ui.json`'s registry pins (no npm release has it yet; the 0.20.0 CLI installs from it), copied in with `bunx shadcn-nsh@0.20.0 add <name>` and ours to change; the theme is `themes/bound.ts` (NSH Gallery's theme with our sizes, the build-time preset in `lib/ui/preset.ts`) with the same values in `theme.json`. Mark a change to a copied file with a `bound:` comment, and check `shadcn-nsh diff` before `add --overwrite`. To move to a newer registry commit, `add` every item from the old and the new commit into two scratch apps and three-way merge (`git merge-file`) those into ours: the registry's JSON has its imports before the CLI rewrites them. The macOS menu bar and context menus are native (`nsh/desktop` `Menu`), so a command lives in both the menu and ⌘K's command list in `App.tsx`. Native inputs draw above views, so anything that must cover one (a toast, a dialog) goes in an `Overlay`. A save that waits for a pause in typing goes through `TextSync` or `debounced` (`src/book/textSync.ts`): `finishSaves` runs them before another book opens, the book closes or the app quits, and a timer of its own would be lost.
+- NSH's official guides rule the desktop app: the `nsh` skill (Coding Guides) for its code, `nsh-design-guides` for any screen. Where `DESIGN.md` or a web shadcn habit disagrees with them, follow the guide and fix `DESIGN.md`. The skills sit in `.agents/skills/`, locked in `skills-lock.json` to the NSH release we build with; when NSH moves, add them again from the new tag (`bunx skills add https://github.com/longbridge/nsh/tree/<tag>/skills -p -a claude-code codex --skill '*'`).
 - The desktop tests drive a real app (`App.test.tsx`). After `chooseMenuItem` the window swallows the next press while it becomes key again, so the tests press `id:tab-toc` first, except when the menu opens a dialog: that press would land outside it and close it.
 - `apps/server` - the Effect services; `Rpc.ts` maps each rpc to one service method and turns database failures into contract errors. Services that work on a book belong in `BookLayer` (`Library.ts`): built when the book opens, released in reverse when it closes, so the closing backup is made before the file is let go. The book's tables are the one migration in `BookDb.ts`; with no real users yet, change it in place. Every row read from a book is decoded with Schema (`SqlSchema` through `Rows.ts`), never cast: a book file can be damaged or edited outside the app. Time comes from `DateTime` in the writer's local zone, settings from `Config`. Tests make books in temp folders (`BookTestLayer`).
 - `packages/contracts` - the rpc groups (`AppRpcs` for the app, `BookRpcs` for the open book) and every schema that crosses the websocket.

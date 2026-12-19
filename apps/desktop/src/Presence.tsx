@@ -1,7 +1,7 @@
 import { cleanup, createMotion, effect, signal, untracked, type JSX, type Motion } from "nsh";
 import { motion as themeMotion, type Timing } from "@/lib/ui/theme";
 
-// A floating surface's entrance and exit (document/desktop-ui, 「动效清单」): pages, tabs and lists change in place.
+// A floating surface's entrance and exit (DESIGN.md, Motion): pages, tabs and lists change in place.
 // Reduced motion finishes them at once: `createMotion` plays nothing then.
 
 /** How a surface comes in: from transparent and at `scale`. */

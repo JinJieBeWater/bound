@@ -1,8 +1,27 @@
 # bound desktop: design standards
 
-The rules every screen of the desktop app follows, for people and coding agents alike. They come from NSH's Design Guides (`.agents/skills/nsh-design-guides`). The screens themselves are designed in the desktop UI document (`.artideck/artifacts/document/desktop-ui`, read with `adeck get --artifact document/desktop-ui --project-dir . --detail`). The rules board is page 5 of the `bunsho-design-system` artboard, and its token values live in `pages/style/style.css`. That document also holds **each screen's motion inventory** (section 「动效清单」): write the inventory for a screen before its code, and check it line by line in the running app before calling the work done.
+The rules every screen of the desktop app follows, for people and coding agents alike. They come from NSH's Design Guides (`.agents/skills/nsh-design-guides`); this file holds what bound decided on top of them, and the code holds the values (`themes/bound.ts`, `src/look.ts`). When a decision here changes, rewrite it in place.
 
-Where this file and the document disagree, the document wins, and this file gets fixed.
+## What the screens are for
+
+Screens are laid out by what the writer needs while writing, not by what the book contains:
+
+| How often | What | Where it lives |
+|---|---|---|
+| All the time | The text, this chapter's outline, the outlines of the chapters around it | Always on screen |
+| Now and then | One character's, place's or thread's lore entry | Appears when called up |
+| Not while writing | Other volumes, the lore category tree, the recycle bin, history | Out of sight; reached from ⌘K, a context menu or the menu bar |
+
+Out of scope for now: a conflict screen (the writer's own save wins a sentence both sides changed), an agent and draft-review screen (designed separately later), drag reordering, moving chapters across volumes, inserting a chapter mid-volume, daily word counts and writing stats, book-wide replace, annotations, export, bold and italic, and a 「下一章」 prompt after the text (the sidebar already shows the next outline).
+
+Decided against: a switch for marking changes in history (they are always marked), 「上次写到…」 on the book home (opening a book already returns to the caret), entry counts after lore categories, and renaming a book from the shelf's context menu (the book home renames it).
+
+Settled while building:
+
+- One book is open at a time; opening another from the shelf replaces it, after finishing unsaved writing.
+- A chapter reopens at its last caret, kept on this Mac rather than in the book; a chapter never opened here starts at the top.
+- A chapter restored from the recycle bin is not opened; its toast offers 打开, so the writer can restore several in a row.
+- 移到废纸篓 runs when its toast goes or the app quits: macOS does not let the app move a file back out of `~/.Trash`, so undo within those seconds is a plain restore.
 
 ## Platform and density
 
@@ -31,7 +50,7 @@ Every colour, size, radius and duration is a token. Presentation code never hold
 | Citrus | `primary`, `primary-ink`, `sel`, `hl`, `ins` | NSH citrus green (`#b4e04a` / `#c4ec6a`) under dark ink `#13160c`; lime text, icons and the caret are `primary-ink` (`#457f00` / `#c4ec6a`). Only for the primary action, switches, selection and find hits, the caret, and text added in history. The focus `ring` is a neutral grey |
 | Red | `destructive` | Only for delete and 未保存 |
 
-The board's `--current` is `accent` here, because Tailwind's `bg-current` means `currentColor`.
+The current row's ground is `accent`, not `current`: Tailwind's `bg-current` means `currentColor`.
 
 ## Type
 
