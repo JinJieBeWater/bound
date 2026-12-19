@@ -1,6 +1,6 @@
 # bound
 
-A macOS desktop editor for writing web serial novels, built for one writer. A book is one SQLite file; coding agents read it through `bound mcp` and propose edits in drafts that the writer accepts piece by piece. Design: [docs/artideck/specs/2026-12-13-bunsho-design.md](docs/artideck/specs/2026-12-13-bunsho-design.md), storage and drafts in [docs/artideck/specs/2026-12-15-book-sqlite-design.md](docs/artideck/specs/2026-12-15-book-sqlite-design.md).
+A macOS desktop editor for writing web serial novels, built for one writer. A book is one SQLite file; coding agents read it through `bound mcp` and propose edits in drafts that the writer accepts piece by piece.
 
 ## What we never compromise on
 
@@ -25,7 +25,7 @@ The rest of this document is meant to help you navigate the codebase and make ch
 Most work is polish: a screen, its words, a bug. Polish goes straight to code: change it, run the tests that reach it, look at it once in the real app, commit. Your reply carries the proof: the test command with its result, and the screenshot paths. This is the whole process for polish, and it overrides the brainstorming, spec and verify-report steps workflow skills ask for.
 
 - **A new screen or a new way through the app.** Show it before building, as one artboard or the working screen, and build once we agree. Draw what a native macOS app or T3 Code would do; the conventional pattern wins over a distinctive one.
-- **A change to what a book holds, a contract, or what agents may do.** Write the decision and its reasons down first, beside the storage design in `docs/artideck/specs/`, and get it approved. Workflow skills (brainstorming, specs, verify reports) belong here, or wherever we ask for them.
+- **A change to what a book holds, a contract, or what agents may do.** Write the decision and its reasons down first, as a short page under `docs/`, and get it approved. Workflow skills (brainstorming, specs, verify reports) belong here, or wherever we ask for them.
 - **Motion inventories.** The `nsh` skills ask for one per screen; write one for a new screen or a change to what moves; a tweak to an existing screen goes without.
 
 ## A small glossary

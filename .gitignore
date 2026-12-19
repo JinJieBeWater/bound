@@ -57,3 +57,6 @@ coverage
 .dev-data/
 tmp
 temp
+
+# Artideck's boards, documents and reports: local working material
+.artideck/
