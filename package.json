@@ -27,8 +27,8 @@
     "lint": "vp lint",
     "format": "vp fmt",
     "staged": "vp staged",
-    "hooks:setup": "vp config",
-    "test": "bunx --bun vp test"
+    "test": "bunx --bun vp test",
+    "prepare": "vp config --no-agent"
   },
   "dependencies": {
     "zod": "^4.6.7"

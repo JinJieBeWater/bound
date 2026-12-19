@@ -27,8 +27,6 @@ jobs:
           version: "0.10"
 
       - run: bun install --frozen-lockfile
-      # Formatting is not enforced yet: most files predate the formatter.
-      - run: bunx vp check --no-fmt
-      - run: bun run check-types
+      - run: bun run check
       - run: bunx --bun vp test
         working-directory: apps/server

@@ -85,7 +85,7 @@ An empty database is a bad test. Seed your sandbox with a copy of real data inst
 - Extend before you add. When an existing test or table covers the behavior, add a row or an assertion there. Write a new test only when no case fits.
 - Test at one layer: the lowest one that fails on `main`. Do not repeat the case in a wrapper test, at each call site, or in copies of the same logic.
 - Write a desktop test in `App.test.tsx` only for behavior that needs the real app: layout and scrolling, focus and pointer input, native menus, or a screen wired to the server. Logic a screen calls gets a unit test beside it.
-- **Do not run repo-wide checks** unless asked. CI (`.github/workflows/ci.yml`) runs lint, the type checks and the server tests on every push; the desktop tests run only on a Mac with a screen, before you commit.
+- **Do not run repo-wide checks** unless asked. CI (`.github/workflows/ci.yml`) runs `bun run check` and the server tests on every push; the desktop tests run only on a Mac with a screen, before you commit.
 - Backend behavior changes ship with focused tests for that behavior.
 - Proof for a bug fix depends on the bug. Logic, data, state, and protocol bugs get a failing test first (the fewest that fail on `main` for that reason, in an existing case where one fits), then the fix. Purely visual bugs (spacing, colour, alignment, a layout shift) get before/after captures as their proof and no test. A server-only fix with no visible surface ships the test plus a short runtime transcript.
 - Never wait on sleeps or polling. Await the event, promise, or queue item that marks the milestone. A test that needs a timeout to pass is wrong.
