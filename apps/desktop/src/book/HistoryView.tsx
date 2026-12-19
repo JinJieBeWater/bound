@@ -230,7 +230,7 @@ export function HistoryView(props: HistoryViewProps) {
               )}
             </If>
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               testID="history-restore"
               disabled={selected() === undefined || selected()?.id === versions()?.[0]?.id}

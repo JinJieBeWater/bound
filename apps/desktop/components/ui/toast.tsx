@@ -853,9 +853,10 @@ function ToastItem(props: {
       accessibilityLabel={[record().title, record().description].filter(Boolean).join(". ")}
       onDismissRequest={() => dismiss(props.store, props.entry.id, { reason: "swipe" })}
       swipeDirection={props.swipeDirection}
-      class={motionClass(["opacity", "transform"], motion.fast)}
+      // bound: the design's toast rises 16 over base and leaves the way it came over fast.
+      class={motionClass(["opacity", "transform"], props.entry.status === "ending" ? motion.fast : motion.base)}
       startingClass="opacity-0 translate-y-4"
-      endingClass="opacity-0 scale-95"
+      endingClass="opacity-0 translate-y-4"
       swipingClass="transition-none"
     >
       <ToastIcon />

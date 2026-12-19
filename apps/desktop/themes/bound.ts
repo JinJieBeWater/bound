@@ -85,8 +85,12 @@ export const bound = defineTheme({
     },
     passive: { restOpacity: 0.5, pressedOpacity: 0.7, valueOpacity: 0.6 },
   },
-  // A button's corner follows its size: 8 at md, half that at sm.
-  controls: { button: { corner: { sm: 4, md: 8, lg: 8 } } },
+  // A button's corner follows its size: 8 at md, half that at sm. No button rests on a shadow, and the chosen tab
+  // has no edge in the dark either: on the paper only fields and floating surfaces draw a line.
+  controls: {
+    button: { corner: { sm: 4, md: 8, lg: 8 }, shade: "none" },
+    tabs: { indicator: { dark: { background: "rgba(255,255,255,0.14)", border: "transparent" } } },
+  },
   motion: {
     instant: { duration: 120, easing: "out-cubic" },
     fast: { duration: 180, easing: "out-cubic" },

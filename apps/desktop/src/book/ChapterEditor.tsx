@@ -26,6 +26,7 @@ import { FindBar } from "./FindBar.tsx";
 import { pick, type Find, type Range } from "./find.ts";
 import { SelectionBar } from "./SelectionBar.tsx";
 import { TextSync } from "./textSync.ts";
+import { Appear, entrance, Presence } from "../Presence.tsx";
 
 /** A text of a document, shown and saved: the value to show, and what to call as the writer types. */
 export function useText(doc: string, part: TextPart) {
@@ -126,8 +127,9 @@ function NarrowOutlinePage(props: {
   onClose: () => void;
 }) {
   keymap.bind("escape", props.onClose, { overFocused: true, when: "always" });
+  const fade = entrance();
   return (
-    <Scroll fadingEdgeLength={{ start: token("fade"), end: token("fade") }} class="flex-1" contentClass="items-center px-6">
+    <Scroll fadingEdgeLength={{ start: token("fade"), end: token("fade") }} class="flex-1" contentClass="items-center px-6" style={fade.style}>
       <View testID="outline-page" class={`${column()} pb-24`}>
         <Text class={`mb-1.5 ${type.meta} text-fg3`}>{props.eyebrow} · 章纲</Text>
         <Text class={`${type.heading} ${props.title ? "text-foreground" : "text-fg3"}`}>{props.title || "无标题"}</Text>
@@ -345,7 +347,7 @@ export function ChapterEditor(props: ChapterEditorProps) {
       <If
         when={narrowOutline()}
         else={
-          <View class="relative flex-1">
+          <Appear class="relative flex-1">
             <Scroll
               ref={(node: ScrollRef) => (page = node)}
               onLayout={(e) => (viewport = e.bounds.size.height)}
@@ -434,24 +436,26 @@ export function ChapterEditor(props: ChapterEditorProps) {
               </View>
             </Scroll>
             {/* Tufte-style margin outline on the same paper surface: sticky as prose scrolls, zero box or border. */}
-            <If when={wideMargin()}>
-              <View
-                testID="outline-margin"
-                style={{ position: "absolute", top: token("page-inset"), right: spreadLayout().right, width: MARGIN_W }}
-              >
-                <Text class={`mb-2 ${type.meta} text-fg3`}>章纲</Text>
-                <Input
-                  testID="chapter-outline"
-                  multiline
-                  value={outline.value() ?? ""}
-                  placeholder="写几句章纲…"
-                  accessibilityLabel="章纲"
-                  onChange={(e) => outline.edit(e.value)}
-                  class={`max-h-[420px] border-0 bg-transparent p-0 ${type.ui} text-muted-foreground placeholder:text-fg3`}
-                />
-              </View>
-            </If>
-          </View>
+            <Presence when={wideMargin()}>
+              {(_, fade) => (
+                <View
+                  testID="outline-margin"
+                  style={[{ position: "absolute", top: token("page-inset"), right: spreadLayout().right, width: MARGIN_W }, fade.style]}
+                >
+                  <Text class={`mb-2 ${type.meta} text-fg3`}>章纲</Text>
+                  <Input
+                    testID="chapter-outline"
+                    multiline
+                    value={outline.value() ?? ""}
+                    placeholder="写几句章纲…"
+                    accessibilityLabel="章纲"
+                    onChange={(e) => outline.edit(e.value)}
+                    class={`max-h-[420px] border-0 bg-transparent p-0 ${type.ui} text-muted-foreground placeholder:text-fg3`}
+                  />
+                </View>
+              )}
+            </Presence>
+          </Appear>
         }
       >
         <NarrowOutlinePage
@@ -463,9 +467,13 @@ export function ChapterEditor(props: ChapterEditorProps) {
           onClose={props.onCloseOutline}
         />
       </If>
-      <If when={!narrowOutline() && !props.covered && find.opened() === 0 && !barHidden() && !composing() && selected() !== "" ? selectionBox() : undefined}>
-        {(anchor) => (
+      <Presence
+        when={!narrowOutline() && !props.covered && find.opened() === 0 && !barHidden() && !composing() && selected() !== "" ? selectionBox() : undefined}
+        enter={{ y: 4, scale: 0.97 }}
+      >
+        {(anchor, fade) => (
           <SelectionBar
+            motion={fade}
             selected={selected()}
             anchor={anchor()}
             lore={props.lore}
@@ -482,7 +490,7 @@ export function ChapterEditor(props: ChapterEditorProps) {
             }}
           />
         )}
-      </If>
+      </Presence>
       {/* Borderless status strip aligned to the prose/spread edge: word count, or save error + retry. */}
       <View class="h-8 items-center px-6">
         <View
@@ -511,7 +519,8 @@ export function ChapterEditor(props: ChapterEditorProps) {
               </If>
             }
           >
-            <View
+            <Appear
+              y={4}
               class="flex-row items-center gap-2"
               tooltip={tooltipBubble(failures() >= 3 ? "保存失败，请检查磁盘空间后重试" : "保存失败，稍后将自动重试")}
             >
@@ -523,7 +532,7 @@ export function ChapterEditor(props: ChapterEditorProps) {
                   重试
                 </Button>
               </If>
-            </View>
+            </Appear>
           </If>
         </View>
       </View>

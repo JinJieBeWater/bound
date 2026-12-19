@@ -19,8 +19,9 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { createToaster } from "@/components/ui/toast";
+import { Toggle } from "@/components/ui/toggle";
 import { tooltipBubble } from "@/components/ui/tooltip";
-import { ChevronDown, Plus, Search, Trash2, X } from "@/components/icons";
+import { ChevronDown, Plus, Search, TextAlignStart, Trash2, X } from "@/components/icons";
 import { type } from "./look.ts";
 
 function Section(props: { title: string; children: JSX.Element }) {
@@ -36,7 +37,7 @@ function Section(props: { title: string; children: JSX.Element }) {
 
 const Row = (props: { children: JSX.Element }) => <View class="flex-row flex-wrap items-center gap-3">{props.children}</View>;
 
-const variants = ["default", "outline", "secondary", "ghost", "destructive"] as const;
+const variants = ["default", "secondary", "ghost", "destructive"] as const;
 
 export function Overview() {
   const tab = signal("toc");
@@ -72,7 +73,7 @@ export function Overview() {
               <Button size={size} disabled>
                 禁用
               </Button>
-              <Button size={size} variant="outline" pending>
+              <Button size={size} variant="secondary" pending>
                 请求中
               </Button>
             </Row>
@@ -81,6 +82,17 @@ export function Overview() {
             <IconButton icon={Search} size="sm" accessibilityLabel="sm" tooltip={tooltipBubble("sm", { shortcut: "mod+k" })} />
             <IconButton icon={Trash2} accessibilityLabel="md" />
             <IconButton icon={Trash2} disabled accessibilityLabel="禁用" />
+          </Row>
+        </Section>
+
+        <Section title="Toggle · 关、开、禁用">
+          <Row>
+            <Toggle icon={TextAlignStart} accessibilityLabel="关" />
+            <Toggle icon={TextAlignStart} defaultPressed accessibilityLabel="开" />
+            <Toggle icon={TextAlignStart} disabled accessibilityLabel="禁用" />
+            <Toggle size="sm" defaultPressed>
+              陆衡
+            </Toggle>
           </Row>
         </Section>
 
@@ -174,12 +186,12 @@ export function Overview() {
 
         <Section title="Dialog · AlertDialog · Sheet · Toast">
           <Row>
-            <Button variant="outline" onPress={() => dialog.set(true)}>
+            <Button variant="secondary" onPress={() => dialog.set(true)}>
               新建书…
             </Button>
             <AlertDialog>
               <AlertDialogTrigger>
-                <Button variant="outline">AlertDialog</Button>
+                <Button variant="secondary">AlertDialog</Button>
               </AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
@@ -194,10 +206,10 @@ export function Overview() {
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
-            <Button variant="outline" onPress={() => sheet.set(true)}>
+            <Button variant="secondary" onPress={() => sheet.set(true)}>
               Sheet
             </Button>
-            <Button variant="outline" onPress={() => void toast("已删除「第六十四章 白鹤楼」", { action: { label: "撤销", onPress: () => {} } })}>
+            <Button variant="secondary" onPress={() => void toast("已删除「第六十四章 白鹤楼」", { action: { label: "撤销", onPress: () => {} } })}>
               Toast
             </Button>
           </Row>
@@ -210,7 +222,7 @@ export function Overview() {
             <DialogDescription>对话框：圆角 12，内边距 24，最重一档阴影。</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onPress={() => dialog.set(false)}>
+            <Button variant="secondary" onPress={() => dialog.set(false)}>
               取消
             </Button>
             <Button onPress={() => dialog.set(false)}>创建</Button>

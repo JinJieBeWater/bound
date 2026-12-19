@@ -178,7 +178,7 @@ function General(props: { prefs: Preferences; updates: Updates }) {
               when={updates.state().kind === "ready"}
               else={
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
                   testID="update-check"
                   pending={updates.state().kind === "downloading"}
@@ -218,7 +218,7 @@ function General(props: { prefs: Preferences; updates: Updates }) {
       </Group>
       <Group title="文件与启动">
         <Row first label="默认存储位置" detail={shortPath(props.prefs.booksDir)}>
-          <Button variant="outline" size="sm" testID="pref-books-dir" onPress={chooseBooksDir}>
+          <Button variant="secondary" size="sm" testID="pref-books-dir" onPress={chooseBooksDir}>
             更改…
           </Button>
           <Button variant="ghost" size="sm" onPress={() => revealPath(props.prefs.booksDir).catch(() => {})}>

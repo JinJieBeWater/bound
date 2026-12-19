@@ -1,5 +1,5 @@
 import type { LoreEntry, Plan, SearchHit } from "@bound/contracts";
-import { computed, effect, keymap, List, Overlay, signal, Text, token, View } from "nsh";
+import { computed, effect, keymap, List, Overlay, signal, Text, token, View, type Motion } from "nsh";
 import { type CommandItem } from "nsh/base";
 import { Button } from "@/components/ui/button";
 import { Command } from "@/components/ui/command";
@@ -40,6 +40,8 @@ export interface SearchPaletteProps {
   /** Goes to `hit`, selecting its `length` characters in a chapter's text. */
   onJump: (hit: SearchHit, length: number) => void;
   onListAll: (query: string, hits: ReadonlyArray<SearchHit>) => void;
+  /** Its entrance and exit (`Presence`): the scrim takes the fade, the panel the rise. */
+  motion: Motion;
 }
 
 /** ⌘K (T3 Code's CommandDialog): the whole book searched as the writer types, and the app's commands. */
@@ -98,8 +100,8 @@ export function SearchPalette(props: SearchPaletteProps) {
   });
 
   return (
-    <Overlay onCancel={props.onClose} onPressOutside={props.onClose} class="absolute inset-0 items-center bg-scrim pt-[88px]">
-      <View testID="palette" class="w-[576px] rounded-lg shadow-lg">
+    <Overlay onCancel={props.onClose} onPressOutside={props.onClose} class="absolute inset-0 items-center bg-scrim pt-[88px]" style={{ opacity: props.motion.opacity }}>
+      <View testID="palette" class="w-[576px] rounded-lg shadow-lg" style={{ transform: props.motion.transform }}>
         <Command
           autoFocus
           filterable={false}

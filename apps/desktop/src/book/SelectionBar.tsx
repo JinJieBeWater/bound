@@ -1,10 +1,12 @@
 import type { LoreEntry } from "@bound/contracts";
-import { Clipboard, effect, Overlay, signal, Text, untracked, View, type Bounds, type ViewRef } from "nsh";
+import { Clipboard, effect, Overlay, signal, Text, untracked, View, type Bounds, type Motion, type ViewRef } from "nsh";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { Toggle } from "@/components/ui/toggle";
 import { Copy, PanelLeft, Search } from "@/components/icons";
 import { popupSurface } from "@/lib/ui/popup";
-import { type } from "../look.ts";
+import { motion as themeMotion } from "@/lib/ui/theme";
+import { animateLayout, type } from "../look.ts";
 import { useText } from "./ChapterEditor.tsx";
 
 /** The lore entry `selected` names exactly (its name or one of its other names). */
@@ -53,6 +55,8 @@ export interface SelectionBarProps {
   keyCard: boolean;
   onReturn: () => void;
   onClose: () => void;
+  /** Its entrance and exit (`Presence`). */
+  motion: Motion;
 }
 
 /**
@@ -63,8 +67,13 @@ export interface SelectionBarProps {
  */
 export function SelectionBar(props: SelectionBarProps) {
   const card = signal(false);
+  // The card grows away from the selection over base and folds over fast.
+  const growCard = (on: boolean) => {
+    animateLayout(on ? themeMotion.base : themeMotion.fast);
+    card.set(on);
+  };
   effect(() => {
-    if (props.keyCard && entry() !== undefined) untracked(() => card.set(true));
+    if (props.keyCard && entry() !== undefined) untracked(() => growCard(true));
   });
   const below = signal(false);
   const entry = () => loreNamed(props.lore, props.selected);
@@ -77,25 +86,25 @@ export function SelectionBar(props: SelectionBarProps) {
       offset={8}
       onCancel={() => {
         if (!props.keyCard) return props.onClose();
-        card.set(false);
+        growCard(false);
         props.onReturn();
       }}
       onPosition={(e) => below.set(e.placement === "bottom")}
     >
       {/* One card, moved by the order alone: built again on each side, it would shrink while its text loads and flip back. */}
-      <View testID="selection-bar" class={below() ? "flex-col" : "flex-col-reverse"} style={[popupSurface(), { padding: 4 }]}>
+      <View testID="selection-bar" class={below() ? "flex-col" : "flex-col-reverse"} style={[popupSurface(), { padding: 4 }, props.motion.style]}>
         <View class="flex-row items-center gap-0.5">
           <If when={entry()}>
             {(e) => (
               <>
-                <Button variant={card() ? "secondary" : "ghost"} size="sm" focusable={false} testID="selection-lore" onPress={() => card.update((on) => !on)}>
+                <Toggle size="sm" text pressed={card()} focusable={false} testID="selection-lore" accessibilityLabel={`${e().name}，设定卡片`} onPressedChange={growCard}>
                   <View class="flex-row items-baseline gap-1">
                     <Text class={`${type.ui} font-semibold text-foreground`}>{e().name}</Text>
                     <If when={e().category}>
                       <Text class={`${type.ui} text-fg3`}>· {e().category.split("/")[0]}</Text>
                     </If>
                   </View>
-                </Button>
+                </Toggle>
                 <Separator orientation="vertical" class="mx-1 h-4" />
               </>
             )}

@@ -13,6 +13,9 @@ import { tooltipBubble } from "@/components/ui/tooltip";
 import { IconButton } from "@/components/ui/button";
 import { FilePlus, FolderPlus, History, PanelLeft, Plus, Search, TextAlignStart } from "@/components/icons";
 import { motionClass } from "@/lib/ui/motion";
+import { Toggle } from "@/components/ui/toggle";
+import { motion as themeMotion } from "@/lib/ui/theme";
+import { Appear, Presence } from "../Presence.tsx";
 import { feedback } from "@/lib/ui/theme";
 import { ChapterEditor } from "./ChapterEditor.tsx";
 import type { Find } from "./find.ts";
@@ -548,40 +551,46 @@ export function BookWindow(props: BookWindowProps) {
           </If>
           <If when={tab() === "toc" ? plan() : undefined}>
             {(p) => (
-              <Toc
-                plan={p()}
-                current={current()?.id}
-                onOpen={open}
-                onNewChapter={newChapter}
-                onChapterMenu={chapterMenu}
-                onVolumeMenu={volumeMenu}
-                onFocusVolume={focusedVolume.set}
-                naming={naming()}
-                focusCurrent={fromSearch()}
-                onNamed={named}
-              />
+              <Appear class="flex-1">
+                <Toc
+                  plan={p()}
+                  current={current()?.id}
+                  onOpen={open}
+                  onNewChapter={newChapter}
+                  onChapterMenu={chapterMenu}
+                  onVolumeMenu={volumeMenu}
+                  onFocusVolume={focusedVolume.set}
+                  naming={naming()}
+                  focusCurrent={fromSearch()}
+                  onNamed={named}
+                />
+              </Appear>
             )}
           </If>
           <If when={tab() === "search" ? plan() : undefined}>
             {(p) => (
               <Each of={resultList()} key={(r) => r}>
                 {(r) => (
-                  <SearchResults
-                    plan={p()}
-                    query={r().query}
-                    hits={r().hits}
-                    onJump={jump}
-                    onBack={() => {
-                      fromSearch.set(true);
-                      tab.set("toc");
-                    }}
-                  />
+                  <Appear class="flex-1" timing={themeMotion.base}>
+                    <SearchResults
+                      plan={p()}
+                      query={r().query}
+                      hits={r().hits}
+                      onJump={jump}
+                      onBack={() => {
+                        fromSearch.set(true);
+                        tab.set("toc");
+                      }}
+                    />
+                  </Appear>
                 )}
               </Each>
             )}
           </If>
           <If when={tab() === "lore"}>
-            <LoreTab entries={lore() ?? []} current={view().kind === "lore" ? (view() as { id: string }).id : undefined} onOpen={openLore} onMenu={loreMenu} />
+            <Appear class="flex-1">
+              <LoreTab entries={lore() ?? []} current={view().kind === "lore" ? (view() as { id: string }).id : undefined} onOpen={openLore} onMenu={loreMenu} />
+            </Appear>
           </If>
           <View testID="sidebar-edge" {...resize.panHandlers} style={{ cursor: "col-resize" }} class="absolute bottom-0 right-0 top-0 w-1.5" />
         </View>
@@ -656,13 +665,13 @@ export function BookWindow(props: BookWindowProps) {
           class={`absolute right-4 top-0 h-(--h-bar) flex-row items-center gap-1 ${motionClass("opacity")} ${toolsShown() ? "opacity-100" : "opacity-0"}`}
         >
           <If when={chapterShown() !== undefined}>
-            <IconButton
+            <Toggle
               testID="outline-toggle"
-              variant={outlineOpen() ? "secondary" : "ghost"}
+              pressed={outlineOpen()}
               icon={TextAlignStart}
-              accessibilityLabel={outlineOpen() ? "隐藏章纲" : "显示章纲"}
+              accessibilityLabel="章纲"
               tooltip={tooltipBubble(outlineOpen() ? "隐藏章纲" : "显示章纲", { shortcut: "mod+\\" })}
-              onPress={toggleOutline}
+              onPressedChange={toggleOutline}
             />
           </If>
           <IconButton testID="top-search" icon={Search} accessibilityLabel="搜索全书" tooltip={tooltipBubble("搜索全书", { shortcut: "mod+k" })} onPress={search} />
@@ -683,9 +692,10 @@ export function BookWindow(props: BookWindowProps) {
           {titleRow()}
         </View>
       </If>
-      <If when={props.palette() !== undefined ? plan() : undefined}>
-        {(p) => (
+      <Presence when={props.palette() !== undefined ? plan() : undefined} enter={{ timing: themeMotion.base, y: 8, scale: 0.97 }} exit={themeMotion.fast}>
+        {(p, fade) => (
           <SearchPalette
+            motion={fade}
             plan={p()}
             lore={lore() ?? []}
             query={props.palette() ?? ""}
@@ -698,7 +708,7 @@ export function BookWindow(props: BookWindowProps) {
             }}
           />
         )}
-      </If>
+      </Presence>
       <Toaster />
     </View>
   );

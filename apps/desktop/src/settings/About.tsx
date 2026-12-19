@@ -23,7 +23,7 @@ export function About(props: { updates: Updates; dataDir: () => string | undefin
         <Text class={`${type.meta} text-muted-foreground`}>{version === undefined ? "开发版" : `版本 ${version}${build ? `（${build}）` : ""}`}</Text>
         <Text class={`${type.ui} mt-2 text-muted-foreground`}>长篇小说写作工具</Text>
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           class="mt-3"
           testID="about-check"

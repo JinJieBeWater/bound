@@ -54,7 +54,8 @@ One `size` sets height, padding, text, icon, gap and radius together. Heights ar
 - Spacing comes from 4 · 8 · 12 · 16 · 24 · 32 · 48 only.
 - Radii are 8 for controls, 12 for dialogs and ⌘K, and 4 for small controls and selection grounds. Nested shapes are concentric: an inner radius equals the outer radius minus the gap. A floating bar is 8 with 4 padding, so its buttons are sm with radius 4.
 - A scroll edge with no hairline fades its content over 12 (`fadingEdgeLength`, token `fade`), on that edge only.
-- Shadows: `shadow-sm` for tabs, outline buttons and covers. The default shadow for floating bars and toasts. `shadow-lg` only for dialogs and ⌘K.
+- Shadows: `shadow-sm` for the chosen tab and covers. The default shadow for floating bars and toasts. `shadow-lg` only for dialogs and ⌘K. No button rests on a shadow (`themes/bound.ts`).
+- Edges: on the paper only fields and floating surfaces draw one. Buttons are `ghost` in bars and inline, `secondary` (a flat grey) when they stand on a page, `default` for at most one main action per surface, and `destructive`; `outline` is not used.
 
 ## Interaction states
 
@@ -68,6 +69,8 @@ One `size` sets height, padding, text, icon, gap and radius together. Heights ar
 | Cover | Scales to 1.01 | `press` ground | | | | |
 
 Buttons press to 0.97 on a soft settle (`cubic-bezier(0.22, 1, 0.36, 1)`), and icon buttons to 0.95.
+
+Something that is on (the 章纲 switch, the lore name in the selection bar) is a `Toggle`, on at the same flat `accent` as a current row. Only the chosen tab rests raised, with no edge in either appearance.
 
 ## Motion
 
@@ -83,6 +86,7 @@ Buttons press to 0.97 on a soft settle (`cubic-bezier(0.22, 1, 0.36, 1)`), and i
 - Offsets are 4, 8 and 16. Entering starts from a scale of 0.97.
 - Nothing repaints continuously.
 - With Reduce Motion on, transitions finish at once, with no offset or scale. Layout changes jump.
+- A page, chapter or tab's content that takes the place fades in (`Appear`); an overlay that comes and goes keeps itself through its exit (`Presence`). Both are in `src/Presence.tsx`.
 
 ## Words
 

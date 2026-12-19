@@ -1,6 +1,7 @@
 import type { LoreEntry } from "@bound/contracts";
 import { Scroll, signal, Text, token, View } from "nsh";
 import { Input } from "nsh/base";
+import { Appear } from "../Presence.tsx";
 import { Separator } from "@/components/ui/separator";
 import { call } from "../client.ts";
 import { useText } from "./ChapterEditor.tsx";
@@ -26,7 +27,7 @@ export function LorePage(props: { entry: LoreEntry; focusName?: boolean }) {
     });
 
   return (
-    <View class="flex-1">
+    <Appear class="flex-1">
       <TopBar />
       <Scroll fadingEdgeLength={{ start: token("fade"), end: token("fade") }} class="flex-1" contentClass="items-center px-6">
         <View class={`${column()} pb-24`}>
@@ -74,6 +75,6 @@ export function LorePage(props: { entry: LoreEntry; focusName?: boolean }) {
           <Prose testID="lore-text" text={text} placeholder="开始记录设定说明…" label="设定说明" />
         </View>
       </Scroll>
-    </View>
+    </Appear>
   );
 }

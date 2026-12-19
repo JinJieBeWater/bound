@@ -1,26 +1,27 @@
 import type { Plan, Trash } from "@bound/contracts";
 import { computed, List, resource, signal, Text, token, View, type ViewRef } from "nsh";
+import { Appear } from "../Presence.tsx";
+import { motion as themeMotion } from "@/lib/ui/theme";
 import { call } from "../client.ts";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft } from "@/components/icons";
-import { column, columnWidth, type } from "../look.ts";
+import { animateLayout, column, columnWidth, type } from "../look.ts";
 import { TopBar } from "./TopBar.tsx";
 import { deletedLabel, volumeLabel } from "./format.ts";
 
 function Row(props: { id: string; title: string; detail: string; onRestore: () => void; ref: (node: ViewRef) => void }) {
   return (
-    <View class="-mx-3 flex-row items-center gap-4 rounded-md px-3 py-2 hover:bg-hover" accessibilityLabel={`${props.title || "未命名"}，${props.detail}`}>
+    <View class="flex-row items-center gap-4 py-2" accessibilityLabel={`${props.title || "未命名"}，${props.detail}`}>
       <View class="flex-1">
         <Text class={`${type.ui} text-foreground`}>{props.title || "未命名"}</Text>
         <Text class={`mt-0.5 ${type.meta} text-fg3`}>{props.detail}</Text>
       </View>
-      <Button variant="outline" size="sm" testID={`restore-${props.title || props.id}`} onPress={props.onRestore} ref={props.ref}>
+      <Button variant="secondary" size="sm" testID={`restore-${props.title || props.id}`} onPress={props.onRestore} ref={props.ref}>
         恢复
       </Button>
     </View>
   );
 }
-
 
 export type Restored = { id: string; kind: "chapter" | "volume" | "lore"; name: string };
 
@@ -50,6 +51,7 @@ export function TrashPage(props: { plan: () => Plan; lore: () => unknown; onExit
     const items = rows().filter((r) => !("section" in r));
     const at = items.findIndex((r) => r.key === restored.id);
     const next = items[at + 1] ?? items[at - 1];
+    animateLayout();
     gone.update((set) => new Set(set).add(restored.id));
     queueMicrotask(() => (next ? buttons.get(next.key) : exit)?.focus());
     void call((c) => c.RestoreDeleted({ id: restored.id })).then(() => {
@@ -97,7 +99,7 @@ export function TrashPage(props: { plan: () => Plan; lore: () => unknown; onExit
   });
 
   return (
-    <View testID="trash" class="flex-1">
+    <Appear testID="trash" class="flex-1" timing={themeMotion.base}>
       <TopBar>
         <View class={`${columnWidth()} flex-1 flex-row items-center`}>
           <Button
@@ -125,7 +127,9 @@ export function TrashPage(props: { plan: () => Plan; lore: () => unknown; onExit
               回收站
             </Text>
             <If when={empty()}>
-              <Text class={`mt-4 ${type.ui} text-muted-foreground`}>回收站为空</Text>
+              <Appear class="mt-4">
+                <Text class={`${type.ui} text-muted-foreground`}>回收站为空</Text>
+              </Appear>
             </If>
           </View>
         }
@@ -149,6 +153,6 @@ export function TrashPage(props: { plan: () => Plan; lore: () => unknown; onExit
           </Each>
         )}
       </List>
-    </View>
+    </Appear>
   );
 }
