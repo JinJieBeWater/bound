@@ -12,7 +12,7 @@ function Row(props: { id: string; title: string; detail: string; onRestore: () =
     <View class="flex-row items-center gap-4 py-2" accessibilityLabel={`${props.title || "未命名"}，${props.detail}`}>
       <View class="flex-1">
         <Text class={`${type.ui} text-foreground`}>{props.title || "未命名"}</Text>
-        <Text class={`mt-0.5 ${type.meta} text-fg3`}>{props.detail}</Text>
+        <Text class={`mt-0.5 ${type.meta} text-muted-foreground`}>{props.detail}</Text>
       </View>
       <Button variant="secondary" size="sm" testID={`restore-${props.title || props.id}`} onPress={props.onRestore} ref={props.ref}>
         恢复
@@ -136,7 +136,7 @@ export function TrashPage(props: { plan: () => Plan; lore: () => unknown; onExit
               return (
                 <View class={`${columnWidth()}`}>
                   {"section" in item ? (
-                    <Text role="header" class={`pb-1 pt-6 ${type.meta} text-fg3`}>
+                    <Text role="header" class={`pb-1 pt-6 ${type.meta} text-muted-foreground`}>
                       {item.section}
                     </Text>
                   ) : (

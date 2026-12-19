@@ -20,15 +20,15 @@ Where this file and the document disagree, the document wins, and this file gets
 
 ## Tokens
 
-Every colour, size, radius and duration is a token. Presentation code never holds a literal. The tokens live in `theme.json` for classes, and in `themes/bound.ts` for the values components read at run time. The names follow the guide's semantic roles. Names outside the role table are `fg3`, `hover`, `press`, `sel`, `ins`, `hl`, `cover` and the `sidebar-*` washes.
+Every colour, size, radius and duration is a token. Presentation code never holds a literal. The colours, shadows and surface finish are NSH Gallery's (`lib/ui/base.ts`), which `themes/bound.ts` extends with the design's shapes, sizes and motion; `theme.json` holds the same colours for classes. The names follow the guide's semantic roles. Names outside the role table are `hover`, `press`, `sel`, `ins`, `hl`, `cover` and the `sidebar-*` washes.
 
 | Role | Token | Use |
 |---|---|---|
 | Grounds | `background`, `sidebar`, `popover`, `cover` | The text layer, the material tint (the only layer that sets transparency), every overlay, a book's cover |
-| Text | `foreground`, `muted-foreground`, `fg3` | Three greys. `fg3` passes 4.5:1 on hover and current grounds |
-| Lines | `border`; `input` | Section hairlines. A field's edge, at least 3:1 against its ground |
-| States | `hover` 4% < `accent` (current) 7% < `press` 10% | One grey at rising strength. On the material: `sidebar-hover` 3%, `sidebar-accent` 6%, `sidebar-press` 8% |
-| Citrus | `primary`, `primary-hover`, `primary-press`, `primary-ink`, `ring`, `sel`, `hl`, `ins` | NSH citrus green accent (`#b4e04a` / `#c4ec6a`, dark ink `#13160c`, line ink `#4a840a` / `#c8f26d`). Only for the primary action, switches, selection and find hits, the caret and focus ring, and text added in history |
+| Text | `foreground`, `muted-foreground` | Two greys. What the writer typed is `foreground`, in a field too; `muted-foreground` is for labels, meta and placeholders |
+| Lines | `border`, `line`; `input` | Frames and section hairlines. A field's edge is the gallery's quiet hairline, under 3:1 |
+| States | `hover` 4% < `accent` (current) < `press` 10% | A row's grounds. On the material: `sidebar-hover` 3%, `sidebar-accent` 6%, `sidebar-press` 8% |
+| Citrus | `primary`, `primary-ink`, `sel`, `hl`, `ins` | NSH citrus green (`#b4e04a` / `#c4ec6a`) under dark ink `#13160c`; lime text, icons and the caret are `primary-ink` (`#457f00` / `#c4ec6a`). Only for the primary action, switches, selection and find hits, the caret, and text added in history. The focus `ring` is a neutral grey |
 | Red | `destructive` | Only for delete and 未保存 |
 
 The board's `--current` is `accent` here, because Tailwind's `bg-current` means `currentColor`.
@@ -54,23 +54,20 @@ One `size` sets height, padding, text, icon, gap and radius together. Heights ar
 - Spacing comes from 4 · 8 · 12 · 16 · 24 · 32 · 48 only.
 - Radii are 8 for controls, 12 for dialogs and ⌘K, and 4 for small controls and selection grounds. Nested shapes are concentric: an inner radius equals the outer radius minus the gap. A floating bar is 8 with 4 padding, so its buttons are sm with radius 4.
 - A scroll edge with no hairline fades its content over 12 (`fadingEdgeLength`, token `fade`), on that edge only.
-- Shadows: `shadow-sm` for the chosen tab and covers. The default shadow for floating bars and toasts. `shadow-lg` only for dialogs and ⌘K. No button rests on a shadow (`themes/bound.ts`).
-- Edges: on the paper only fields and floating surfaces draw one. Buttons are `ghost` in bars and inline, `secondary` (a flat grey) when they stand on a page, `default` for at most one main action per surface, and `destructive`; `outline` is not used.
+- Shadows are the theme's surfaces (`surface(role)`, `surfaceShadow(role)`), never Tailwind's `shadow-*`: `card` for covers and settings groups, `overlay` for menus, toasts and ⌘K, `modal` for dialogs.
+- Buttons are `ghost` in bars and inline, `secondary` (raised: an edge, a top highlight and a contact shadow) when they stand on a page, `default` (the lime with its sheen) for at most one main action per surface, and `destructive`; `outline` is not used.
 
 ## Interaction states
 
 | | Hover | Press | Current / open | Focus (keyboard only) | Disabled | Pending |
 |---|---|---|---|---|---|---|
-| Row, tab, ghost button | `hover` | `press`; rows don't scale | `accent`; no hover on top | 3 px `ring` outside, following the corner | 50% opacity, no hover or press, announced | 70% opacity, same size, no second press, `busy` |
-| secondary | 10% | 14% | | | | |
-| destructive | 18% (rests at 12%) | 26% | | | | |
-| primary | `primary-hover` | `primary-press` | | | | |
-| outline | `hover` | `press` | | | | |
+| Row | `hover` | `press`; rows don't scale | `accent`; no hover on top | 3 px `ring` outside, following the corner | 50% opacity, no hover or press, announced | |
+| Button | the theme's (`feedback` in `lib/ui/base.ts`) | the theme's, scaled to 0.97 | | 3 px `ring` | the theme's | 70% opacity, same size, no second press, `busy` |
 | Cover | Scales to 1.01 | `press` ground | | | | |
 
 Buttons press to 0.97 on a soft settle (`cubic-bezier(0.22, 1, 0.36, 1)`), and icon buttons to 0.95.
 
-Something that is on (the 章纲 switch, the lore name in the selection bar) is a `Toggle`, on at the same flat `accent` as a current row. Only the chosen tab rests raised, with no edge in either appearance.
+Something that is on (the 章纲 switch, the lore name in the selection bar) is a `Toggle`, on at the gallery's neutral `on` ground. The chosen tab is the gallery's pill on its capsule track.
 
 ## Motion
 

@@ -40,7 +40,7 @@ export function Prose(props: { text: ReturnType<typeof useText>; testID?: string
           content: "p-0",
           caret: "bg-primary-ink",
           selection: "bg-sel",
-          placeholder: "text-fg3",
+          placeholder: "text-muted-foreground",
           nodes: { paragraph: `${prose()} ${paragraph} text-foreground` },
         }}
         onChange={() => {

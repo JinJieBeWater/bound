@@ -107,7 +107,7 @@ function NeighborOutline(props: { label: string; chapter: PlanChapter }) {
     <If when={(text() ?? "").trim()}>
       {(body) => (
         <View>
-          <Text class={`mb-1 ${type.meta} text-fg3`}>
+          <Text class={`mb-1 ${type.meta} text-muted-foreground`}>
             {props.label} · {chapterLabel(props.chapter)}
           </Text>
           <Text class={`${type.ui} text-muted-foreground`}>{body()}</Text>
@@ -130,8 +130,8 @@ function NarrowOutlinePage(props: {
   return (
     <Scroll fadingEdgeLength={{ start: token("fade"), end: token("fade") }} class="flex-1" contentClass="items-center px-6">
       <View testID="outline-page" class={`${column()} pb-24`}>
-        <Text class={`mb-1.5 ${type.meta} text-fg3`}>{props.eyebrow} · 章纲</Text>
-        <Text class={`${type.heading} ${props.title ? "text-foreground" : "text-fg3"}`}>{props.title || "无标题"}</Text>
+        <Text class={`mb-1.5 ${type.meta} text-muted-foreground`}>{props.eyebrow} · 章纲</Text>
+        <Text class={`${type.heading} ${props.title ? "text-foreground" : "text-muted-foreground"}`}>{props.title || "无标题"}</Text>
         <Input
           testID="chapter-outline"
           multiline
@@ -140,7 +140,7 @@ function NarrowOutlinePage(props: {
           placeholder="写下本章的剧情走向、关键冲突与转折…"
           accessibilityLabel="章纲"
           onChange={(e) => props.outline.edit(e.value)}
-          class={`mt-6 min-h-[160px] border-0 bg-transparent p-0 ${type.ui} leading-7 text-foreground placeholder:text-fg3`}
+          class={`mt-6 min-h-[160px] border-0 bg-transparent p-0 ${type.ui} leading-7 text-foreground placeholder:text-muted-foreground`}
         />
         <If when={props.prevChapter || props.nextChapter}>
           <View class="mt-8 gap-4">
@@ -364,7 +364,7 @@ export function ChapterEditor(props: ChapterEditorProps) {
                   class="pb-24 pt-(--page-inset)"
                   style={wideMargin() ? { width: spreadLayout().proseW } : undefined}
                 >
-                  <Text testID="chapter-eyebrow" class={`mb-1.5 ${type.meta} text-fg3`}>
+                  <Text testID="chapter-eyebrow" class={`mb-1.5 ${type.meta} text-muted-foreground`}>
                     {eyebrow()}
                   </Text>
                   <Input
@@ -373,7 +373,7 @@ export function ChapterEditor(props: ChapterEditorProps) {
                     placeholder="无标题"
                     accessibilityLabel="章名"
                     onChange={(e) => title.edit(e.value)}
-                    class={`mb-7 border-0 bg-transparent p-0 ${type.heading} text-foreground placeholder:text-fg3`}
+                    class={`mb-7 border-0 bg-transparent p-0 ${type.heading} text-foreground placeholder:text-muted-foreground`}
                   />
                   <If when={text.value() !== undefined}>
                     <RichEditor
@@ -384,9 +384,9 @@ export function ChapterEditor(props: ChapterEditorProps) {
                       autoFocus
                       classes={{
                         content: "p-0",
-                        caret: "bg-primary",
+                        caret: "bg-primary-ink",
                         selection: "bg-sel",
-                        placeholder: "text-fg3",
+                        placeholder: "text-muted-foreground",
                         nodes: { paragraph: `${prose()} ${paragraph} text-foreground` },
                       }}
                       onChange={() => {
@@ -441,7 +441,7 @@ export function ChapterEditor(props: ChapterEditorProps) {
                 testID="outline-margin"
                 style={{ position: "absolute", top: token("page-inset"), right: spreadLayout().right, width: MARGIN_W }}
             >
-                <Text class={`mb-2 ${type.meta} text-fg3`}>章纲</Text>
+                <Text class={`mb-2 ${type.meta} text-muted-foreground`}>章纲</Text>
                 <Input
                   testID="chapter-outline"
                   multiline
@@ -449,7 +449,7 @@ export function ChapterEditor(props: ChapterEditorProps) {
                   placeholder="写几句章纲…"
                   accessibilityLabel="章纲"
                   onChange={(e) => outline.edit(e.value)}
-                  class={`max-h-[420px] border-0 bg-transparent p-0 ${type.ui} text-muted-foreground placeholder:text-fg3`}
+                  class={`max-h-[420px] border-0 bg-transparent p-0 ${type.ui} text-foreground placeholder:text-muted-foreground`}
                 />
               </View>
             </If>
@@ -504,16 +504,16 @@ export function ChapterEditor(props: ChapterEditorProps) {
                   <If
                     when={text.value() === undefined && slow()}
                     else={
-                      <Text testID="chapter-words" class={`${type.meta} text-fg3`}>
+                      <Text testID="chapter-words" class={`${type.meta} text-muted-foreground`}>
                         当前 {groupDigits(props.chapter.words)} 字
                       </Text>
                     }
                   >
-                    <Spinner size="sm" tint={token("fg3") as string} accessibilityLabel="正在打开" />
+                    <Spinner size="sm" tint={token("muted-foreground") as string} accessibilityLabel="正在打开" />
                   </If>
                 }
               >
-                <Text class={`${type.meta} text-fg3`}>按 ⌘\ 或 Esc 回到正文</Text>
+                <Text class={`${type.meta} text-muted-foreground`}>按 ⌘\ 或 Esc 回到正文</Text>
               </If>
             }
           >

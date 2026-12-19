@@ -16,7 +16,7 @@ import { createToaster } from "@/components/ui/toast";
 import { Plus } from "@/components/icons";
 import { Icon } from "@/lib/ui/icons";
 import { motionClass } from "@/lib/ui/motion";
-import { feedback, motion as themeMotion } from "@/lib/ui/theme";
+import { feedback, surfaceShadow, motion as themeMotion } from "@/lib/ui/theme";
 import { type } from "../look.ts";
 
 export interface ShelfProps {
@@ -73,7 +73,8 @@ function Cover(props: { book: RecentBook; onOpen: () => void; onTrash: () => voi
       onFocusOut={() => props.onFocus(false)}
       focusVisibleStyle={feedback.focusRing()}
       hoverStyle={reduceMotion() ? undefined : { transform: [{ scale: 1.01 }] }}
-      class={`group aspect-[3/4] w-(--w-cover) flex-row-reverse gap-1 rounded-md border border-border bg-cover p-4 shadow-sm ${motionClass("transform")}`}
+      class={`group aspect-[3/4] w-(--w-cover) flex-row-reverse gap-1 rounded-md border border-border bg-cover p-4 ${motionClass("transform")}`}
+      style={{ boxShadow: surfaceShadow("card") }}
     >
       {/* Pressed, the cover's own grey deepens by the press wash. */}
       <View class={`absolute inset-0 rounded-md group-active:bg-press ${motionClass("colors", themeMotion.fast)}`} />
@@ -239,8 +240,8 @@ export function Shelf(props: ShelfProps) {
       focusVisibleStyle={feedback.focusRing()}
       class={`aspect-[3/4] w-(--w-cover) items-center justify-center gap-2 rounded-md border border-border hover:bg-hover active:bg-press ${motionClass("colors")}`}
     >
-      <Icon icon={Plus} size={16} tint={token("fg3")} />
-      <Text class={`${type.ui} text-fg3`}>新建书籍</Text>
+      <Icon icon={Plus} size={16} tint={token("muted-foreground")} />
+      <Text class={`${type.ui} text-muted-foreground`}>新建书籍</Text>
     </Press>
   );
   return (
@@ -269,7 +270,7 @@ export function Shelf(props: ShelfProps) {
               ].map(([key, what]) => (
                 <View class="flex-row items-center gap-1">
                   <Kbd>{key}</Kbd>
-                  <Text class={`${type.meta} text-fg3`}>{what}</Text>
+                  <Text class={`${type.meta} text-muted-foreground`}>{what}</Text>
                 </View>
               ))}
             </View>

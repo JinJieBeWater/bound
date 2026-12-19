@@ -169,7 +169,7 @@ export function Overview() {
             <Badge>番外</Badge>
             <Badge variant="outline">只读</Badge>
             <Separator orientation="vertical" class="h-4" />
-            <Spinner tint={token("fg3") as string} />
+            <Spinner tint={token("muted-foreground") as string} />
             <Skeleton class="h-4 w-32 rounded-sm" />
           </Row>
         </Section>

@@ -60,7 +60,7 @@ export function dialogText(): DialogTextLook {
  * it as the overlay's `backdropStyle`.
  */
 export function backdrop(): ViewStyle {
-  // bound: the scrim is theme.json's, lighter in the light appearance than in the dark.
+  // bound: the scrim is theme.json's, so ⌘K's (a class) and a dialog's are one.
   return { backgroundColor: token("scrim") };
 }
 

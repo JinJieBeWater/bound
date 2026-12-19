@@ -12,7 +12,7 @@ export interface ListItemProps {
   label: string | JSX.Element;
   /** A second line under the name (a chapter's outline), in the second grey: the row grows to 56. */
   detail?: string;
-  /** The row's end: a number, a time, 未写; 12 in the faintest grey. */
+  /** The row's end: a number, a time, 未写; 12 in the second grey. */
   end?: string;
   /** An icon in the row's 16 slot, so every row's text starts at the same place. */
   icon?: IconSource;
@@ -23,7 +23,7 @@ export interface ListItemProps {
   /** On the window's material (the sidebar, history's versions): the lighter washes. */
   material?: boolean;
   /** `heading`: a group's own row (a volume, a category), 600. `quiet`: a row that adds something, or a chapter not yet
-   * written, in a fainter grey. */
+   * written, in the second grey. */
   tone?: "default" | "heading" | "quiet";
   /** Groups deep (a chapter under its volume, an entry under its category): each level the width of the icon's slot
    * and its gap, so the text lines up with the group's name. */
@@ -57,7 +57,7 @@ export function ListItem(props: ListItemProps) {
         ? "hover:bg-sidebar-hover active:bg-sidebar-press"
         : "hover:bg-hover active:bg-press";
   const ink = () =>
-    props.tone === "quiet" ? "text-fg3" : props.tone === "heading" ? "font-semibold text-foreground" : "text-foreground";
+    props.tone === "quiet" ? "text-muted-foreground" : props.tone === "heading" ? "font-semibold text-foreground" : "text-foreground";
   return (
     <Press
       testID={props.testID}
@@ -82,7 +82,7 @@ export function ListItem(props: ListItemProps) {
                 class={motionClass("transform", motion.base)}
                 style={props.expanded === undefined ? undefined : { transform: [{ rotate: props.expanded ? "90deg" : "0deg" }] }}
               >
-                <Icon icon={icon()} size={14} tint={token("fg3")} />
+                <Icon icon={icon()} size={14} tint={token("muted-foreground")} />
               </View>
             )}
           </If>
@@ -91,12 +91,12 @@ export function ListItem(props: ListItemProps) {
       <View class="min-w-0 flex-1">
         <Text class={`line-clamp-1 text-ui antialiased ${ink()}`}>{props.label}</Text>
         <If when={props.detail}>
-          <Text class={`line-clamp-1 text-ui antialiased ${props.tone === "quiet" ? "text-fg3" : "text-muted-foreground"}`}>{props.detail}</Text>
+          <Text class={`line-clamp-1 text-ui antialiased ${props.tone === "quiet" ? "text-muted-foreground" : "text-muted-foreground"}`}>{props.detail}</Text>
         </If>
       </View>
       {props.children}
       <If when={props.end}>
-        <Text class="shrink-0 pl-2 text-meta tabular-nums text-fg3 antialiased">{props.end}</Text>
+        <Text class="shrink-0 pl-2 text-meta tabular-nums text-muted-foreground antialiased">{props.end}</Text>
       </If>
       {props.action}
     </Press>

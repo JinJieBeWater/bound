@@ -69,7 +69,7 @@ export function FindBar(props: FindBarProps) {
           onBlur={() => unbindBack?.()}
           style={{ height: token("h-sm") }}
         />
-        <Text testID="find-count" class={`pointer-events-none absolute right-2 ${type.meta} text-fg3`}>
+        <Text testID="find-count" class={`pointer-events-none absolute right-2 ${type.meta} text-muted-foreground`}>
           {count()}
         </Text>
       </View>

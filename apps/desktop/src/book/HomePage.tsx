@@ -16,7 +16,7 @@ function VolumeSection(props: { volume: PlanVolume }) {
   return (
     <View>
       <Separator class="my-6" />
-      <Text role="header" class={`mb-1 ${type.meta} text-fg3`}>
+      <Text role="header" class={`mb-1 ${type.meta} text-muted-foreground`}>
         {props.volume.number ? `第${chineseNumber(props.volume.number)}卷` : "番外卷"}
       </Text>
       <Input
@@ -24,7 +24,7 @@ function VolumeSection(props: { volume: PlanVolume }) {
         placeholder="未命名卷"
         accessibilityLabel="卷名"
         onChange={(e) => title.edit(e.value)}
-        class={`mb-3 border-0 bg-transparent p-0 ${type.section} text-foreground placeholder:text-fg3`}
+        class={`mb-3 border-0 bg-transparent p-0 ${type.section} text-foreground placeholder:text-muted-foreground`}
       />
       <Prose text={outline} placeholder="记录本卷的主线与转折…" label="卷纲" />
     </View>
@@ -45,17 +45,17 @@ export function HomePage(props: { plan: Plan }) {
       <TopBar />
       <Scroll fadingEdgeLength={{ start: token("fade"), end: token("fade") }} class="flex-1" contentClass="items-center px-6">
         <View testID="home" class={`${column()} pb-24`}>
-          <Text class={`mb-1.5 ${type.meta} text-fg3`}>书籍概览</Text>
+          <Text class={`mb-1.5 ${type.meta} text-muted-foreground`}>书籍概览</Text>
           <Input
             testID="home-title"
             value={title()}
             placeholder="未命名书籍"
             accessibilityLabel="书名"
             onChange={(e) => rename(e.value)}
-            class={`border-0 bg-transparent p-0 ${type.heading} text-foreground placeholder:text-fg3`}
+            class={`border-0 bg-transparent p-0 ${type.heading} text-foreground placeholder:text-muted-foreground`}
           />
           <Separator class="my-6" />
-          <Text role="header" class={`mb-2 ${type.meta} text-fg3`}>
+          <Text role="header" class={`mb-2 ${type.meta} text-muted-foreground`}>
             总纲
           </Text>
           <Prose testID="home-synopsis" text={synopsis} placeholder="写下全书主线、核心冲突与结局构想…" label="总纲" />

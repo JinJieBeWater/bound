@@ -185,7 +185,7 @@ export function Toc(props: TocProps) {
       return (
         <View class="mb-0.5 min-h-(--h-row) flex-row items-center gap-1 rounded-md bg-sidebar-accent px-3 py-2">
           <View class="w-4 items-center">
-            <Icon icon={ChevronDown} size={14} tint={token("fg3")} />
+            <Icon icon={ChevronDown} size={14} tint={token("muted-foreground")} />
           </View>
           <Text class={`${type.ui} font-semibold text-muted-foreground`}>{volumeLabel({ ...r().volume, title: "" })} ·</Text>
           <Input
@@ -197,7 +197,7 @@ export function Toc(props: TocProps) {
             onChange={(e) => name.set(e.value)}
             onSubmit={() => finishNaming(r().volume.id)}
             onBlur={() => finishNaming(r().volume.id)}
-            class={`flex-1 border-0 bg-transparent p-0 ${type.ui} font-semibold text-foreground placeholder:text-fg3`}
+            class={`flex-1 border-0 bg-transparent p-0 ${type.ui} font-semibold text-foreground placeholder:text-muted-foreground`}
           />
         </View>
       );

@@ -23,7 +23,7 @@ function LoreCard(props: { entry: LoreEntry; keyboard: boolean; onOpen: () => vo
     <View testID="lore-card" class="w-[344px] px-3 pb-2 pt-3">
       <View class="flex-row items-center gap-2">
         <Text class={`${type.title} text-foreground`}>{props.entry.name}</Text>
-        <Text class={`line-clamp-1 min-w-0 flex-1 ${type.meta} text-fg3`}>{meta()}</Text>
+        <Text class={`line-clamp-1 min-w-0 flex-1 ${type.meta} text-muted-foreground`}>{meta()}</Text>
         <Button
           variant="ghost"
           size="sm"
@@ -101,7 +101,7 @@ export function SelectionBar(props: SelectionBarProps) {
                   <View class="flex-row items-baseline gap-1">
                     <Text class={`${type.ui} font-semibold text-foreground`}>{e().name}</Text>
                     <If when={e().category}>
-                      <Text class={`${type.ui} text-fg3`}>· {e().category.split("/")[0]}</Text>
+                      <Text class={`${type.ui} text-muted-foreground`}>· {e().category.split("/")[0]}</Text>
                     </If>
                   </View>
                 </Toggle>

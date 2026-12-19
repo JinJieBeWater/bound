@@ -57,7 +57,7 @@ function Marked(props: {
   const look = (s: DiffSegment & { hit?: "hit" | "current" }) =>
     [
       s.hit === "current" ? "bg-sel" : s.hit === "hit" ? "bg-hl" : s.kind === "added" && !props.finding ? "bg-ins" : "",
-      s.kind === "removed" ? "text-fg3 line-through" : "",
+      s.kind === "removed" ? "text-muted-foreground line-through" : "",
     ]
       .filter((c) => c !== "")
       .join(" ");
@@ -232,10 +232,10 @@ export function HistoryDialog(props: HistoryDialogProps) {
               <If when={shown()}>
                 {(v) => (
                   <>
-                    <Text class={`${type.heading} ${v().title ? "text-foreground" : "text-fg3"}`}>{v().title || "无标题"}</Text>
+                    <Text class={`${type.heading} ${v().title ? "text-foreground" : "text-muted-foreground"}`}>{v().title || "无标题"}</Text>
                     <If when={v().outline}>
                       <View class="mt-4">
-                        <Text class={`mb-1 ${type.meta} text-fg3`}>章纲</Text>
+                        <Text class={`mb-1 ${type.meta} text-muted-foreground`}>章纲</Text>
                         <Text class={`${type.ui} text-muted-foreground`}>{v().outline}</Text>
                         <Separator class="mt-5" />
                       </View>
@@ -278,7 +278,7 @@ export function HistoryDialog(props: HistoryDialogProps) {
                   const item = r();
                   if ("day" in item) {
                     return (
-                      <Text role="header" class={`px-3 pb-1 ${item.first ? "pt-1" : "pt-4"} ${type.meta} text-fg3`}>
+                      <Text role="header" class={`px-3 pb-1 ${item.first ? "pt-1" : "pt-4"} ${type.meta} text-muted-foreground`}>
                         {item.day}
                       </Text>
                     );

@@ -8,6 +8,7 @@ import { Kbd } from "@/components/ui/kbd";
 import { Icon, type IconSource } from "@/lib/ui/icons";
 import { call } from "../client.ts";
 import { ListItem } from "@/components/ui/list-item";
+import { surfaceShadow } from "@/lib/ui/theme";
 import { type } from "../look.ts";
 import { byChapterOrder, hitsByChapter, markHits, placeOf } from "./search.ts";
 
@@ -103,7 +104,7 @@ export function SearchPalette(props: SearchPaletteProps) {
     <Overlay onCancel={props.onClose} onPressOutside={props.onClose} class="absolute inset-0 items-center bg-scrim pt-[88px]" style={{ opacity: props.motion.opacity }}>
       {/* The scrim is not the title bar: the second press of a double click on 搜索全书 would zoom the window. */}
       <View desktop={{ windowDrag: false }} class="absolute inset-0" />
-      <View testID="palette" class="w-[576px] rounded-lg shadow-lg" style={{ transform: props.motion.transform }}>
+      <View testID="palette" class="w-[576px] rounded-lg" style={{ transform: props.motion.transform, boxShadow: surfaceShadow("overlay") }}>
         <Command
           autoFocus
           filterable={false}
@@ -120,7 +121,7 @@ export function SearchPalette(props: SearchPaletteProps) {
           listStyle={{ paddingHorizontal: 0, paddingVertical: 0 }}
           itemStyle={{ borderRadius: token("radius-md"), minHeight: token("h-row"), paddingHorizontal: 12, paddingVertical: 8 }}
           groupClass="px-3 pb-1 pt-4"
-          renderGroup={(group) => <Text class={`${type.meta} text-fg3`}>{group.heading}</Text>}
+          renderGroup={(group) => <Text class={`${type.meta} text-muted-foreground`}>{group.heading}</Text>}
           items={[...rows().values()].map((r) => r.item)}
           onSelect={(id) => {
             const row = rows().get(id);
@@ -133,7 +134,7 @@ export function SearchPalette(props: SearchPaletteProps) {
             const row = rows().get(entry.id);
             return (
               <View testID={`palette-${entry.id}`} class={`flex-1 flex-row items-center gap-1.5 ${entry.id === "list-all" ? "mt-1" : ""}`}>
-                <If when={row?.icon}>{(icon) => <Icon icon={icon()} size={14} tint={token("fg3")} />}</If>
+                <If when={row?.icon}>{(icon) => <Icon icon={icon()} size={14} tint={token("muted-foreground")} />}</If>
                 <View class="min-w-0 flex-1">
                   {row?.quote ? (
                     <Marked text={entry.label} query={query()} class={`line-clamp-1 ${type.ui} text-muted-foreground`} />
@@ -147,7 +148,7 @@ export function SearchPalette(props: SearchPaletteProps) {
                   </If>
                 </View>
                 <If when={row?.meta}>
-                  <Text class={`${type.meta} text-fg3`}>{row?.meta}</Text>
+                  <Text class={`${type.meta} text-muted-foreground`}>{row?.meta}</Text>
                 </If>
                 <If when={entry.shortcut}>
                   <Kbd>{shortcutLabel(entry.shortcut!)}</Kbd>
@@ -210,7 +211,7 @@ export function SearchResults(props: {
         <View class="mt-1 justify-center">
           <Input testID="search-query" accessibilityLabel="搜索全书" value={query()} onValueChange={search} class={total() > 0 ? "pr-14" : ""} />
           <If when={total() > 0}>
-            <Text class={`absolute right-3 ${type.meta} text-fg3`}>{total()} 处</Text>
+            <Text class={`absolute right-3 ${type.meta} text-muted-foreground`}>{total()} 处</Text>
           </If>
         </View>
         <If when={query().trim() !== "" && total() === 0}>
@@ -224,7 +225,7 @@ export function SearchResults(props: {
               const item = r();
               if ("group" in item) {
                 return (
-                  <Text role="header" class={`px-3 pb-1 pt-4 ${type.meta} text-fg3`}>
+                  <Text role="header" class={`px-3 pb-1 pt-4 ${type.meta} text-muted-foreground`}>
                     {item.group}
                   </Text>
                 );

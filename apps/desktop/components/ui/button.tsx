@@ -704,9 +704,6 @@ function buttonStyles(variant: Live<ButtonVariant> = "secondary", o?: ButtonLook
               const style = feedback.press(intent, { ink: buttonInk(variant) }).activeStyle;
               return intent === "surface" ? stateShade(style) : style;
             })();
-      // bound: the board's press washes, each stronger than its hover.
-      const wash = pressWash(variant);
-      if (wash) Object.assign(pressed, wash);
       return pressStretchOwnsPress() ? withoutPressTransform(pressed) : pressed;
     },
     get focusVisibleStyle(): ViewStyle {
@@ -1218,31 +1215,24 @@ function secondaryHoverStyle(): ViewStyle {
 
 /** The fill a pointer would add to a variant, with no colour of its own. */
 function hoverFill(variant: ButtonVariant): ViewStyle | undefined {
-  // bound: the board's state table: primary its hover colour, secondary 10%, destructive 18%.
-  if (filled(variant)) return { backgroundColor: token("primary-hover") as string };
-  if (variant === "secondary") return { backgroundColor: alpha(colors.foreground, 0.1) };
-  if (variant === "destructive") return { backgroundColor: alpha(colors.destructive, 0.18) };
   if (feedback.hoverOverlay > 0) {
     return feedback.hoverStyle(buttonInk(variant));
   }
-  return variant === "ghost" || !control("button").outline.face ? feedback.hoverStyle() : secondaryHoverStyle();
-}
-
-// bound: the press washes of the board's state table (ghost and outline 10%, secondary 14%, destructive 26%).
-function pressWash(variant: ButtonVariant): ViewStyle | undefined {
-  if (filled(variant)) return { backgroundColor: token("primary-press") as string, opacity: 1 };
-  if (variant === "destructive") return { backgroundColor: alpha(colors.destructive, 0.26) };
-  return { backgroundColor: alpha(colors.foreground, variant === "secondary" ? 0.14 : 0.1) };
+  if (filled(variant)) return { opacity: feedback.hoverFaceOpacity };
+  if (variant === "destructive") {
+    // The theme states this wash as a share of the danger tone: `feedback.hoverDestructiveTint`.
+    return { backgroundColor: alpha(colors.destructive, feedback.hoverDestructiveTint) };
+  }
+  return variant === "ghost" || (variant === "outline" && !control("button").outline.face)
+    ? feedback.hoverStyle()
+    : secondaryHoverStyle();
 }
 
 /** The fill, edge and shade of a variant at rest: the face every other state paints over. A
  * disabled button's own face is `disabledFace`. */
 function restFace(variant: ButtonVariant): ViewStyle {
   if (filled(variant)) return { ...surface("primary").style, opacity: 1 };
-  // bound: the destructive button rests on its colour at 12%.
-  if (variant === "destructive") {
-    return { ...control("button").destructive.style, backgroundColor: alpha(colors.destructive, 0.12) };
-  }
+  if (variant === "destructive") return control("button").destructive.style;
   if (variant === "outline") return outlineStyle();
   if (variant === "ghost") {
     return {

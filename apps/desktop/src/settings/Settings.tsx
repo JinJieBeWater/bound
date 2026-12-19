@@ -5,6 +5,7 @@ import { revealPath } from "nsh/desktop";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { ListItem } from "@/components/ui/list-item";
+import { surfaceShadow } from "@/lib/ui/theme";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
@@ -87,7 +88,9 @@ function Group(props: { title: string; children: JSX.Element }) {
       <Text role="header" class={`${type.meta} px-1 text-muted-foreground`}>
         {props.title}
       </Text>
-      <View class="rounded-xl border border-border bg-card">{props.children}</View>
+      <View class="rounded-xl border border-border bg-card" style={{ boxShadow: surfaceShadow("card") }}>
+        {props.children}
+      </View>
     </View>
   );
 }

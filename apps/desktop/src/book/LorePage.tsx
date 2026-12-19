@@ -30,7 +30,7 @@ export function LorePage(props: { entry: LoreEntry; focusName?: boolean }) {
       <TopBar />
       <Scroll fadingEdgeLength={{ start: token("fade"), end: token("fade") }} class="flex-1" contentClass="items-center px-6">
         <View class={`${column()} pb-24`}>
-          <Text class={`mb-1.5 ${type.meta} text-fg3`}>设定</Text>
+          <Text class={`mb-1.5 ${type.meta} text-muted-foreground`}>设定</Text>
           <Input
             testID="lore-name"
             autoFocus={props.focusName}
@@ -38,11 +38,11 @@ export function LorePage(props: { entry: LoreEntry; focusName?: boolean }) {
             placeholder="未命名设定"
             accessibilityLabel="设定名"
             onChange={(e) => name.edit(e.value)}
-            class={`border-0 bg-transparent p-0 ${type.heading} text-foreground placeholder:text-fg3`}
+            class={`border-0 bg-transparent p-0 ${type.heading} text-foreground placeholder:text-muted-foreground`}
           />
           <View class="mt-4 gap-2">
             <View class="flex-row items-center gap-4">
-              <Text class={`w-10 ${type.meta} text-fg3`}>分类</Text>
+              <Text class={`w-10 ${type.meta} text-muted-foreground`}>分类</Text>
               <Input
                 testID="lore-category"
                 value={category()}
@@ -52,11 +52,11 @@ export function LorePage(props: { entry: LoreEntry; focusName?: boolean }) {
                   category.set(e.value);
                   saveInfo();
                 }}
-                class={`flex-1 border-0 bg-transparent p-0 ${type.ui} text-muted-foreground placeholder:text-fg3`}
+                class={`flex-1 border-0 bg-transparent p-0 ${type.ui} text-foreground placeholder:text-muted-foreground`}
               />
             </View>
             <View class="flex-row items-center gap-4">
-              <Text class={`w-10 ${type.meta} text-fg3`}>外号</Text>
+              <Text class={`w-10 ${type.meta} text-muted-foreground`}>外号</Text>
               <Input
                 testID="lore-aliases"
                 value={aliases()}
@@ -66,7 +66,7 @@ export function LorePage(props: { entry: LoreEntry; focusName?: boolean }) {
                   aliases.set(e.value);
                   saveInfo();
                 }}
-                class={`flex-1 border-0 bg-transparent p-0 ${type.ui} text-muted-foreground placeholder:text-fg3`}
+                class={`flex-1 border-0 bg-transparent p-0 ${type.ui} text-foreground placeholder:text-muted-foreground`}
               />
             </View>
           </View>

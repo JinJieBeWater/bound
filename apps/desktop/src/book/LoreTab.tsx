@@ -79,9 +79,9 @@ export function LoreTab(props: LoreTabProps) {
       when={props.entries.length > 0}
       else={
         <View testID="lore-empty" class="flex-1 items-center justify-center px-6 pb-8">
-          <Icon icon={BookOpen} size={20} tint={token("fg3")} />
+          <Icon icon={BookOpen} size={20} tint={token("muted-foreground")} />
           <Text class={`mt-2.5 ${type.ui} font-semibold text-muted-foreground`}>还没有设定</Text>
-          <Text class={`mt-1 text-center ${type.meta} text-fg3`}>记录人物、地点与伏笔，写作时选中名字即可就地查看</Text>
+          <Text class={`mt-1 text-center ${type.meta} text-muted-foreground`}>记录人物、地点与伏笔，写作时选中名字即可就地查看</Text>
         </View>
       }
     >
