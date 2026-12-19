@@ -284,7 +284,7 @@ test("搜索全书 from a selection: the palette finds every place, lists them i
   await app.waitFor("id:tab-toc", { timeout: 10000 });
 });
 
-test("history: the chapter's versions in place of its text, left with 回到正文", async () => {
+test("history: the chapter's versions in a dialog over its text, closed with 关闭", async () => {
   if (!dataDir) throw new Error("set BOUND_DATA_DIR and BOUND_BOOKS_DIR to one throwaway folder");
   const app = await open("./App.tsx", { network: "live" });
   await app.waitFor("id:new-book", { timeout: 20000 });
@@ -301,10 +301,9 @@ test("history: the chapter's versions in place of its text, left with 回到正�
 
   await app.rightClick("label:第一章 夜雨入城");
   await app.chooseMenuItem("历史版本");
-  // After a native context menu the test's window takes one press to become key again.
-  await app.press("id:tab-toc");
   await app.waitFor("id:history", { timeout: 10000 });
   await app.waitUntil(() => app.texts().includes("当前 · +19 字"), { timeout: 10000 });
+  if (!app.shows("id:chapter-text")) throw new Error("the history took the text's place");
   await app.window("book").screenshot(`${dataDir}/history.png`);
   if (app.enabled("id:history-restore")) throw new Error("the current version cannot be restored over itself");
   await app.press("id:history-exit");

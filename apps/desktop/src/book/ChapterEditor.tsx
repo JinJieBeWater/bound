@@ -305,17 +305,18 @@ export function ChapterEditor(props: ChapterEditorProps) {
     const top = textTop + box.origin.y;
     if (top < offset || top + box.size.height > offset + viewport - 80) scrollTo(top - viewport / 2);
   };
-  find.attach({
+  const finding = find.attach({
     selected,
     // With the bar closed (⌘G) the hits are found for the step alone and not left on the page.
     step: (by) => {
-      if (find.opened() > 0) return go(pick(hits(), selectionNow(), by));
+      if (finding.opened() > 0) return go(pick(hits(), selectionNow(), by));
       go(pick(searchFor(find.query()), selectionNow(), by));
       searchFor("");
     },
   });
+  cleanup(finding.detach);
   effect(() => {
-    const open = find.opened() > 0;
+    const open = finding.opened() > 0;
     const query = find.query();
     untracked(() => {
       const found = open ? searchFor(query) : [];
@@ -329,7 +330,7 @@ export function ChapterEditor(props: ChapterEditorProps) {
   return (
     <View class="flex-1">
       <TopBar>
-        <If when={find.opened() > 0}>
+        <If when={finding.opened() > 0}>
           <View class={`${columnWidth()} flex-row justify-end pt-1`}>
             <FindBar
               find={find}
@@ -394,7 +395,7 @@ export function ChapterEditor(props: ChapterEditorProps) {
                         barHidden.set(true);
                         shown = textOf(editor.doc);
                         text.edit(shown);
-                        if (find.opened() > 0) hits.set(editor.getMatchHighlights());
+                        if (finding.opened() > 0) hits.set(editor.getMatchHighlights());
                       }}
                       onSelectionChange={(e) => {
                         if (editor === undefined) return;
@@ -465,7 +466,7 @@ export function ChapterEditor(props: ChapterEditorProps) {
         />
       </If>
       <Presence
-        when={!narrowOutline() && !props.covered && find.opened() === 0 && !barHidden() && !composing() && selected() !== "" ? selectionBox() : undefined}
+        when={!narrowOutline() && !props.covered && finding.opened() === 0 && !barHidden() && !composing() && selected() !== "" ? selectionBox() : undefined}
         enter={{ scale: 0.98 }}
       >
         {(anchor, fade) => (

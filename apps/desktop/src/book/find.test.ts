@@ -1,5 +1,5 @@
 import { expect, test } from "nsh/test";
-import { cut, pick } from "./find.ts";
+import { createFind, cut, pick } from "./find.ts";
 
 const hits = [
   { from: 2, to: 4 },
@@ -36,4 +36,19 @@ test("cuts a paragraph's marked segments where hits begin and end, across segmen
     { kind: "added", text: "子", hit: "current" },
     { kind: "added", text: "在城东" },
   ]);
+});
+
+test("a page shown over another takes ⌘F while it shows, then gives it back", () => {
+  const find = createFind();
+  const steps: string[] = [];
+  const chapter = find.attach({ selected: () => "", step: () => steps.push("chapter") });
+  find.query.set("宅子");
+  const history = find.attach({ selected: () => "", step: () => steps.push("history") });
+  find.step(1);
+  find.open();
+  expect([history.opened(), chapter.opened()]).toEqual([1, 0]);
+  history.detach();
+  expect(chapter.opened()).toBe(0);
+  find.step(1);
+  expect(steps).toEqual(["history", "chapter"]);
 });

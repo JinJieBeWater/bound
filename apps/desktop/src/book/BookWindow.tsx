@@ -20,7 +20,7 @@ import { feedback } from "@/lib/ui/theme";
 import { ChapterEditor } from "./ChapterEditor.tsx";
 import type { Find } from "./find.ts";
 import { readPlace, writePlace, type Place } from "./place.ts";
-import { HistoryView } from "./HistoryView.tsx";
+import { HistoryDialog } from "./HistoryDialog.tsx";
 import { HomePage } from "./HomePage.tsx";
 import { LorePage } from "./LorePage.tsx";
 import { LoreTab } from "./LoreTab.tsx";
@@ -85,7 +85,7 @@ export interface BookWindowProps {
   setPalette: (query: string | undefined) => void;
   /** The app's commands ⌘K offers besides search. */
   commands: ReadonlyArray<PaletteCommand>;
-  /** The chapter's history shows in place of its text. */
+  /** The chapter's history shows in a dialog over its text. */
   history: () => boolean;
   setHistory: (on: boolean) => void;
   /** 回收站 shows in the main area. */
@@ -107,11 +107,9 @@ export function BookWindow(props: BookWindowProps) {
     plan.update((p) => applyUpdate(p, update));
   });
 
-  // The column narrows from 640 to 480 first; under that the sidebar goes, and in history it goes before the versions.
+  // The column narrows from 640 to 480 first; under that the sidebar goes.
   const win = currentWindow();
-  const narrow = computed(
-    () => (win.state()?.contentBounds.size.width ?? Infinity) < props.sidebarWidth() + 480 + 48 + (props.history() ? 280 : 0),
-  );
+  const narrow = computed(() => (win.state()?.contentBounds.size.width ?? Infinity) < props.sidebarWidth() + 480 + 48);
   let wasNarrow = untracked(narrow);
   effect(() => {
     const now = narrow();
@@ -180,7 +178,7 @@ export function BookWindow(props: BookWindowProps) {
   });
   const place = signal<Place | undefined>(undefined);
   const loaded = signal(false);
-  // Where the caret last was in each chapter, for an editor built again (back from history, a lore page, home).
+  // Where the caret last was in each chapter, for an editor built again (back from a lore page, home).
   const carets = new Map<string, number>();
   void readPlace(props.book.id).then((saved) => {
     if (saved !== undefined) carets.set(saved.chapter, saved.caret);
@@ -212,7 +210,6 @@ export function BookWindow(props: BookWindowProps) {
     props.setTrash(false);
     narrowOutline.set(false);
     view.set({ kind: "chapter" });
-    if (current()?.id !== chapter) props.setHistory(false);
     selecting = 0;
     clearTimeout(caretTimer);
     const caret = carets.get(chapter) ?? 0;
@@ -459,7 +456,7 @@ export function BookWindow(props: BookWindowProps) {
       </Press>
     </TitleBar>
   );
-  const toolsShown = () => props.find.opened() === 0 && !props.history() && !props.trash();
+  const toolsShown = () => props.find.opened() === 0 && !props.trash();
 
   // The sidebar's edge follows the pointer 1:1; a double click puts it back to 280.
   let from = 0;
@@ -588,7 +585,7 @@ export function BookWindow(props: BookWindowProps) {
       </If>
       <TitleInset.Provider value={() => (props.sidebar() ? 0 : inset())}>
       <View
-        class={`flex-1 ${props.history() && !props.trash() ? "" : "bg-background"}`}
+        class="flex-1 bg-background"
         onLayout={(e) => mainWidth.set(e.bounds.size.width)}
       >
         <If when={props.trash() ? plan() : undefined}>
@@ -604,23 +601,7 @@ export function BookWindow(props: BookWindowProps) {
             </Each>
           )}
         </If>
-        <If when={!props.trash() && props.history() && view().kind === "chapter" ? current() : undefined}>
-          {(chapter) => (
-            <Each of={[chapter().id]} key={(id) => id}>
-              {() => (
-                <HistoryView
-                  chapter={chapter()}
-                  volume={currentVolume()}
-                  multiVolume={(plan()?.volumes.length ?? 0) > 1}
-                  onExit={() => props.setHistory(false)}
-                  toast={undoable}
-                  find={props.find}
-                />
-              )}
-            </Each>
-          )}
-        </If>
-        <If when={loaded() && !props.trash() && !props.history() && view().kind === "chapter" ? current() : undefined}>
+        <If when={loaded() && !props.trash() && view().kind === "chapter" ? current() : undefined}>
           {(chapter) => (
             <Each of={[`${chapter().id}:${jumps()}`]} key={(id) => id}>
               {() => <ChapterEditor
@@ -650,7 +631,7 @@ export function BookWindow(props: BookWindowProps) {
             </Each>
           )}
         </If>
-        {/* Document-only actions at the top bar's end (never shelf or disabled icons); fade out for find, history and 回收站. */}
+        {/* Document-only actions at the top bar's end (never shelf or disabled icons); fade out for find and 回收站. */}
         <View
           style={{ pointerEvents: toolsShown() ? "box-none" : "none" }}
           class={`absolute right-4 top-0 h-(--h-bar) flex-row items-center gap-1 ${motionClass("opacity")} ${toolsShown() ? "opacity-100" : "opacity-0"}`}
@@ -682,6 +663,22 @@ export function BookWindow(props: BookWindowProps) {
         <View class="absolute left-0 top-0 max-w-[320px]" onLayout={(e) => inset.set(e.bounds.size.width)}>
           {titleRow()}
         </View>
+      </If>
+      <If when={props.history() && !props.trash() && view().kind === "chapter" ? current() : undefined}>
+        {(chapter) => (
+          <Each of={[chapter().id]} key={(id) => id}>
+            {() => (
+              <HistoryDialog
+                chapter={chapter()}
+                volume={currentVolume()}
+                multiVolume={(plan()?.volumes.length ?? 0) > 1}
+                onExit={() => props.setHistory(false)}
+                toast={undoable}
+                find={props.find}
+              />
+            )}
+          </Each>
+        )}
       </If>
       <Presence when={props.palette() !== undefined ? plan() : undefined} enter={{ scale: 0.98 }} exit={themeMotion.fast}>
         {(p, fade) => (

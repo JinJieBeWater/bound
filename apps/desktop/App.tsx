@@ -184,10 +184,7 @@ function App() {
     choosing.set(true);
   };
 
-  const setHistory = (on: boolean) => {
-    if (on !== history()) animateLayout();
-    history.set(on);
-  };
+  const setHistory = history.set;
   const toggleHistory = () => setHistory(!history());
   effect(() => {
     const b = bookMenu();

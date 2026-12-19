@@ -1,4 +1,4 @@
-import { cleanup, signal } from "nsh";
+import { signal } from "nsh";
 
 /** A stretch of text: a hit, or a selection (`from` equal to `to` for a caret). */
 export interface Range {
@@ -69,29 +69,35 @@ export interface Findable {
 export function createFind() {
   const query = signal("");
   const opened = signal(0);
-  let page: Findable | undefined;
+  // The pages showing, the top one taking ⌘F: the history over the chapter.
+  const pages = signal<ReadonlyArray<Findable>>([]);
+  const page = () => pages().at(-1);
   return {
     query,
     opened,
     open() {
-      if (page === undefined) return;
-      const selected = page.selected();
+      const top = page();
+      if (top === undefined) return;
+      const selected = top.selected();
       if (selected !== "" && !selected.includes("\n")) query.set(selected);
       opened.update((n) => n + 1);
     },
     close: () => opened.set(0),
     step(by: 1 | -1) {
-      if (query() !== "") page?.step(by);
+      if (query() !== "") page()?.step(by);
     },
-    /** The page now showing takes ⌘F until it goes; the bar starts closed on it and closes as it goes. */
+    /** The page now showing takes ⌘F until `detach` gives it back to the page under it; the bar starts closed on it
+     * and closes as it goes. Its `opened` is the bar's while it is on top, 0 under another. */
     attach(findable: Findable) {
-      page = findable;
+      pages.update((all) => [...all, findable]);
       opened.set(0);
-      cleanup(() => {
-        if (page !== findable) return;
-        page = undefined;
-        opened.set(0);
-      });
+      return {
+        opened: () => (page() === findable ? opened() : 0),
+        detach() {
+          if (page() === findable) opened.set(0);
+          pages.update((all) => all.filter((p) => p !== findable));
+        },
+      };
     },
   };
 }

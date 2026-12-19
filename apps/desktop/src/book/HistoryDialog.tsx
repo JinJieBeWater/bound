@@ -1,19 +1,18 @@
 import type { DiffSegment, PlanChapter, PlanVolume, Version } from "@bound/contracts";
-import { computed, effect, keymap, List, resource, Scroll, signal, Text, token, untracked, View, type ListRef, type ScrollRef, type ViewRef } from "nsh";
+import { cleanup, computed, effect, keymap, List, resource, Scroll, signal, Text, token, untracked, View, type ListRef, type ScrollRef, type ViewRef } from "nsh";
 import { ListItem } from "@/components/ui/list-item";
 import { call, watch } from "../client.ts";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { ChevronLeft } from "@/components/icons";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { chapterEyebrow, dayLabel, deltaLabel, timeLabel } from "./format.ts";
-import { column, columnWidth, paragraph, prose, sidebarGround, type } from "../look.ts";
-import { TopBar } from "./TopBar.tsx";
+import { paragraph, prose, type } from "../look.ts";
 import { FindBar } from "./FindBar.tsx";
 import { cut, findAll, pick, type Find, type Range } from "./find.ts";
 import { markedParagraphs } from "./paragraphs.ts";
 import type { Undo } from "../undo.ts";
 
-export interface HistoryViewProps {
+export interface HistoryDialogProps {
   chapter: PlanChapter;
   volume: PlanVolume | undefined;
   multiVolume: boolean;
@@ -85,10 +84,10 @@ function Marked(props: {
 }
 
 /**
- * The chapter's history in place of its text: a version, read-only, with what it changed marked, and the list of
- * versions by day. 恢复这一版 puts it back (with 撤销); 回到正文 or Esc leaves.
+ * The chapter's history in a dialog over its text: a version, read-only (its words can be copied), with what it
+ * changed marked, and the list of versions by day. 恢复此版本 puts it back (with 撤销); 关闭 or Esc leaves.
  */
-export function HistoryView(props: HistoryViewProps) {
+export function HistoryDialog(props: HistoryDialogProps) {
   const doc = props.chapter.id;
   const versions = watch((c) => c.WatchVersions({ doc }));
   const chosen = signal<number | undefined>(undefined);
@@ -116,8 +115,6 @@ export function HistoryView(props: HistoryViewProps) {
       return { title, outline, marks };
     },
   );
-  keymap.bind("escape", () => props.onExit());
-
   // The keyboard starts on the version shown; ↑↓ go to the next newer or older one, the row taking the focus.
   let list: ListRef | undefined;
   const visible = new Set<string>();
@@ -167,10 +164,11 @@ export function HistoryView(props: HistoryViewProps) {
     const top = textTop + (tops[starts().findLastIndex((start) => start <= hit.from)] ?? 0);
     if (top < offset || top > offset + viewport - 80) page.scrollTo({ y: Math.max(0, top - viewport / 2), animated: false });
   };
-  find.attach({ selected: () => "", step: (by) => go(pick(hits(), at() ?? { from: 0, to: 0 }, by)) });
+  const finding = find.attach({ selected: () => "", step: (by) => go(pick(hits(), at() ?? { from: 0, to: 0 }, by)) });
+  cleanup(finding.detach);
   // A new word (or ⌘F) goes to its first hit from the current one; closing leaves the current one marked, for ⌘G.
   effect(() => {
-    if (find.opened() === 0) return;
+    if (finding.opened() === 0) return;
     const found = hits();
     untracked(() => go(pick(found, at() ?? { from: 0, to: 0 }, 0)));
   });
@@ -178,17 +176,17 @@ export function HistoryView(props: HistoryViewProps) {
     if (versions()?.length === 0) props.onExit();
   });
 
+  const stamp = (v: Version) => `${dayLabel(new Date(v.at), new Date())} ${timeLabel(new Date(v.at))}`;
   const restoring = signal(false);
   const restore = () => {
     const version = selected();
     const current = versions()?.[0];
     if (version === undefined || current === undefined || restoring()) return;
-    const when = `${dayLabel(new Date(version.at), new Date())} ${timeLabel(new Date(version.at))}`;
     restoring.set(true);
     void call((c) => c.RestoreVersion({ doc, version: version.id }))
       .then(() => {
         props.onExit();
-        props.toast(`已恢复到${when}的版本`, { what: "恢复版本", run: () => void call((c) => c.RestoreVersion({ doc, version: current.id })) });
+        props.toast(`已恢复到${stamp(version)}的版本`, { what: "恢复版本", run: () => void call((c) => c.RestoreVersion({ doc, version: current.id })) });
       })
       .finally(() => restoring.set(false));
   };
@@ -214,119 +212,106 @@ export function HistoryView(props: HistoryViewProps) {
   );
 
   return (
-    <View testID="history" class="flex-1 flex-row">
-      <View class="flex-1 bg-background">
-        <TopBar>
-          <View class={`${columnWidth()} flex-1 flex-row items-center gap-3`}>
-            <Button variant="ghost" size="sm" icon={ChevronLeft} onPress={props.onExit} testID="history-exit" class="-ml-2">
-              返回正文
-            </Button>
-            <View class="flex-1" />
-            <If when={selected()}>
-              {(v) => (
-                <Text class={`${type.ui} text-muted-foreground`}>
-                  {dayLabel(new Date(v().at), new Date())} {timeLabel(new Date(v().at))} 的版本 · 只读
-                </Text>
-              )}
-            </If>
-            <Button
-              variant="secondary"
-              size="sm"
-              testID="history-restore"
-              disabled={selected() === undefined || selected()?.id === versions()?.[0]?.id}
-              pending={restoring()}
-              onPress={restore}
+    <Dialog open onOpenChange={(open) => !open && props.onExit()}>
+      {/* Esc closes an open find bar first. */}
+      <DialogContent testID="history" width={880} boxStyle={{ height: 640 }} scroll={false} closeOnEscape={finding.opened() === 0}>
+        <DialogHeader>
+          <DialogTitle>历史版本</DialogTitle>
+          <DialogDescription>{chapterEyebrow(props.volume, props.chapter, props.multiVolume)}</DialogDescription>
+        </DialogHeader>
+        <View class="-mx-6 flex-1 flex-row border-y border-border">
+          <View class="flex-1">
+            <Scroll
+              ref={(node: ScrollRef) => (page = node)}
+              onLayout={(e) => (viewport = e.bounds.size.height)}
+              onScroll={(e) => (offset = e.offset.y)}
+              fadingEdgeLength={{ start: token("fade"), end: token("fade") }}
+              class="flex-1"
+              contentClass="px-6 pb-12 pt-5"
             >
-              恢复此版本
-            </Button>
-          </View>
-        </TopBar>
-        <Scroll
-          ref={(node: ScrollRef) => (page = node)}
-          onLayout={(e) => (viewport = e.bounds.size.height)}
-          onScroll={(e) => (offset = e.offset.y)}
-          fadingEdgeLength={{ start: token("fade"), end: token("fade") }}
-          class="flex-1"
-          contentClass="items-center px-6"
-        >
-          <View class={`${column()} pb-24`}>
-            <If when={shown()}>
-              {(v) => (
-                <>
-                  <Text class={`mb-1.5 ${type.meta} text-fg3`}>{chapterEyebrow(props.volume, props.chapter, props.multiVolume)}</Text>
-                  <Text class={`${type.heading} ${v().title ? "text-foreground" : "text-fg3"}`}>{v().title || "无标题"}</Text>
-                  <If when={v().outline}>
-                    <View class="mt-4">
-                      <Text class={`mb-1 ${type.meta} text-fg3`}>章纲</Text>
-                      <Text class={`${type.ui} text-muted-foreground`}>{v().outline}</Text>
-                      <Separator class="mt-5" />
+              <If when={shown()}>
+                {(v) => (
+                  <>
+                    <Text class={`${type.heading} ${v().title ? "text-foreground" : "text-fg3"}`}>{v().title || "无标题"}</Text>
+                    <If when={v().outline}>
+                      <View class="mt-4">
+                        <Text class={`mb-1 ${type.meta} text-fg3`}>章纲</Text>
+                        <Text class={`${type.ui} text-muted-foreground`}>{v().outline}</Text>
+                        <Separator class="mt-5" />
+                      </View>
+                    </If>
+                    <View selectable class="mt-6" onLayout={(e) => (textTop = e.bounds.origin.y)}>
+                      <Marked
+                        finding={finding.opened() > 0}
+                        paragraphs={paragraphs()}
+                        starts={starts()}
+                        hits={finding.opened() > 0 ? hits() : hits().filter((h) => h === hits()[current()])}
+                        current={at()}
+                        onPlaced={(i, top) => (tops[i] = top)}
+                      />
                     </View>
-                  </If>
-                  <View class="mt-7" onLayout={(e) => (textTop = e.bounds.origin.y)}>
-                    <Marked
-                      finding={find.opened() > 0}
-                      paragraphs={paragraphs()}
-                      starts={starts()}
-                      hits={find.opened() > 0 ? hits() : hits().filter((h) => h === hits()[current()])}
-                      current={at()}
-                      onPlaced={(i, top) => (tops[i] = top)}
-                    />
-                  </View>
-                </>
-              )}
+                  </>
+                )}
+              </If>
+            </Scroll>
+            <If when={finding.opened() > 0}>
+              <View style={{ pointerEvents: "box-none" }} class="absolute right-4 top-2">
+                <FindBar find={find} at={current()} total={hits().length} onClose={() => {}} />
+              </View>
             </If>
           </View>
-        </Scroll>
-        {/* The bar's row holds 恢复这一版 at the column's end, so the find bar floats over the text, 4 under the row. */}
-        <If when={find.opened() > 0}>
-          <View style={{ pointerEvents: "box-none" }} class="absolute inset-x-0 top-(--h-bar) items-center px-6 pt-1">
-            <View style={{ pointerEvents: "box-none" }} class={`${columnWidth()} flex-row justify-end`}>
-              <FindBar find={find} at={current()} total={hits().length} onClose={() => {}} />
-            </View>
-          </View>
-        </If>
-      </View>
-      <View class={`w-(--w-side) border-l border-border ${sidebarGround()}`}>
-        <View desktop={{ windowDrag: true }} class="h-(--h-bar) justify-center px-5">
-          <Text class={`${type.ui} font-semibold text-foreground`}>历史</Text>
-        </View>
-        <List
-          testID="versions"
-          ref={(node: ListRef) => (list = node)}
-          onViewableItemsChange={({ changed }) => {
-            for (const t of changed) t.isViewable ? visible.add(t.key) : visible.delete(t.key);
-          }}
-          each={rows()}
-          keyExtractor={(r) => r.key}
-          fadingEdgeLength={{ start: token("fade") }}
-          class="flex-1"
-          contentClass="px-2 pb-4"
-        >
-          {(row) => (
-            <Each of={[row()]} key={(r) => r}>
-              {(r) => {
-                const item = r();
-                if ("day" in item) {
+          <List
+            testID="versions"
+            ref={(node: ListRef) => (list = node)}
+            onViewableItemsChange={({ changed }) => {
+              for (const t of changed) t.isViewable ? visible.add(t.key) : visible.delete(t.key);
+            }}
+            each={rows()}
+            keyExtractor={(r) => r.key}
+            fadingEdgeLength={{ start: token("fade") }}
+            class="w-[248px] border-l border-border"
+            contentClass="px-2 py-3"
+          >
+            {(row) => (
+              <Each of={[row()]} key={(r) => r}>
+                {(r) => {
+                  const item = r();
+                  if ("day" in item) {
+                    return (
+                      <Text role="header" class={`px-3 pb-1 ${item.first ? "pt-1" : "pt-4"} ${type.meta} text-fg3`}>
+                        {item.day}
+                      </Text>
+                    );
+                  }
                   return (
-                    <Text role="header" class={`px-3 pb-1 ${item.first ? "pt-1" : "pt-4"} ${type.meta} text-fg3`}>
-                      {item.day}
-                    </Text>
+                    <VersionRow
+                      version={item.version}
+                      current={item.version.id === versions()?.[0]?.id}
+                      selected={item.version.id === selected()?.id}
+                      onSelect={() => chosen.set(item.version.id)}
+                      ref={placeRow(item.version.id)}
+                    />
                   );
-                }
-                return (
-                  <VersionRow
-                    version={item.version}
-                    current={item.version.id === versions()?.[0]?.id}
-                    selected={item.version.id === selected()?.id}
-                    onSelect={() => chosen.set(item.version.id)}
-                    ref={placeRow(item.version.id)}
-                  />
-                );
-              }}
-            </Each>
-          )}
-        </List>
-      </View>
-    </View>
+                }}
+              </Each>
+            )}
+          </List>
+        </View>
+        <DialogFooter>
+          <Text class={`flex-1 ${type.ui} text-muted-foreground`}>{selected() === undefined ? "" : `${stamp(selected()!)} 的版本 · 只读，可以选中复制`}</Text>
+          <Button variant="secondary" testID="history-exit" onPress={props.onExit}>
+            关闭
+          </Button>
+          <Button
+            testID="history-restore"
+            disabled={selected() === undefined || selected()?.id === versions()?.[0]?.id}
+            pending={restoring()}
+            onPress={restore}
+          >
+            恢复此版本
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
