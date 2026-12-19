@@ -1,5 +1,13 @@
 import { cleanup, effect, signal, untracked } from "nsh";
-import { baseKeymap, createRichEditor, history, redo, RichEditor, undo, type RichEditorSession } from "nsh/base";
+import {
+  baseKeymap,
+  createRichEditor,
+  history,
+  redo,
+  RichEditor,
+  undo,
+  type RichEditorSession,
+} from "nsh/base";
 import { paragraph, prose } from "../look.ts";
 import type { useText } from "./ChapterEditor.tsx";
 import { docOf, schema, textOf } from "./paragraphs.ts";
@@ -8,7 +16,12 @@ import { docOf, schema, textOf } from "./paragraphs.ts";
  * A text written as prose, as tall as it is: Songti paragraphs, 8 apart, in a page that scrolls around it. A lore
  * entry's text and the book's synopsis and volume outlines; a chapter's text is the same, with more around it.
  */
-export function Prose(props: { text: ReturnType<typeof useText>; testID?: string; placeholder?: string; label: string }) {
+export function Prose(props: {
+  text: ReturnType<typeof useText>;
+  testID?: string;
+  placeholder?: string;
+  label: string;
+}) {
   let editor: RichEditorSession | undefined;
   let shown = "";
   const height = signal(34);
@@ -17,7 +30,11 @@ export function Prose(props: { text: ReturnType<typeof useText>; testID?: string
     editor = createRichEditor({
       schema,
       doc: docOf(initial),
-      plugins: [history(), baseKeymap(), { plugin: "keymap", bindings: { "Mod-z": undo(), "Shift-Mod-z": redo() } }],
+      plugins: [
+        history(),
+        baseKeymap(),
+        { plugin: "keymap", bindings: { "Mod-z": undo(), "Shift-Mod-z": redo() } },
+      ],
     });
     return editor;
   };

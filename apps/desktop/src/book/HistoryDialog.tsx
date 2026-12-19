@@ -1,10 +1,33 @@
 import type { DiffSegment, PlanChapter, PlanVolume, Version } from "@bound/contracts";
-import { cleanup, computed, effect, keymap, List, resource, Scroll, signal, Text, token, untracked, View, type ListRef, type ScrollRef, type ViewRef } from "nsh";
+import {
+  cleanup,
+  computed,
+  effect,
+  keymap,
+  List,
+  resource,
+  Scroll,
+  signal,
+  Text,
+  token,
+  untracked,
+  View,
+  type ListRef,
+  type ScrollRef,
+  type ViewRef,
+} from "nsh";
 import { ListItem } from "@/components/ui/list-item";
 import { call, watch } from "../client.ts";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { chapterEyebrow, dayLabel, deltaLabel, timeLabel } from "./format.ts";
 import { paragraph, prose, type } from "../look.ts";
 import { FindBar } from "./FindBar.tsx";
@@ -24,9 +47,17 @@ export interface HistoryDialogProps {
 
 /** A version's place in the list: its time, then whether it is the current one, who changed it (not the writer) and
  * the words it added. */
-function VersionRow(props: { version: Version; current: boolean; selected: boolean; onSelect: () => void; ref: (node: ViewRef) => void }) {
+function VersionRow(props: {
+  version: Version;
+  current: boolean;
+  selected: boolean;
+  onSelect: () => void;
+  ref: (node: ViewRef) => void;
+}) {
   const by = () =>
-    [props.current ? "当前" : "", props.version.author ?? "", deltaLabel(props.version.delta)].filter((s) => s !== "").join(" · ");
+    [props.current ? "当前" : "", props.version.author ?? "", deltaLabel(props.version.delta)]
+      .filter((s) => s !== "")
+      .join(" · ");
   return (
     <ListItem
       testID={`version-${props.version.id}`}
@@ -56,14 +87,29 @@ function Marked(props: {
   // A hit's ground replaces the added text's: one span takes one ground.
   const look = (s: DiffSegment & { hit?: "hit" | "current" }) =>
     [
-      s.hit === "current" ? "bg-sel" : s.hit === "hit" ? "bg-hl" : s.kind === "added" && !props.finding ? "bg-ins" : "",
+      s.hit === "current"
+        ? "bg-sel"
+        : s.hit === "hit"
+          ? "bg-hl"
+          : s.kind === "added" && !props.finding
+            ? "bg-ins"
+            : "",
       s.kind === "removed" ? "text-muted-foreground line-through" : "",
     ]
       .filter((c) => c !== "")
       .join(" ");
-  const added = () => ({ textDecorationLine: "underline", textDecorationColor: token("primary-ink"), textUnderlineOffset: 5 }) as const;
+  const added = () =>
+    ({
+      textDecorationLine: "underline",
+      textDecorationColor: token("primary-ink"),
+      textUnderlineOffset: 5,
+    }) as const;
   const spoken = (segments: ReadonlyArray<DiffSegment>) =>
-    segments.map((s) => (s.kind === "added" ? `新增：${s.text}` : s.kind === "removed" ? `删除：${s.text}` : s.text)).join("");
+    segments
+      .map((s) =>
+        s.kind === "added" ? `新增：${s.text}` : s.kind === "removed" ? `删除：${s.text}` : s.text,
+      )
+      .join("");
   return (
     <>
       {props.paragraphs.map((segments, i) => (
@@ -109,7 +155,9 @@ export function HistoryDialog(props: HistoryDialogProps) {
         call((c) => c.TextAt({ doc, part: "title", version: id })),
         call((c) => c.TextAt({ doc, part: "outline", version: id })),
         before === undefined
-          ? call((c) => c.TextAt({ doc, part: "text", version: id })).then((text): DiffSegment[] => [{ kind: "added", text }])
+          ? call((c) => c.TextAt({ doc, part: "text", version: id })).then(
+              (text): DiffSegment[] => [{ kind: "added", text }],
+            )
           : call((c) => c.Compare({ doc, part: "text", from: before, to: id })),
       ]);
       return { title, outline, marks };
@@ -134,7 +182,11 @@ export function HistoryDialog(props: HistoryDialogProps) {
     chosen.set(next.id);
     if (visible.has(`v:${next.id}`)) return rowsOf.get(next.id)?.focus();
     focusOn = next.id;
-    list?.scrollToIndex({ index: rows().findIndex((r) => r.key === `v:${next.id}`), viewPosition: by > 0 ? 1 : 0, animated: false });
+    list?.scrollToIndex({
+      index: rows().findIndex((r) => r.key === `v:${next.id}`),
+      viewPosition: by > 0 ? 1 : 0,
+      animated: false,
+    });
   };
   keymap.bind("up", () => step(-1), { when: "notEditing" });
   keymap.bind("down", () => step(1), { when: "notEditing" });
@@ -150,7 +202,14 @@ export function HistoryDialog(props: HistoryDialogProps) {
       return start;
     });
   });
-  const hits = computed(() => findAll(paragraphs().map((segments) => segments.map((s) => s.text).join("")).join("\n"), find.query()));
+  const hits = computed(() =>
+    findAll(
+      paragraphs()
+        .map((segments) => segments.map((s) => s.text).join(""))
+        .join("\n"),
+      find.query(),
+    ),
+  );
   const at = signal<Range | undefined>(undefined);
   const current = () => hits().findIndex((h) => h.from === at()?.from && h.to === at()?.to);
   let page: ScrollRef | undefined;
@@ -162,9 +221,13 @@ export function HistoryDialog(props: HistoryDialogProps) {
     at.set(hit);
     if (hit === undefined || page === undefined) return;
     const top = textTop + (tops[starts().findLastIndex((start) => start <= hit.from)] ?? 0);
-    if (top < offset || top > offset + viewport - 80) page.scrollTo({ y: Math.max(0, top - viewport / 2), animated: false });
+    if (top < offset || top > offset + viewport - 80)
+      page.scrollTo({ y: Math.max(0, top - viewport / 2), animated: false });
   };
-  const finding = find.attach({ selected: () => "", step: (by) => go(pick(hits(), at() ?? { from: 0, to: 0 }, by)) });
+  const finding = find.attach({
+    selected: () => "",
+    step: (by) => go(pick(hits(), at() ?? { from: 0, to: 0 }, by)),
+  });
   cleanup(finding.detach);
   // A new word (or ⌘F) goes to its first hit from the current one; closing leaves the current one marked, for ⌘G.
   effect(() => {
@@ -176,7 +239,8 @@ export function HistoryDialog(props: HistoryDialogProps) {
     if (versions()?.length === 0) props.onExit();
   });
 
-  const stamp = (v: Version) => `${dayLabel(new Date(v.at), new Date())} ${timeLabel(new Date(v.at))}`;
+  const stamp = (v: Version) =>
+    `${dayLabel(new Date(v.at), new Date())} ${timeLabel(new Date(v.at))}`;
   const restoring = signal(false);
   const restore = () => {
     const version = selected();
@@ -186,7 +250,10 @@ export function HistoryDialog(props: HistoryDialogProps) {
     void call((c) => c.RestoreVersion({ doc, version: version.id }))
       .then(() => {
         props.onExit();
-        props.toast(`已恢复到${stamp(version)}的版本`, { what: "恢复版本", run: () => void call((c) => c.RestoreVersion({ doc, version: current.id })) });
+        props.toast(`已恢复到${stamp(version)}的版本`, {
+          what: "恢复版本",
+          run: () => void call((c) => c.RestoreVersion({ doc, version: current.id })),
+        });
       })
       .finally(() => restoring.set(false));
   };
@@ -214,10 +281,18 @@ export function HistoryDialog(props: HistoryDialogProps) {
   return (
     <Dialog open onOpenChange={(open) => !open && props.onExit()}>
       {/* Esc closes an open find bar first. */}
-      <DialogContent testID="history" width={880} boxStyle={{ height: 640 }} scroll={false} closeOnEscape={finding.opened() === 0}>
+      <DialogContent
+        testID="history"
+        width={880}
+        boxStyle={{ height: 640 }}
+        scroll={false}
+        closeOnEscape={finding.opened() === 0}
+      >
         <DialogHeader>
           <DialogTitle>历史版本</DialogTitle>
-          <DialogDescription>{chapterEyebrow(props.volume, props.chapter, props.multiVolume)}</DialogDescription>
+          <DialogDescription>
+            {chapterEyebrow(props.volume, props.chapter, props.multiVolume)}
+          </DialogDescription>
         </DialogHeader>
         <View class="-mx-6 flex-1 flex-row border-y border-border">
           <View class="flex-1">
@@ -232,7 +307,11 @@ export function HistoryDialog(props: HistoryDialogProps) {
               <If when={shown()}>
                 {(v) => (
                   <>
-                    <Text class={`${type.heading} ${v().title ? "text-foreground" : "text-muted-foreground"}`}>{v().title || "无标题"}</Text>
+                    <Text
+                      class={`${type.heading} ${v().title ? "text-foreground" : "text-muted-foreground"}`}
+                    >
+                      {v().title || "无标题"}
+                    </Text>
                     <If when={v().outline}>
                       <View class="mt-4">
                         <Text class={`mb-1 ${type.meta} text-muted-foreground`}>章纲</Text>
@@ -245,7 +324,11 @@ export function HistoryDialog(props: HistoryDialogProps) {
                         finding={finding.opened() > 0}
                         paragraphs={paragraphs()}
                         starts={starts()}
-                        hits={finding.opened() > 0 ? hits() : hits().filter((h) => h === hits()[current()])}
+                        hits={
+                          finding.opened() > 0
+                            ? hits()
+                            : hits().filter((h) => h === hits()[current()])
+                        }
                         current={at()}
                         onPlaced={(i, top) => (tops[i] = top)}
                       />
@@ -278,7 +361,10 @@ export function HistoryDialog(props: HistoryDialogProps) {
                   const item = r();
                   if ("day" in item) {
                     return (
-                      <Text role="header" class={`px-3 pb-1 ${item.first ? "pt-1" : "pt-4"} ${type.meta} text-muted-foreground`}>
+                      <Text
+                        role="header"
+                        class={`px-3 pb-1 ${item.first ? "pt-1" : "pt-4"} ${type.meta} text-muted-foreground`}
+                      >
                         {item.day}
                       </Text>
                     );
@@ -298,7 +384,9 @@ export function HistoryDialog(props: HistoryDialogProps) {
           </List>
         </View>
         <DialogFooter>
-          <Text class={`flex-1 ${type.ui} text-muted-foreground`}>{selected() === undefined ? "" : `${stamp(selected()!)} 的版本 · 只读，可以选中复制`}</Text>
+          <Text class={`flex-1 ${type.ui} text-muted-foreground`}>
+            {selected() === undefined ? "" : `${stamp(selected()!)} 的版本 · 只读，可以选中复制`}
+          </Text>
           <Button variant="secondary" testID="history-exit" onPress={props.onExit}>
             关闭
           </Button>

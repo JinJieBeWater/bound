@@ -59,7 +59,8 @@ export function LoreTab(props: LoreTabProps) {
   const rows = computed(() => {
     const out: Row[] = [];
     const walk = (node: Category, depth: number, parent: string | undefined) => {
-      for (const entry of node.entries) out.push({ kind: "entry", key: entry.id, entry, depth, parent });
+      for (const entry of node.entries)
+        out.push({ kind: "entry", key: entry.id, entry, depth, parent });
       for (const child of node.children) {
         const key = `c:${child.path}`;
         out.push({ kind: "category", key, node: child, depth, parent });
@@ -70,7 +71,12 @@ export function LoreTab(props: LoreTabProps) {
     return out;
   });
   const keys = treeKeys({
-    rows: () => rows().map((r) => ({ key: r.key, parent: r.parent, open: r.kind === "category" ? !closed().has(r.node.path) : undefined })),
+    rows: () =>
+      rows().map((r) => ({
+        key: r.key,
+        parent: r.parent,
+        open: r.kind === "category" ? !closed().has(r.node.path) : undefined,
+      })),
     toggle: (key) => toggle(key.slice(2)),
   });
 
@@ -81,11 +87,18 @@ export function LoreTab(props: LoreTabProps) {
         <View testID="lore-empty" class="flex-1 items-center justify-center px-6 pb-8">
           <Icon icon={BookOpen} size={20} tint={token("muted-foreground")} />
           <Text class={`mt-2.5 ${type.ui} font-semibold text-muted-foreground`}>还没有设定</Text>
-          <Text class={`mt-1 text-center ${type.meta} text-muted-foreground`}>记录人物、地点与伏笔，写作时选中名字即可就地查看</Text>
+          <Text class={`mt-1 text-center ${type.meta} text-muted-foreground`}>
+            记录人物、地点与伏笔，写作时选中名字即可就地查看
+          </Text>
         </View>
       }
     >
-      <Scroll class="flex-1" contentClass="px-2 pb-4" fadingEdgeLength={{ start: token("fade") }} onKeyDown={keys.onKeyDown}>
+      <Scroll
+        class="flex-1"
+        contentClass="px-2 pb-4"
+        fadingEdgeLength={{ start: token("fade") }}
+        onKeyDown={keys.onKeyDown}
+      >
         {/* Keyed by the row, so a row keeps its view (and the keyboard's focus) when the rows around it change. */}
         <Each of={rows()} key={(r) => r.key}>
           {(row) => {

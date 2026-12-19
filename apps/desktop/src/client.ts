@@ -19,7 +19,9 @@ let runtime: ManagedRuntime.ManagedRuntime<Client, unknown> | undefined;
 
 /** Connects the app to its running server; every `call` and `watch` goes through this connection. */
 export function connect(server: Pick<RunningServer, "port" | "token">) {
-  runtime = ManagedRuntime.make(Layer.effect(Client, make).pipe(Layer.provide(ServerProtocol(server))));
+  runtime = ManagedRuntime.make(
+    Layer.effect(Client, make).pipe(Layer.provide(ServerProtocol(server))),
+  );
 }
 
 const ready = () => {
@@ -36,10 +38,14 @@ export function call<A, E>(request: (client: ClientShape) => Effect.Effect<A, E>
  * A watch rpc as a signal: `undefined` until its first value, then each value it sends. The stream stops when the
  * calling scope (component, effect) is cleaned up.
  */
-export function watch<A, E>(open: (client: ClientShape) => Stream.Stream<A, E>): Accessor<A | undefined> {
+export function watch<A, E>(
+  open: (client: ClientShape) => Stream.Stream<A, E>,
+): Accessor<A | undefined> {
   const value = signal<A | undefined>(undefined);
   const fiber = ready().runFork(
-    Stream.runForEach(Stream.unwrap(Effect.map(Client, open)), (next) => Effect.sync(() => value.set(next))),
+    Stream.runForEach(Stream.unwrap(Effect.map(Client, open)), (next) =>
+      Effect.sync(() => value.set(next)),
+    ),
   );
   cleanup(() => void ready().runFork(Fiber.interrupt(fiber)));
   return value;

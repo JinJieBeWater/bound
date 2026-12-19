@@ -9,7 +9,11 @@ export const TitleInset = context<() => number>(() => 0);
 export function TopBar(props: { children?: JSX.Element }) {
   const inset = TitleInset();
   return (
-    <View desktop={{ windowDrag: true }} class="h-(--h-bar) items-center" style={{ paddingHorizontal: Math.max(24, inset()) }}>
+    <View
+      desktop={{ windowDrag: true }}
+      class="h-(--h-bar) items-center"
+      style={{ paddingHorizontal: Math.max(24, inset()) }}
+    >
       {props.children}
     </View>
   );

@@ -4,7 +4,11 @@ import { findAll } from "./find.ts";
 import { chapterLabel, volumeLabel } from "./format.ts";
 
 /** Where a hit is, as the writer names it: 第十三章 告示, 第一卷 · 入城, 总纲, a lore entry's name. */
-export function placeOf(plan: Plan, lore: ReadonlyArray<LoreEntry>, doc: string): { kind: "chapter" | "home" | "lore"; label: string } {
+export function placeOf(
+  plan: Plan,
+  lore: ReadonlyArray<LoreEntry>,
+  doc: string,
+): { kind: "chapter" | "home" | "lore"; label: string } {
   if (doc === SYNOPSIS) return { kind: "home", label: "总纲" };
   for (const volume of plan.volumes) {
     if (volume.id === doc) return { kind: "home", label: volumeLabel(volume) };
@@ -19,7 +23,10 @@ export function placeOf(plan: Plan, lore: ReadonlyArray<LoreEntry>, doc: string)
 export function byChapterOrder(plan: Plan, hits: ReadonlyArray<SearchHit>): SearchHit[] {
   const order = new Map(plan.volumes.flatMap((v) => v.chapters).map((c, i) => [c.id, i]));
   const rank = (hit: SearchHit) => order.get(hit.doc) ?? Infinity;
-  return [...hits].sort((a, b) => rank(a) - rank(b) || (rank(a) === Infinity ? 0 : a.line - b.line || a.column - b.column));
+  return [...hits].sort(
+    (a, b) =>
+      rank(a) - rank(b) || (rank(a) === Infinity ? 0 : a.line - b.line || a.column - b.column),
+  );
 }
 
 /** The hits in the text of chapters, by chapter in book order: what the sidebar lists. */
@@ -38,7 +45,10 @@ export function hitsByChapter(plan: Plan, hits: ReadonlyArray<SearchHit>) {
 
 /** The offset of line `line`, column `column` in `text` (UTF-16, as search counts). */
 export const offsetOf = (text: string, line: number, column: number) =>
-  text.split("\n").slice(0, line).reduce((n, l) => n + l.length + 1, 0) + column;
+  text
+    .split("\n")
+    .slice(0, line)
+    .reduce((n, l) => n + l.length + 1, 0) + column;
 
 /** A snippet split into the words that match `query` (ignoring case, as search does) and the text between. */
 export function markHits(snippet: string, query: string): Array<{ text: string; hit: boolean }> {
@@ -49,6 +59,7 @@ export function markHits(snippet: string, query: string): Array<{ text: string; 
     out.push({ text: snippet.slice(hit.from, hit.to), hit: true });
     from = hit.to;
   }
-  if (from < snippet.length || out.length === 0) out.push({ text: snippet.slice(from), hit: false });
+  if (from < snippet.length || out.length === 0)
+    out.push({ text: snippet.slice(from), hit: false });
   return out;
 }

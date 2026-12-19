@@ -4,7 +4,11 @@ import { createUpdates, type Updater, type UpdateNotice } from "./updates.ts";
 /** The updater as `nsh/updater` behaves, with the feed's answer and the downloads held by the test. */
 function fakeUpdater(installed: string | undefined) {
   const prefs = { auto: true, installOnQuit: true };
-  let answer: () => Promise<{ version: string; canInstall: boolean; url: string } | null> = async () => null;
+  let answer: () => Promise<{
+    version: string;
+    canInstall: boolean;
+    url: string;
+  } | null> = async () => null;
   let downloaded: () => void = () => {};
   const calls: string[] = [];
   let restarted = () => {};
@@ -38,7 +42,9 @@ function fakeUpdater(installed: string | undefined) {
     prefs,
     said,
     calls,
-    finds: (version: string | null, canInstall = true) => (answer = async () => (version === null ? null : { version, canInstall, url: `https://example.test/${version}` })),
+    finds: (version: string | null, canInstall = true) =>
+      (answer = async () =>
+        version === null ? null : { version, canInstall, url: `https://example.test/${version}` }),
     fails: () => (answer = async () => Promise.reject(new Error("bad signature"))),
     finishDownload: () => downloaded(),
     restarted: restart,
@@ -81,7 +87,11 @@ test("a found update downloads, waits to install on quit, and 现在重启 saves
 
   expect(updates.state()).toEqual({ kind: "ready", version: "0.2.0", onQuit: true });
   expect(feed.calls).toEqual(["installOnQuit"]);
-  expect(texts(feed.said)).toEqual(["正在下载 0.2.0…", "正在下载 0.2.0…", "新版本 0.2.0 已就绪，退出时自动安装"]);
+  expect(texts(feed.said)).toEqual([
+    "正在下载 0.2.0…",
+    "正在下载 0.2.0…",
+    "新版本 0.2.0 已就绪，退出时自动安装",
+  ]);
   expect(feed.said[2]?.action?.label).toBe("立即重启");
 
   feed.said[2]?.action?.run();

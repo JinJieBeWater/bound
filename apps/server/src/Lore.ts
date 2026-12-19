@@ -36,13 +36,21 @@ const make = Effect.gen(function* () {
 
   const encodeAliases = Schema.encodeEffect(Rows.StringList);
   const liveEntries = Rows.all(
-    Schema.Struct({ id: Schema.String, name: Rows.Text, category: Schema.String, aliases: Rows.StringList }),
+    Schema.Struct({
+      id: Schema.String,
+      name: Rows.Text,
+      category: Schema.String,
+      aliases: Rows.StringList,
+    }),
     () => sql`
       SELECT l.id, t.body AS name, l.category, l.aliases FROM lore l
       LEFT JOIN texts t ON t.doc = l.id AND t.part = 'title'
       WHERE l.deleted_at IS NULL ORDER BY l.category, name, l.id`,
   );
-  const liveEntry = Rows.by(Schema.Struct({ id: Schema.String }), (id) => sql`SELECT id FROM lore WHERE id = ${id} AND deleted_at IS NULL`);
+  const liveEntry = Rows.by(
+    Schema.Struct({ id: Schema.String }),
+    (id) => sql`SELECT id FROM lore WHERE id = ${id} AND deleted_at IS NULL`,
+  );
 
   /** Every entry not in the recycle bin, by category, then name. */
   const list = Effect.fn("Lore.list")(function* () {
@@ -55,13 +63,19 @@ const make = Effect.gen(function* () {
   });
 
   const edit = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-    manuscript.locked(sql.withTransaction(effect)).pipe(Effect.tap(() => events.publish({ _tag: "LoreChanged" })));
+    manuscript
+      .locked(sql.withTransaction(effect))
+      .pipe(Effect.tap(() => events.publish({ _tag: "LoreChanged" })));
 
   const findEntry = Effect.fnUntraced(function* (id: string) {
     if ((yield* liveEntry(id)).length === 0) return yield* new NotInPlan({ id });
   });
 
-  const create = Effect.fn("Lore.create")(function* (input: { name: string; category: string; aliases?: ReadonlyArray<string> }) {
+  const create = Effect.fn("Lore.create")(function* (input: {
+    name: string;
+    category: string;
+    aliases?: ReadonlyArray<string>;
+  }) {
     return yield* edit(
       Effect.gen(function* () {
         const id = crypto.randomUUID();
@@ -73,7 +87,11 @@ const make = Effect.gen(function* () {
     );
   });
 
-  const setInfo = Effect.fn("Lore.setInfo")(function* (input: { id: string; category: string; aliases: ReadonlyArray<string> }) {
+  const setInfo = Effect.fn("Lore.setInfo")(function* (input: {
+    id: string;
+    category: string;
+    aliases: ReadonlyArray<string>;
+  }) {
     yield* edit(
       Effect.gen(function* () {
         yield* findEntry(input.id);
@@ -98,7 +116,11 @@ const make = Effect.gen(function* () {
     setInfo,
     delete: remove,
     /** The entries now, and after each change to one. */
-    watch: () => events.watch(list(), (e) => e._tag === "LoreChanged" || (e._tag === "Written" && e.kind === "lore")),
+    watch: () =>
+      events.watch(
+        list(),
+        (e) => e._tag === "LoreChanged" || (e._tag === "Written" && e.kind === "lore"),
+      ),
   };
 });
 

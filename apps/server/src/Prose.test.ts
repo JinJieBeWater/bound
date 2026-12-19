@@ -3,7 +3,10 @@ import * as Prose from "./Prose.ts";
 
 describe("splitSentences", () => {
   it.each([
-    ["雨下得很急。他走进城门！“站住！”有人喝道。", ["雨下得很急。", "他走进城门！", "“站住！”", "有人喝道。"]],
+    [
+      "雨下得很急。他走进城门！“站住！”有人喝道。",
+      ["雨下得很急。", "他走进城门！", "“站住！”", "有人喝道。"],
+    ],
     ["第一段没有句号\n第二段。\n\n", ["第一段没有句号\n", "第二段。\n", "\n"]],
     ["他想……算了吧？好", ["他想……", "算了吧？", "好"]],
     ["", []],
@@ -34,11 +37,25 @@ describe("merge3", () => {
   it("merges an edit to a sentence with words the other side only added right before or after it", () => {
     const ours = "雨下得很急。他走进城门。守卫没有抬头。\n\n第二段，改了。";
     const appended = `${base}\n\n第三段。`;
-    expect(Prose.merge3(base, ours, appended)).toEqual({ _tag: "Clean", text: `${ours}\n\n第三段。` });
-    expect(Prose.merge3(base, appended, ours)).toEqual({ _tag: "Clean", text: `${ours}\n\n第三段。` });
+    expect(Prose.merge3(base, ours, appended)).toEqual({
+      _tag: "Clean",
+      text: `${ours}\n\n第三段。`,
+    });
+    expect(Prose.merge3(base, appended, ours)).toEqual({
+      _tag: "Clean",
+      text: `${ours}\n\n第三段。`,
+    });
     const first = "夜里。雨下得很大。他走进城门。守卫没有抬头。\n\n第二段。";
-    expect(Prose.merge3(base, first, "雨下得很急。他走进城门。守卫没有抬头。\n\n第二段。")._tag).toBe("Clean");
-    expect(Prose.merge3(base, "雨下得很大。他走进城门。守卫没有抬头。\n\n第二段。", "夜里。雨下得很急。他走进城门。守卫没有抬头。\n\n第二段。")).toEqual({
+    expect(
+      Prose.merge3(base, first, "雨下得很急。他走进城门。守卫没有抬头。\n\n第二段。")._tag,
+    ).toBe("Clean");
+    expect(
+      Prose.merge3(
+        base,
+        "雨下得很大。他走进城门。守卫没有抬头。\n\n第二段。",
+        "夜里。雨下得很急。他走进城门。守卫没有抬头。\n\n第二段。",
+      ),
+    ).toEqual({
       _tag: "Clean",
       text: "夜里。雨下得很大。他走进城门。守卫没有抬头。\n\n第二段。",
     });

@@ -1,5 +1,17 @@
 import type { LoreEntry, PlanChapter, PlanVolume, TextPart } from "@bound/contracts";
-import { cleanup, effect, keymap, Scroll, signal, Text, token, untracked, View, type Bounds, type ScrollRef } from "nsh";
+import {
+  cleanup,
+  effect,
+  keymap,
+  Scroll,
+  signal,
+  Text,
+  token,
+  untracked,
+  View,
+  type Bounds,
+  type ScrollRef,
+} from "nsh";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
@@ -41,7 +53,8 @@ export function useText(doc: string, part: TextPart) {
     if (sync === undefined) {
       sync = new TextSync(
         text,
-        (base, next) => call((c) => c.ApplyChange({ doc, part, base, text: next })).then((r) => r.text),
+        (base, next) =>
+          call((c) => c.ApplyChange({ doc, part, base, text: next })).then((r) => r.text),
         (shown) => value.set(shown),
         undefined,
         failures.set,
@@ -128,10 +141,18 @@ function NarrowOutlinePage(props: {
 }) {
   keymap.bind("escape", props.onClose, { overFocused: true, when: "always" });
   return (
-    <Scroll fadingEdgeLength={{ start: token("fade"), end: token("fade") }} class="flex-1" contentClass="items-center px-6">
+    <Scroll
+      fadingEdgeLength={{ start: token("fade"), end: token("fade") }}
+      class="flex-1"
+      contentClass="items-center px-6"
+    >
       <View testID="outline-page" class={`${column()} pb-24`}>
         <Text class={`mb-1.5 ${type.meta} text-muted-foreground`}>{props.eyebrow} · 章纲</Text>
-        <Text class={`${type.heading} ${props.title ? "text-foreground" : "text-muted-foreground"}`}>{props.title || "无标题"}</Text>
+        <Text
+          class={`${type.heading} ${props.title ? "text-foreground" : "text-muted-foreground"}`}
+        >
+          {props.title || "无标题"}
+        </Text>
         <Input
           testID="chapter-outline"
           multiline
@@ -145,8 +166,12 @@ function NarrowOutlinePage(props: {
         <If when={props.prevChapter || props.nextChapter}>
           <View class="mt-8 gap-4">
             <Separator />
-            <If when={props.prevChapter}>{(ch) => <NeighborOutline label="上一章" chapter={ch()} />}</If>
-            <If when={props.nextChapter}>{(ch) => <NeighborOutline label="下一章" chapter={ch()} />}</If>
+            <If when={props.prevChapter}>
+              {(ch) => <NeighborOutline label="上一章" chapter={ch()} />}
+            </If>
+            <If when={props.nextChapter}>
+              {(ch) => <NeighborOutline label="下一章" chapter={ch()} />}
+            </If>
           </View>
         </If>
       </View>
@@ -303,7 +328,8 @@ export function ChapterEditor(props: ChapterEditorProps) {
     const box = boxOf(editor.coordsAtPos(hit.from));
     if (box === undefined || viewport === 0) return;
     const top = textTop + box.origin.y;
-    if (top < offset || top + box.size.height > offset + viewport - 80) scrollTo(top - viewport / 2);
+    if (top < offset || top + box.size.height > offset + viewport - 80)
+      scrollTo(top - viewport / 2);
   };
   const finding = find.attach({
     selected,
@@ -364,7 +390,10 @@ export function ChapterEditor(props: ChapterEditorProps) {
                   class="pb-24 pt-(--page-inset)"
                   style={wideMargin() ? { width: spreadLayout().proseW } : undefined}
                 >
-                  <Text testID="chapter-eyebrow" class={`mb-1.5 ${type.meta} text-muted-foreground`}>
+                  <Text
+                    testID="chapter-eyebrow"
+                    class={`mb-1.5 ${type.meta} text-muted-foreground`}
+                  >
                     {eyebrow()}
                   </Text>
                   <Input
@@ -406,7 +435,13 @@ export function ChapterEditor(props: ChapterEditorProps) {
                         const last = boxOf(editor.pageCoordsAtPos(to));
                         selectionBox.set(
                           first && last
-                            ? { origin: first.origin, size: { width: Math.max(1, last.origin.x - first.origin.x), height: last.origin.y + last.size.height - first.origin.y } }
+                            ? {
+                                origin: first.origin,
+                                size: {
+                                  width: Math.max(1, last.origin.x - first.origin.x),
+                                  height: last.origin.y + last.size.height - first.origin.y,
+                                },
+                              }
                             : undefined,
                         );
                         if (typed) {
@@ -439,8 +474,13 @@ export function ChapterEditor(props: ChapterEditorProps) {
             <If when={wideMargin()}>
               <View
                 testID="outline-margin"
-                style={{ position: "absolute", top: token("page-inset"), right: spreadLayout().right, width: MARGIN_W }}
-            >
+                style={{
+                  position: "absolute",
+                  top: token("page-inset"),
+                  right: spreadLayout().right,
+                  width: MARGIN_W,
+                }}
+              >
                 <Text class={`mb-2 ${type.meta} text-muted-foreground`}>章纲</Text>
                 <Input
                   testID="chapter-outline"
@@ -466,7 +506,16 @@ export function ChapterEditor(props: ChapterEditorProps) {
         />
       </If>
       <Presence
-        when={!narrowOutline() && !props.covered && finding.opened() === 0 && !barHidden() && !composing() && selected() !== "" ? selectionBox() : undefined}
+        when={
+          !narrowOutline() &&
+          !props.covered &&
+          finding.opened() === 0 &&
+          !barHidden() &&
+          !composing() &&
+          selected() !== ""
+            ? selectionBox()
+            : undefined
+        }
         enter={{ scale: 0.98 }}
       >
         {(anchor, fade) => (
@@ -509,7 +558,11 @@ export function ChapterEditor(props: ChapterEditorProps) {
                       </Text>
                     }
                   >
-                    <Spinner size="sm" tint={token("muted-foreground") as string} accessibilityLabel="正在打开" />
+                    <Spinner
+                      size="sm"
+                      tint={token("muted-foreground") as string}
+                      accessibilityLabel="正在打开"
+                    />
                   </If>
                 }
               >
@@ -519,9 +572,15 @@ export function ChapterEditor(props: ChapterEditorProps) {
           >
             <View
               class="flex-row items-center gap-2"
-              tooltip={tooltipBubble(failures() >= 3 ? "保存失败，请检查磁盘空间后重试" : "保存失败，稍后将自动重试")}
+              tooltip={tooltipBubble(
+                failures() >= 3 ? "保存失败，请检查磁盘空间后重试" : "保存失败，稍后将自动重试",
+              )}
             >
-              <Text testID="unsaved" accessibilityLiveRegion="polite" class={`${type.meta} text-destructive`}>
+              <Text
+                testID="unsaved"
+                accessibilityLiveRegion="polite"
+                class={`${type.meta} text-destructive`}
+              >
                 未保存
               </Text>
               <If when={failures() >= 3}>

@@ -1,17 +1,56 @@
 // Every `ui` component in each variant, size and state, as the guides ask: a page for checking the system, opened from
 // 帮助 › 组件总览 in development only (not in the packaged app). The appearance switch at the top flips the whole app.
-import { cleanup, colorScheme, Scroll, setColorScheme, signal, Text, token, View, type JSX } from "nsh";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import {
+  cleanup,
+  colorScheme,
+  Scroll,
+  setColorScheme,
+  signal,
+  Text,
+  token,
+  View,
+  type JSX,
+} from "nsh";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
 import { ListItem } from "@/components/ui/list-item";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -35,7 +74,9 @@ function Section(props: { title: string; children: JSX.Element }) {
   );
 }
 
-const Row = (props: { children: JSX.Element }) => <View class="flex-row flex-wrap items-center gap-3">{props.children}</View>;
+const Row = (props: { children: JSX.Element }) => (
+  <View class="flex-row flex-wrap items-center gap-3">{props.children}</View>
+);
 
 const variants = ["default", "secondary", "ghost", "destructive"] as const;
 
@@ -54,7 +95,10 @@ export function Overview() {
       <Scroll class="flex-1" contentClass="px-12 pb-12">
         <View class="flex-row items-center justify-between">
           <Text class={`${type.heading} text-foreground`}>组件总览</Text>
-          <Tabs value={colorScheme()} onValueChange={(v) => setColorScheme(v === "dark" ? "dark" : "light")}>
+          <Tabs
+            value={colorScheme()}
+            onValueChange={(v) => setColorScheme(v === "dark" ? "dark" : "light")}
+          >
             <TabsList>
               <TabsTrigger value="light">浅色</TabsTrigger>
               <TabsTrigger value="dark">深色</TabsTrigger>
@@ -79,7 +123,12 @@ export function Overview() {
             </Row>
           ))}
           <Row>
-            <IconButton icon={Search} size="sm" accessibilityLabel="sm" tooltip={tooltipBubble("sm", { shortcut: "mod+k" })} />
+            <IconButton
+              icon={Search}
+              size="sm"
+              accessibilityLabel="sm"
+              tooltip={tooltipBubble("sm", { shortcut: "mod+k" })}
+            />
             <IconButton icon={Trash2} accessibilityLabel="md" />
             <IconButton icon={Trash2} disabled accessibilityLabel="禁用" />
           </Row>
@@ -99,11 +148,31 @@ export function Overview() {
         <Section title="ListItem · 正文上 / 材质上">
           <View class="flex-row gap-6">
             {[false, true].map((material) => (
-              <View class={`w-(--w-side) rounded-lg p-2 ${material ? "bg-sidebar" : "border border-border"}`}>
-                <ListItem material={material} tone="heading" icon={ChevronDown} expanded label="第一卷 雨夜" end="1–12" />
-                <ListItem material={material} indent={1} label="第一章 夜雨入城" detail="沈砚入城，遇见陆衡。" />
+              <View
+                class={`w-(--w-side) rounded-lg p-2 ${material ? "bg-sidebar" : "border border-border"}`}
+              >
+                <ListItem
+                  material={material}
+                  tone="heading"
+                  icon={ChevronDown}
+                  expanded
+                  label="第一卷 雨夜"
+                  end="1–12"
+                />
+                <ListItem
+                  material={material}
+                  indent={1}
+                  label="第一章 夜雨入城"
+                  detail="沈砚入城，遇见陆衡。"
+                />
                 <ListItem material={material} indent={1} current label="第二章 旧城" />
-                <ListItem material={material} indent={1} tone="quiet" label="第三章 府衙" end="未写" />
+                <ListItem
+                  material={material}
+                  indent={1}
+                  tone="quiet"
+                  label="第三章 府衙"
+                  end="未写"
+                />
                 <ListItem material={material} disabled label="禁用" />
                 <ListItem material={material} tone="quiet" icon={Plus} label="新章" />
               </View>
@@ -196,7 +265,9 @@ export function Overview() {
               <AlertDialogContent>
                 <AlertDialogHeader>
                   <AlertDialogTitle>永久删除这本书？</AlertDialogTitle>
-                  <AlertDialogDescription>只在总览页演示：bound 的删除都能撤销，不弹确认。</AlertDialogDescription>
+                  <AlertDialogDescription>
+                    只在总览页演示：bound 的删除都能撤销，不弹确认。
+                  </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                   <AlertDialogCancel>取消</AlertDialogCancel>
@@ -209,7 +280,14 @@ export function Overview() {
             <Button variant="secondary" onPress={() => sheet.set(true)}>
               Sheet
             </Button>
-            <Button variant="secondary" onPress={() => void toast("已删除「第六十四章 白鹤楼」", { action: { label: "撤销", onPress: () => {} } })}>
+            <Button
+              variant="secondary"
+              onPress={() =>
+                void toast("已删除「第六十四章 白鹤楼」", {
+                  action: { label: "撤销", onPress: () => {} },
+                })
+              }
+            >
               Toast
             </Button>
           </Row>

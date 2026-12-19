@@ -12,10 +12,15 @@ import { Plan } from "./Plan.ts";
 import { ServicesLayer } from "./Rpc.ts";
 
 /** A fresh temp folder, removed when the scope closes. */
-export const tempDir = Effect.flatMap(Effect.service(FileSystem.FileSystem), (fs) => fs.makeTempDirectoryScoped({ prefix: "bound-test-" }));
+export const tempDir = Effect.flatMap(Effect.service(FileSystem.FileSystem), (fs) =>
+  fs.makeTempDirectoryScoped({ prefix: "bound-test-" }),
+);
 
 /** The server's own services, over a fresh temp data folder; tests make their books in temp folders. */
-export const AppTestLayer = Effect.map(tempDir, ServicesLayer).pipe(Layer.unwrap, Layer.provideMerge(BunServices.layer));
+export const AppTestLayer = Effect.map(tempDir, ServicesLayer).pipe(
+  Layer.unwrap,
+  Layer.provideMerge(BunServices.layer),
+);
 
 /** A new book 夜行 in a temp folder with one empty volume, open, with every service on it (`Book` holds its file). */
 export const BookTestLayer = Layer.effectContext(
@@ -64,8 +69,16 @@ export const following = <A, E, R>(stream: Stream.Stream<A, E, R>) =>
 export const addChapter = (title = "") =>
   Effect.gen(function* () {
     const plan = yield* Plan;
-    const volume = (yield* plan.get()).volumes[0]?.id ?? (yield* plan.createVolume({ title: "卷一" }));
+    const volume =
+      (yield* plan.get()).volumes[0]?.id ?? (yield* plan.createVolume({ title: "卷一" }));
     const id = yield* plan.createChapter({ volume });
-    if (title !== "") yield* (yield* Manuscript).applyChange({ doc: id, part: "title", base: "", text: title, author: Writer });
+    if (title !== "")
+      yield* (yield* Manuscript).applyChange({
+        doc: id,
+        part: "title",
+        base: "",
+        text: title,
+        author: Writer,
+      });
     return id;
   });

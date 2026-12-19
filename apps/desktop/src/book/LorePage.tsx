@@ -22,13 +22,19 @@ export function LorePage(props: { entry: LoreEntry; focusName?: boolean }) {
         .split(/[、,，\s]+/)
         .map((a) => a.trim())
         .filter((a) => a !== "");
-      return call((c) => c.SetLoreInfo({ id: props.entry.id, category: category().trim(), aliases: list }));
+      return call((c) =>
+        c.SetLoreInfo({ id: props.entry.id, category: category().trim(), aliases: list }),
+      );
     });
 
   return (
     <View class="flex-1">
       <TopBar />
-      <Scroll fadingEdgeLength={{ start: token("fade"), end: token("fade") }} class="flex-1" contentClass="items-center px-6">
+      <Scroll
+        fadingEdgeLength={{ start: token("fade"), end: token("fade") }}
+        class="flex-1"
+        contentClass="items-center px-6"
+      >
         <View class={`${column()} pb-24`}>
           <Text class={`mb-1.5 ${type.meta} text-muted-foreground`}>设定</Text>
           <Input

@@ -7,14 +7,29 @@ import { column, columnWidth, type } from "../look.ts";
 import { TopBar } from "./TopBar.tsx";
 import { deletedLabel, volumeLabel } from "./format.ts";
 
-function Row(props: { id: string; title: string; detail: string; onRestore: () => void; ref: (node: ViewRef) => void }) {
+function Row(props: {
+  id: string;
+  title: string;
+  detail: string;
+  onRestore: () => void;
+  ref: (node: ViewRef) => void;
+}) {
   return (
-    <View class="flex-row items-center gap-4 py-2" accessibilityLabel={`${props.title || "未命名"}，${props.detail}`}>
+    <View
+      class="flex-row items-center gap-4 py-2"
+      accessibilityLabel={`${props.title || "未命名"}，${props.detail}`}
+    >
       <View class="flex-1">
         <Text class={`${type.ui} text-foreground`}>{props.title || "未命名"}</Text>
         <Text class={`mt-0.5 ${type.meta} text-muted-foreground`}>{props.detail}</Text>
       </View>
-      <Button variant="secondary" size="sm" testID={`restore-${props.title || props.id}`} onPress={props.onRestore} ref={props.ref}>
+      <Button
+        variant="secondary"
+        size="sm"
+        testID={`restore-${props.title || props.id}`}
+        onPress={props.onRestore}
+        ref={props.ref}
+      >
         恢复
       </Button>
     </View>
@@ -27,13 +42,23 @@ export type Restored = { id: string; kind: "chapter" | "volume" | "lore"; name: 
  * 回收站 (T3 Code's archived list): what was deleted, by kind, each with where it was and when, and 恢复. What is
  * restored leaves the list at once.
  */
-export function TrashPage(props: { plan: () => Plan; lore: () => unknown; onExit: () => void; onRestored: (restored: Restored) => void }) {
+export function TrashPage(props: {
+  plan: () => Plan;
+  lore: () => unknown;
+  onExit: () => void;
+  onRestored: (restored: Restored) => void;
+}) {
   // Read again on every change to the plan or the lore: a delete, or its 撤销, while the page is open.
-  const trash = resource(() => [props.plan(), props.lore()], () => call((c) => c.ListTrash()), { initialValue: { volumes: [], chapters: [], lore: [] } as Trash });
+  const trash = resource(
+    () => [props.plan(), props.lore()],
+    () => call((c) => c.ListTrash()),
+    { initialValue: { volumes: [], chapters: [], lore: [] } as Trash },
+  );
   const gone = signal<ReadonlySet<string>>(new Set());
   const left = () => {
     const t = trash();
-    const kept = <T extends { id: string }>(items: ReadonlyArray<T>) => items.filter((item) => !gone().has(item.id));
+    const kept = <T extends { id: string }>(items: ReadonlyArray<T>) =>
+      items.filter((item) => !gone().has(item.id));
     return { chapters: kept(t.chapters), volumes: kept(t.volumes), lore: kept(t.lore) };
   };
   const now = new Date();
@@ -57,10 +82,13 @@ export function TrashPage(props: { plan: () => Plan; lore: () => unknown; onExit
     });
   };
   const empty = () => left().chapters.length + left().volumes.length + left().lore.length === 0;
-  type Item = { key: string; section: string } | { key: string; id: string; title: string; detail: string; restore: () => void };
+  type Item =
+    | { key: string; section: string }
+    | { key: string; id: string; title: string; detail: string; restore: () => void };
   const rows = computed<Item[]>(() => {
     const l = left();
-    const section = (title: string, items: Item[]): Item[] => (items.length > 0 ? [{ key: `s:${title}`, section: title }, ...items] : []);
+    const section = (title: string, items: Item[]): Item[] =>
+      items.length > 0 ? [{ key: `s:${title}`, section: title }, ...items] : [];
     return [
       ...section(
         "章",
@@ -88,7 +116,9 @@ export function TrashPage(props: { plan: () => Plan; lore: () => unknown; onExit
           key: e.id,
           id: e.id,
           title: e.name,
-          detail: [e.category, deletedLabel(new Date(e.deletedAt), now)].filter((s) => s !== "").join(" · "),
+          detail: [e.category, deletedLabel(new Date(e.deletedAt), now)]
+            .filter((s) => s !== "")
+            .join(" · "),
           restore: () => restore({ id: e.id, kind: "lore", name: e.name }),
         })),
       ),
@@ -140,7 +170,13 @@ export function TrashPage(props: { plan: () => Plan; lore: () => unknown; onExit
                       {item.section}
                     </Text>
                   ) : (
-                    <Row id={item.id} title={item.title} detail={item.detail} onRestore={item.restore} ref={(node) => buttons.set(item.key, node)} />
+                    <Row
+                      id={item.id}
+                      title={item.title}
+                      detail={item.detail}
+                      onRestore={item.restore}
+                      ref={(node) => buttons.set(item.key, node)}
+                    />
                   )}
                 </View>
               );

@@ -1,4 +1,11 @@
-import { AgentToc, BoundRpcs, DocumentRef, DocumentTexts, DraftReview, SearchHit } from "@bound/contracts";
+import {
+  AgentToc,
+  BoundRpcs,
+  DocumentRef,
+  DocumentTexts,
+  DraftReview,
+  SearchHit,
+} from "@bound/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -11,7 +18,9 @@ import { BunStdio } from "@effect/platform-bun";
 /** Where a running server says how to reach it, for `bound mcp`. */
 export const serverFile = (dataDir: string) => `${dataDir}/server.json`;
 
-const ServerFile = Schema.fromJsonString(Schema.Struct({ port: Schema.Number, token: Schema.String, pid: Schema.Number }));
+const ServerFile = Schema.fromJsonString(
+  Schema.Struct({ port: Schema.Number, token: Schema.String, pid: Schema.Number }),
+);
 
 /** No bound server is running for this data folder (no server file, or the process that wrote it is gone). */
 class NotRunning extends Schema.TaggedError<NotRunning>()("NotRunning", {}) {}
@@ -40,18 +49,39 @@ To propose changes: \`create_draft\`; then \`edit\` (replace a passage that appe
 
 const DocPart = Schema.Literals(["title", "outline", "text"]);
 
-const tool = <const Name extends string, P extends Schema.Top, S extends Schema.Top>(name: Name, description: string, parameters: P, success: S) =>
-  Tool.make(name, { description, parameters, success, failure: Schema.String, failureMode: "return" });
+const tool = <const Name extends string, P extends Schema.Top, S extends Schema.Top>(
+  name: Name,
+  description: string,
+  parameters: P,
+  success: S,
+) =>
+  Tool.make(name, {
+    description,
+    parameters,
+    success,
+    failure: Schema.String,
+    failureMode: "return",
+  });
 
 export const Tools = Toolkit.make(
-  tool("toc", "The book's volumes and chapters, its lore entries, and the writer's notes for agents.", Tool.EmptyParams, AgentToc),
+  tool(
+    "toc",
+    "The book's volumes and chapters, its lore entries, and the writer's notes for agents.",
+    Tool.EmptyParams,
+    AgentToc,
+  ),
   tool(
     "read",
     "Every text (title, outline, text) of chapters, volumes or lore entries by id; `synopsis` is the book's synopsis.",
     Schema.Struct({ docs: Schema.Array(Schema.String) }),
     Schema.Array(DocumentTexts),
   ),
-  tool("search", "Where words appear in the book: document id, part, line and column.", Schema.Struct({ query: Schema.String }), Schema.Array(SearchHit)),
+  tool(
+    "search",
+    "Where words appear in the book: document id, part, line and column.",
+    Schema.Struct({ query: Schema.String }),
+    Schema.Array(SearchHit),
+  ),
   tool(
     "create_draft",
     "Starts a draft for your proposals and returns its id. `agent` is your name (claude, codex…); `task` a few words on what you do.",
@@ -61,19 +91,37 @@ export const Tools = Toolkit.make(
   tool(
     "edit",
     "In a draft, replaces `old`, which must appear exactly once in the text (as the draft has it so far), with `new`. Use an empty `old` only to fill an empty text.",
-    Schema.Struct({ draft: Schema.String, ...DocumentRef.fields, part: DocPart, old: Schema.String, new: Schema.String }),
+    Schema.Struct({
+      draft: Schema.String,
+      ...DocumentRef.fields,
+      part: DocPart,
+      old: Schema.String,
+      new: Schema.String,
+    }),
     Schema.String,
   ),
   tool(
     "create_chapter",
     "In a draft, proposes a new chapter right after chapter `after`, with its title, outline and text. Several new chapters after the same `after` go in the order you propose them.",
-    Schema.Struct({ draft: Schema.String, after: Schema.String, title: Schema.String, outline: Schema.String, text: Schema.String }),
+    Schema.Struct({
+      draft: Schema.String,
+      after: Schema.String,
+      title: Schema.String,
+      outline: Schema.String,
+      text: Schema.String,
+    }),
     Schema.String,
   ),
   tool(
     "create_lore",
     "In a draft, proposes a new lore entry. `category` is a path like 人物/主角; `aliases` are other names it goes by.",
-    Schema.Struct({ draft: Schema.String, name: Schema.String, category: Schema.String, aliases: Schema.Array(Schema.String), text: Schema.String }),
+    Schema.Struct({
+      draft: Schema.String,
+      name: Schema.String,
+      category: Schema.String,
+      aliases: Schema.Array(Schema.String),
+      text: Schema.String,
+    }),
     Schema.String,
   ),
   tool(
@@ -82,7 +130,12 @@ export const Tools = Toolkit.make(
     Schema.Struct({ draft: Schema.String, note: Schema.String }),
     Schema.String,
   ),
-  tool("draft_status", "A draft's changes and whether the writer accepted, rejected or has not decided each one.", Schema.Struct({ draft: Schema.String }), DraftReview),
+  tool(
+    "draft_status",
+    "A draft's changes and whether the writer accepted, rejected or has not decided each one.",
+    Schema.Struct({ draft: Schema.String }),
+    DraftReview,
+  ),
 );
 
 /** A failure as the agent reads it. */
@@ -113,10 +166,17 @@ type Client = Effect.Success<typeof makeClient>;
 const withServer = <A, E>(dataDir: string, use: (client: Client) => Effect.Effect<A, E>) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    const raw = yield* fs.readFileString(serverFile(dataDir)).pipe(Effect.mapError(() => new NotRunning()));
-    const server = yield* Schema.decodeUnknownEffect(ServerFile)(raw).pipe(Effect.mapError(() => new NotRunning()));
+    const raw = yield* fs
+      .readFileString(serverFile(dataDir))
+      .pipe(Effect.mapError(() => new NotRunning()));
+    const server = yield* Schema.decodeUnknownEffect(ServerFile)(raw).pipe(
+      Effect.mapError(() => new NotRunning()),
+    );
     // A server that crashed left its file behind; a dead pid means nobody listens on that port.
-    const alive = yield* Effect.try(() => process.kill(server.pid, 0)).pipe(Effect.as(true), Effect.orElseSucceed(() => false));
+    const alive = yield* Effect.try(() => process.kill(server.pid, 0)).pipe(
+      Effect.as(true),
+      Effect.orElseSucceed(() => false),
+    );
     if (!alive) return yield* new NotRunning();
     const protocol = RpcClient.layerProtocolSocket().pipe(
       Layer.provide(Socket.layerWebSocket(`ws://127.0.0.1:${server.port}/rpc/${server.token}`)),
@@ -145,18 +205,27 @@ export const ToolHandlers = (dataDir: string) =>
         search: ({ query }) => on((c) => c.Search({ query })),
         create_draft: (input) => on((c) => c.CreateDraft(input)),
         edit: (input) => on((c) => Effect.as(c.EditDraft(input), "Done: the draft has the edit.")),
-        create_chapter: (input) => on((c) => Effect.as(c.ProposeChapter(input), "Done: the draft proposes the chapter.")),
-        create_lore: (input) => on((c) => Effect.as(c.ProposeLore(input), "Done: the draft proposes the lore entry.")),
-        submit_draft: (input) => on((c) => Effect.as(c.SubmitDraft(input), "Submitted: the writer reviews it now.")),
+        create_chapter: (input) =>
+          on((c) => Effect.as(c.ProposeChapter(input), "Done: the draft proposes the chapter.")),
+        create_lore: (input) =>
+          on((c) => Effect.as(c.ProposeLore(input), "Done: the draft proposes the lore entry.")),
+        submit_draft: (input) =>
+          on((c) => Effect.as(c.SubmitDraft(input), "Submitted: the writer reviews it now.")),
         draft_status: ({ draft }) => on((c) => c.OpenDraft({ id: draft })),
       });
     }),
   );
 
-export const PROTOCOLS = [McpProtocol.v2025_11_25, McpProtocol.v2025_06_18, McpProtocol.v2025_03_26, McpProtocol.v2024_11_05] as const;
+export const PROTOCOLS = [
+  McpProtocol.v2025_11_25,
+  McpProtocol.v2025_06_18,
+  McpProtocol.v2025_03_26,
+  McpProtocol.v2024_11_05,
+] as const;
 
 /** The registrations of `bound mcp`: the tools, over the server running for `dataDir`. */
-export const Registrations = (dataDir: string) => McpServer.toolkit(Tools).pipe(Layer.provide(ToolHandlers(dataDir)));
+export const Registrations = (dataDir: string) =>
+  McpServer.toolkit(Tools).pipe(Layer.provide(ToolHandlers(dataDir)));
 
 /** `bound mcp`: an MCP server on stdin and stdout for coding agents. */
 export const McpMain = (dataDir: string, version: string) =>

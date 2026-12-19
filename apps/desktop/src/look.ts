@@ -23,7 +23,13 @@ export const type = {
 };
 
 // 设置 › 写作: whole class names, as NSH reads only the classes it finds in the source.
-const FONT = { songti: "font-serif", pingfang: "font-pingfang", kaiti: "font-kaiti", yuanti: "font-yuanti", system: "font-sans" };
+const FONT = {
+  songti: "font-serif",
+  pingfang: "font-pingfang",
+  kaiti: "font-kaiti",
+  yuanti: "font-yuanti",
+  system: "font-sans",
+};
 const SIZE = { 16: "text-[16px]", 18: "text-prose", 20: "text-[20px]", 22: "text-[22px]" };
 // Each size at 1.65, 1.9 and 2.15, rounded.
 const LEADING = {
@@ -52,12 +58,16 @@ export const columnMax = () => WIDTH_PX[prefs()?.column ?? "standard"];
 export const column = () => `${columnWidth()} pt-(--page-inset)`;
 
 /** The sidebar's ground: the system material, or an opaque grey when the writer turned it off. */
-export const sidebarGround = () => (prefs()?.translucentSidebar === false ? "bg-sidebar-solid" : "bg-sidebar");
+export const sidebarGround = () =>
+  prefs()?.translucentSidebar === false ? "bg-sidebar-solid" : "bg-sidebar";
 
 /** Rows moving for the next change the writer asked for (a volume or category folding, the lore card growing): base
  * unless said, and none with reduced motion. */
 export function animateLayout(timing = themeMotion.base) {
-  if (!reduceMotion()) LayoutAnimation.configureNext(LayoutAnimation.create(timing.duration, "easeInEaseOut", "opacity"));
+  if (!reduceMotion())
+    LayoutAnimation.configureNext(
+      LayoutAnimation.create(timing.duration, "easeInEaseOut", "opacity"),
+    );
 }
 
 /** The space between paragraphs of prose. */

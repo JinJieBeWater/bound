@@ -12,11 +12,19 @@ export interface UpdateNotice {
 /** Shows an update notice beside, not in place of, a toast with 撤销. */
 export function toastUpdate(toast: ToastApi, notice: UpdateNotice) {
   const action = notice.action && { label: notice.action.label, onPress: notice.action.run };
-  void toast(notice.text, { id: "update", testID: "update-toast", duration: TOAST_DURATION, action });
+  void toast(notice.text, {
+    id: "update",
+    testID: "update-toast",
+    duration: TOAST_DURATION,
+    action,
+  });
 }
 
 /** `onQuit`: a ready update is set to install as the app quits; otherwise only 现在重启 installs it. */
-export type UpdateState = { kind: "idle" } | { kind: "downloading"; version: string } | { kind: "ready"; version: string; onQuit: boolean };
+export type UpdateState =
+  | { kind: "idle" }
+  | { kind: "downloading"; version: string }
+  | { kind: "ready"; version: string; onQuit: boolean };
 
 /** Bytes of the update downloaded so far, and of all of it when known. */
 export interface UpdateProgress {
@@ -71,12 +79,14 @@ export function createUpdates(api: Updater, hooks: UpdateHooks) {
   const checked = signal<Date | undefined>(undefined);
   const say = (text: string, action?: UpdateNotice["action"]) => hooks.notify({ text, action });
   const restartAction = { label: "立即重启", run: () => void restart() };
-  const readyText = (version: string, onQuit: boolean) => `新版本 ${version} 已就绪${onQuit ? "，退出时自动安装" : ""}`;
+  const readyText = (version: string, onQuit: boolean) =>
+    `新版本 ${version} 已就绪${onQuit ? "，退出时自动安装" : ""}`;
   let checking = false;
 
   async function check(asked: boolean) {
     const now = state();
-    if (now.kind === "ready") return asked && say(readyText(now.version, now.onQuit), restartAction);
+    if (now.kind === "ready")
+      return asked && say(readyText(now.version, now.onQuit), restartAction);
     if (now.kind === "downloading") return asked && say(`正在下载 ${now.version}…`);
     if (api.version() === undefined) return asked && say("开发版本不支持检查更新");
     if (checking) return;
@@ -87,7 +97,13 @@ export function createUpdates(api: Updater, hooks: UpdateHooks) {
       if (found === null) return asked && say(`已是最新版本 ${api.version()}`);
       if (!found.canInstall) {
         console.log(`新版本 ${found.version} 没法自动安装：这份 bound 所在的位置不能写`);
-        return asked && say(`新版本 ${found.version} 无法自动安装`, { label: "下载", run: () => void openUrl(found.url) });
+        return (
+          asked &&
+          say(`新版本 ${found.version} 无法自动安装`, {
+            label: "下载",
+            run: () => void openUrl(found.url),
+          })
+        );
       }
       state.set({ kind: "downloading", version: found.version });
       if (asked) say(`正在下载 ${found.version}…`);
@@ -140,7 +156,17 @@ export function createUpdates(api: Updater, hooks: UpdateHooks) {
     return () => clearInterval(timer);
   }
 
-  return { state, progress, checked, version: api.version, build: api.build, check, restart, start, armInstall };
+  return {
+    state,
+    progress,
+    checked,
+    version: api.version,
+    build: api.build,
+    check,
+    restart,
+    start,
+    armInstall,
+  };
 }
 
 export type Updates = ReturnType<typeof createUpdates>;

@@ -22,16 +22,28 @@ export interface FindBarProps {
 export function FindBar(props: FindBarProps) {
   const find = props.find;
   let input: InputRef | undefined;
-  const fade = createMotion({ enter: { keyframes: { opacity: [0, 1] }, duration: motion.fast.duration, easing: motion.fast.timingFunction } });
+  const fade = createMotion({
+    enter: {
+      keyframes: { opacity: [0, 1] },
+      duration: motion.fast.duration,
+      easing: motion.fast.timingFunction,
+    },
+  });
   let closing = false;
   const close = () => {
     if (closing) return;
     closing = true;
     const opened = find.opened();
     props.onClose();
-    void fade.play({ keyframes: { opacity: [1, 0] }, duration: motion.instant.duration, easing: motion.instant.timingFunction }).then(() => {
-      if (find.opened() === opened) find.close();
-    });
+    void fade
+      .play({
+        keyframes: { opacity: [1, 0] },
+        duration: motion.instant.duration,
+        easing: motion.instant.timingFunction,
+      })
+      .then(() => {
+        if (find.opened() === opened) find.close();
+      });
   };
   // ⌘F again while it is open (or while it fades): the bar comes back and takes the keys.
   let seen = untracked(find.opened);
@@ -41,7 +53,11 @@ export function FindBar(props: FindBarProps) {
     seen = opened;
     if (closing) {
       closing = false;
-      void fade.play({ keyframes: { opacity: [0, 1] }, duration: motion.fast.duration, easing: motion.fast.timingFunction });
+      void fade.play({
+        keyframes: { opacity: [0, 1] },
+        duration: motion.fast.duration,
+        easing: motion.fast.timingFunction,
+      });
     }
     input?.focus();
   });
@@ -50,9 +66,19 @@ export function FindBar(props: FindBarProps) {
 
   const found = () => props.total > 0;
   const count = () =>
-    props.at >= 0 ? `${props.at + 1}/${props.total}` : found() ? `共 ${props.total} 处` : find.query() === "" ? "" : "无匹配结果";
+    props.at >= 0
+      ? `${props.at + 1}/${props.total}`
+      : found()
+        ? `共 ${props.total} 处`
+        : find.query() === ""
+          ? ""
+          : "无匹配结果";
   return (
-    <View testID="find-bar" class="flex-row items-center gap-0.5" style={[popupSurface(), { padding: 4 }, fade.style]}>
+    <View
+      testID="find-bar"
+      class="flex-row items-center gap-0.5"
+      style={[popupSurface(), { padding: 4 }, fade.style]}
+    >
       <View class="w-(--w-find) justify-center">
         <Input
           testID="find-input"
@@ -65,11 +91,19 @@ export function FindBar(props: FindBarProps) {
           value={find.query()}
           onValueChange={(value) => find.query.set(value)}
           onSubmit={() => find.step(1)}
-          onFocus={() => (unbindBack = keymap.bind("shift+enter", () => find.step(-1), { when: "always", overFocused: true }))}
+          onFocus={() =>
+            (unbindBack = keymap.bind("shift+enter", () => find.step(-1), {
+              when: "always",
+              overFocused: true,
+            }))
+          }
           onBlur={() => unbindBack?.()}
           style={{ height: token("h-sm") }}
         />
-        <Text testID="find-count" class={`pointer-events-none absolute right-2 ${type.meta} text-muted-foreground`}>
+        <Text
+          testID="find-count"
+          class={`pointer-events-none absolute right-2 ${type.meta} text-muted-foreground`}
+        >
           {count()}
         </Text>
       </View>

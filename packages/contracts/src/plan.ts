@@ -40,13 +40,33 @@ export type ChapterOutline = typeof ChapterOutline.Type;
 
 /** What is in the recycle bin, most recently deleted first. A chapter in a deleted volume is listed too. */
 export const Trash = Schema.Struct({
-  volumes: Schema.Array(Schema.Struct({ id: Schema.String, title: Schema.String, deletedAt: Schema.String })),
-  chapters: Schema.Array(Schema.Struct({ id: Schema.String, title: Schema.String, volume: Schema.String, deletedAt: Schema.String })),
-  lore: Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String, category: Schema.String, deletedAt: Schema.String })),
+  volumes: Schema.Array(
+    Schema.Struct({ id: Schema.String, title: Schema.String, deletedAt: Schema.String }),
+  ),
+  chapters: Schema.Array(
+    Schema.Struct({
+      id: Schema.String,
+      title: Schema.String,
+      volume: Schema.String,
+      deletedAt: Schema.String,
+    }),
+  ),
+  lore: Schema.Array(
+    Schema.Struct({
+      id: Schema.String,
+      name: Schema.String,
+      category: Schema.String,
+      deletedAt: Schema.String,
+    }),
+  ),
 });
 export type Trash = typeof Trash.Type;
 
 /** No such volume, chapter or lore entry (or, for a restore, nothing with this id in the recycle bin). */
-export class NotInPlan extends Schema.TaggedError<NotInPlan>()("NotInPlan", { id: Schema.String }) {}
+export class NotInPlan extends Schema.TaggedError<NotInPlan>()("NotInPlan", {
+  id: Schema.String,
+}) {}
 /** Only an empty volume can be deleted. */
-export class VolumeNotEmpty extends Schema.TaggedError<VolumeNotEmpty>()("VolumeNotEmpty", { id: Schema.String }) {}
+export class VolumeNotEmpty extends Schema.TaggedError<VolumeNotEmpty>()("VolumeNotEmpty", {
+  id: Schema.String,
+}) {}

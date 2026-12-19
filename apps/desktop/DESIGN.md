@@ -6,11 +6,11 @@ The rules every screen of the desktop app follows, for people and coding agents 
 
 Screens are laid out by what the writer needs while writing, not by what the book contains:
 
-| How often | What | Where it lives |
-|---|---|---|
-| All the time | The text, this chapter's outline, the outlines of the chapters around it | Always on screen |
-| Now and then | One character's, place's or thread's lore entry | Appears when called up |
-| Not while writing | Other volumes, the lore category tree, the recycle bin, history | Out of sight; reached from ⌘K, a context menu or the menu bar |
+| How often         | What                                                                     | Where it lives                                                |
+| ----------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| All the time      | The text, this chapter's outline, the outlines of the chapters around it | Always on screen                                              |
+| Now and then      | One character's, place's or thread's lore entry                          | Appears when called up                                        |
+| Not while writing | Other volumes, the lore category tree, the recycle bin, history          | Out of sight; reached from ⌘K, a context menu or the menu bar |
 
 Out of scope for now: a conflict screen (the writer's own save wins a sentence both sides changed), an agent and draft-review screen (designed separately later), drag reordering, moving chapters across volumes, inserting a chapter mid-volume, daily word counts and writing stats, book-wide replace, annotations, export, bold and italic, and a 「下一章」 prompt after the text (the sidebar already shows the next outline).
 
@@ -41,14 +41,14 @@ Settled while building:
 
 Every colour, size, radius and duration is a token. Presentation code never holds a literal. The colours, shadows and surface finish are NSH Gallery's (`lib/ui/base.ts`), which `themes/bound.ts` extends with the design's shapes, sizes and motion; `theme.json` holds the same colours for classes. The names follow the guide's semantic roles. Names outside the role table are `hover`, `press`, `sel`, `ins`, `hl`, `cover` and the `sidebar-*` washes.
 
-| Role | Token | Use |
-|---|---|---|
-| Grounds | `background`, `sidebar`, `popover`, `cover` | The text layer, the material tint (the only layer that sets transparency), every overlay, a book's cover |
-| Text | `foreground`, `muted-foreground` | Two greys. What the writer typed is `foreground`, in a field too; `muted-foreground` is for labels, meta and placeholders |
-| Lines | `border`, `line`; `input` | Frames and section hairlines. A field's edge is the gallery's quiet hairline, under 3:1 |
-| States | `hover` 4% < `accent` (current) < `press` 10% | A row's grounds. On the material: `sidebar-hover` 3%, `sidebar-accent` 6%, `sidebar-press` 8% |
-| Citrus | `primary`, `primary-ink`, `sel`, `hl`, `ins` | NSH citrus green (`#b4e04a` / `#c4ec6a`) under dark ink `#13160c`; lime text, icons and the caret are `primary-ink` (`#457f00` / `#c4ec6a`). Only for the primary action, switches, selection and find hits, the caret, and text added in history. The focus `ring` is a neutral grey |
-| Red | `destructive` | Only for delete and 未保存 |
+| Role    | Token                                         | Use                                                                                                                                                                                                                                                                                                                           |
+| ------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Grounds | `background`, `sidebar`, `popover`, `cover`   | The text layer, the material tint (the only layer that sets transparency), every overlay, a book's cover                                                                                                                                                                                                                      |
+| Text    | `foreground`, `muted-foreground`              | Two greys. What the writer typed is `foreground`, in a field too; `muted-foreground` is for labels, meta and placeholders                                                                                                                                                                                                     |
+| Lines   | `border`, `line`; `input`                     | Frames and section hairlines. A field's edge is the gallery's quiet hairline, under 3:1                                                                                                                                                                                                                                       |
+| States  | `hover` 4% < `accent` (current) < `press` 10% | A row's grounds. On the material: `sidebar-hover` 3%, `sidebar-accent` 6%, `sidebar-press` 8%                                                                                                                                                                                                                                 |
+| Citrus  | `primary`, `primary-ink`, `sel`, `hl`, `ins`  | NSH citrus green (`#b4e04a` / `#c4ec6a`) under dark ink `#13160c`; lime text, icons and the caret are `primary-ink` (`#457f00` / `#c4ec6a`). Only for the primary action, switches, the highlighted option in ⌘K and menus, selection and find hits, the caret, and text added in history. The focus `ring` is a neutral grey |
+| Red     | `destructive`                                 | Only for delete and 未保存                                                                                                                                                                                                                                                                                                    |
 
 The current row's ground is `accent`, not `current`: Tailwind's `bg-current` means `currentColor`.
 
@@ -63,11 +63,11 @@ The current row's ground is `accent`, not `current`: Tailwind's `bg-current` mea
 
 One `size` sets height, padding, text, icon, gap and radius together. Heights are minimums.
 
-| size | Height | Side padding | Text | Icon | Gap | Radius |
-|---|---|---|---|---|---|---|
-| md (default) | 32 | 12 | 14 | 16 | 8 | 8 |
-| sm | 28 | 8 | 14 | 14 | 4 | 4 |
-| xs (Kbd) | 20 | 4 | 12 | — | — | 4 |
+| size         | Height | Side padding | Text | Icon | Gap | Radius |
+| ------------ | ------ | ------------ | ---- | ---- | --- | ------ |
+| md (default) | 32     | 12           | 14   | 16   | 8   | 8      |
+| sm           | 28     | 8            | 14   | 14   | 4   | 4      |
+| xs (Kbd)     | 20     | 4            | 12   | —    | —   | 4      |
 
 - A list row is 36, and a chapter with an outline is 56. Rows put their icon in a 16 slot, so the text starts at 40.
 - Spacing comes from 4 · 8 · 12 · 16 · 24 · 32 · 48 only.
@@ -78,11 +78,11 @@ One `size` sets height, padding, text, icon, gap and radius together. Heights ar
 
 ## Interaction states
 
-| | Hover | Press | Current / open | Focus (keyboard only) | Disabled | Pending |
-|---|---|---|---|---|---|---|
-| Row | `hover` | `press`; rows don't scale | `accent`; no hover on top | 3 px `ring` outside, following the corner | 50% opacity, no hover or press, announced | |
-| Button | the theme's (`feedback` in `lib/ui/base.ts`) | the theme's, scaled to 0.97 | | 3 px `ring` | the theme's | 70% opacity, same size, no second press, `busy` |
-| Cover | Scales to 1.01 | `press` ground | | | | |
+|        | Hover                                        | Press                       | Current / open            | Focus (keyboard only)                     | Disabled                                  | Pending                                         |
+| ------ | -------------------------------------------- | --------------------------- | ------------------------- | ----------------------------------------- | ----------------------------------------- | ----------------------------------------------- |
+| Row    | `hover`                                      | `press`; rows don't scale   | `accent`; no hover on top | 3 px `ring` outside, following the corner | 50% opacity, no hover or press, announced |                                                 |
+| Button | the theme's (`feedback` in `lib/ui/base.ts`) | the theme's, scaled to 0.97 |                           | 3 px `ring`                               | the theme's                               | 70% opacity, same size, no second press, `busy` |
+| Cover  | Scales to 1.01                               | `press` ground              |                           |                                           |                                           |                                                 |
 
 Buttons press to 0.97 on a soft settle (`cubic-bezier(0.22, 1, 0.36, 1)`), and icon buttons to 0.95.
 
@@ -90,12 +90,12 @@ Something that is on (the 章纲 switch, the lore name in the selection bar) is 
 
 ## Motion
 
-| Token | Duration | Use |
-|---|---|---|
-| `instant` | 120 | Hover grounds, colour changes, overlays leaving |
-| `fast` | 180 | Press, control states, the selection bar, ⌘K and dialogs opening |
-| `base` | 240 | The current ground sliding, chevrons, folds, toasts |
-| `slow`, `slower` | 360, 500 | Not used |
+| Token            | Duration | Use                                                              |
+| ---------------- | -------- | ---------------------------------------------------------------- |
+| `instant`        | 120      | Hover grounds, colour changes, overlays leaving                  |
+| `fast`           | 180      | Press, control states, the selection bar, ⌘K and dialogs opening |
+| `base`           | 240      | The current ground sliding, chevrons, folds, toasts              |
+| `slow`, `slower` | 360, 500 | Not used                                                         |
 
 - Only what the writer calls up over the page moves: ⌘K, dialogs, menus, the selection bar, toasts. Pages, chapters, tabs, the margin outline and list rows change in place, as in T3 Code.
 - Entering eases out, moving between two places eases in-out, and leaving eases in. Leaving is faster than entering.

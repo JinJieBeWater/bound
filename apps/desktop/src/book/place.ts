@@ -13,10 +13,13 @@ export async function readPlace(book: string): Promise<Place | undefined> {
   if (raw === null) return undefined;
   try {
     const place = JSON.parse(raw) as Partial<Place>;
-    return typeof place.chapter === "string" && typeof place.caret === "number" ? { chapter: place.chapter, caret: place.caret } : undefined;
+    return typeof place.chapter === "string" && typeof place.caret === "number"
+      ? { chapter: place.chapter, caret: place.caret }
+      : undefined;
   } catch {
     return undefined;
   }
 }
 
-export const writePlace = (book: string, place: Place) => Storage.setItem(key(book), JSON.stringify(place));
+export const writePlace = (book: string, place: Place) =>
+  Storage.setItem(key(book), JSON.stringify(place));

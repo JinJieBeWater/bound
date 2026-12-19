@@ -34,7 +34,11 @@ export function treeKeys(o: {
   };
   return {
     /** Gives the row `key` the focus, scrolling it into sight first when it is not. */
-    focusRow: (key: string) => go(o.rows().findIndex((r) => r.key === key), true),
+    focusRow: (key: string) =>
+      go(
+        o.rows().findIndex((r) => r.key === key),
+        true,
+      ),
     /** The row's `ref`. */
     ref: (key: string) => (node: ViewRef) => {
       refs.set(key, node);
@@ -51,12 +55,17 @@ export function treeKeys(o: {
       const rows = o.rows();
       const at = rows.findIndex((r) => r.key === focused);
       const row = rows[at];
-      if (row === undefined || e.modifiers.platform || e.modifiers.alt || e.modifiers.control) return;
+      if (row === undefined || e.modifiers.platform || e.modifiers.alt || e.modifiers.control)
+        return;
       if (e.key === "ArrowDown") go(at + 1, true);
       else if (e.key === "ArrowUp") go(at - 1, false);
       else if (e.key === "ArrowRight" && row.open === false) o.toggle(row.key);
       else if (e.key === "ArrowLeft" && row.open === true) o.toggle(row.key);
-      else if (e.key === "ArrowLeft" && row.parent !== undefined) go(rows.findIndex((r) => r.key === row.parent), false);
+      else if (e.key === "ArrowLeft" && row.parent !== undefined)
+        go(
+          rows.findIndex((r) => r.key === row.parent),
+          false,
+        );
     },
   };
 }

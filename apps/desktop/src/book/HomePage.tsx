@@ -43,7 +43,11 @@ export function HomePage(props: { plan: Plan }) {
   return (
     <View class="flex-1">
       <TopBar />
-      <Scroll fadingEdgeLength={{ start: token("fade"), end: token("fade") }} class="flex-1" contentClass="items-center px-6">
+      <Scroll
+        fadingEdgeLength={{ start: token("fade"), end: token("fade") }}
+        class="flex-1"
+        contentClass="items-center px-6"
+      >
         <View testID="home" class={`${column()} pb-24`}>
           <Text class={`mb-1.5 ${type.meta} text-muted-foreground`}>书籍概览</Text>
           <Input
@@ -58,7 +62,12 @@ export function HomePage(props: { plan: Plan }) {
           <Text role="header" class={`mb-2 ${type.meta} text-muted-foreground`}>
             总纲
           </Text>
-          <Prose testID="home-synopsis" text={synopsis} placeholder="写下全书主线、核心冲突与结局构想…" label="总纲" />
+          <Prose
+            testID="home-synopsis"
+            text={synopsis}
+            placeholder="写下全书主线、核心冲突与结局构想…"
+            label="总纲"
+          />
           {/* As in the table of contents, a book of one volume shows no volumes. */}
           <If when={props.plan.volumes.length > 1}>
             <Each of={props.plan.volumes} key={(v) => v.id}>

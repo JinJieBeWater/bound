@@ -40,7 +40,8 @@ test("an offset in the text is a position in the paragraphs, and back", () => {
   expect(positionOf(text, 3)).toBe(5);
   expect(positionOf(text, 4)).toBe(7);
   expect(positionOf(text, 7)).toBe(10);
-  for (let offset = 0; offset <= text.length; offset++) expect(offsetOf(text, positionOf(text, offset))).toBe(offset);
+  for (let offset = 0; offset <= text.length; offset++)
+    expect(offsetOf(text, positionOf(text, offset))).toBe(offset);
 });
 
 test("a compared text splits into paragraphs at its line breaks, a change over one going on in the next", () => {
@@ -52,8 +53,14 @@ test("a compared text splits into paragraphs at its line breaks, a change over o
     ]),
   ).toEqual([
     [{ kind: "same", text: "雨。" }],
-    [{ kind: "same", text: "夜" }, { kind: "added", text: "里" }],
+    [
+      { kind: "same", text: "夜" },
+      { kind: "added", text: "里" },
+    ],
     [],
-    [{ kind: "added", text: "灯" }, { kind: "removed", text: "火" }],
+    [
+      { kind: "added", text: "灯" },
+      { kind: "removed", text: "火" },
+    ],
   ]);
 });

@@ -42,27 +42,41 @@ describe("Lore", () => {
     }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
 
-  it.effect("renames through the text, changes category and aliases, and goes to the recycle bin and back", () =>
-    Effect.gen(function* () {
-      const service = yield* Lore;
-      const plan = yield* Plan;
-      const id = yield* service.create({ name: "陆沉", category: "人物" });
-      const next = yield* following(service.watch());
-      expect((yield* next).map((e) => e.name)).toEqual(["陆沉"]);
+  it.effect(
+    "renames through the text, changes category and aliases, and goes to the recycle bin and back",
+    () =>
+      Effect.gen(function* () {
+        const service = yield* Lore;
+        const plan = yield* Plan;
+        const id = yield* service.create({ name: "陆沉", category: "人物" });
+        const next = yield* following(service.watch());
+        expect((yield* next).map((e) => e.name)).toEqual(["陆沉"]);
 
-      yield* (yield* Manuscript).applyChange({ doc: id, part: "title", base: "陆沉", text: "陆沉舟", author: Writer });
-      expect((yield* next).map((e) => e.name)).toEqual(["陆沉舟"]);
-      yield* service.setInfo({ id, category: "人物/主角", aliases: ["阿沉"] });
-      expect(yield* next).toEqual([{ id, name: "陆沉舟", category: "人物/主角", aliases: ["阿沉"] }]);
+        yield* (yield* Manuscript).applyChange({
+          doc: id,
+          part: "title",
+          base: "陆沉",
+          text: "陆沉舟",
+          author: Writer,
+        });
+        expect((yield* next).map((e) => e.name)).toEqual(["陆沉舟"]);
+        yield* service.setInfo({ id, category: "人物/主角", aliases: ["阿沉"] });
+        expect(yield* next).toEqual([
+          { id, name: "陆沉舟", category: "人物/主角", aliases: ["阿沉"] },
+        ]);
 
-      yield* service.delete({ id });
-      expect(yield* next).toEqual([]);
-      expect((yield* plan.trash()).lore).toMatchObject([{ id, name: "陆沉舟", category: "人物/主角" }]);
-      expect(yield* service.find("阿沉来了")).toEqual([]);
-      yield* plan.restore({ id });
-      expect((yield* next).map((e) => e.name)).toEqual(["陆沉舟"]);
-      expect((yield* Effect.flip(service.setInfo({ id: "没有", category: "", aliases: [] })))._tag).toBe("NotInPlan");
-    }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
+        yield* service.delete({ id });
+        expect(yield* next).toEqual([]);
+        expect((yield* plan.trash()).lore).toMatchObject([
+          { id, name: "陆沉舟", category: "人物/主角" },
+        ]);
+        expect(yield* service.find("阿沉来了")).toEqual([]);
+        yield* plan.restore({ id });
+        expect((yield* next).map((e) => e.name)).toEqual(["陆沉舟"]);
+        expect(
+          (yield* Effect.flip(service.setInfo({ id: "没有", category: "", aliases: [] })))._tag,
+        ).toBe("NotInPlan");
+      }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
 
   it.effect("refuses to read entries whose stored aliases are not a list of names", () =>

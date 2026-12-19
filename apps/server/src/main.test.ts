@@ -10,7 +10,9 @@ import { BoundRpcs } from "@bound/contracts";
 
 const entry = new URL("./main.ts", import.meta.url).pathname;
 
-async function readAnnouncement(stdout: ReadableStream<Uint8Array>): Promise<{ port: number; token: string }> {
+async function readAnnouncement(
+  stdout: ReadableStream<Uint8Array>,
+): Promise<{ port: number; token: string }> {
   const decoder = new TextDecoder();
   let buffered = "";
   for await (const chunk of stdout) {
@@ -45,7 +47,11 @@ describe("server process", () => {
     onTestFinished(() => child.kill());
     const { port, token } = await readAnnouncement(child.stdout);
     expect(await opens(`ws://127.0.0.1:${port}/rpc`)).toBe(false);
-    expect(JSON.parse(await fs.readFile(path.join(home, "server.json"), "utf8"))).toEqual({ port, token, pid: child.pid });
+    expect(JSON.parse(await fs.readFile(path.join(home, "server.json"), "utf8"))).toEqual({
+      port,
+      token,
+      pid: child.pid,
+    });
 
     const info = await Effect.runPromise(
       Effect.gen(function* () {

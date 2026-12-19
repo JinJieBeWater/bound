@@ -52,9 +52,11 @@ const make = Effect.gen(function* () {
   const shelf = yield* Shelf;
   const preferences = yield* Preferences;
   // Only these: the whole context would carry this layer's own Scope and keep every book open until the app quits.
-  const app = Context.pick(FileSystem.FileSystem, Path.Path, DateTime.CurrentTimeZone)(
-    yield* Effect.context<FileSystem.FileSystem | Path.Path | DateTime.CurrentTimeZone>(),
-  );
+  const app = Context.pick(
+    FileSystem.FileSystem,
+    Path.Path,
+    DateTime.CurrentTimeZone,
+  )(yield* Effect.context<FileSystem.FileSystem | Path.Path | DateTime.CurrentTimeZone>());
   // Holds the open book's services; setting it to none closes the book.
   const opened = yield* ScopedRef.make(() => Option.none<Opened>());
 
@@ -75,7 +77,8 @@ const make = Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const name = `${path.basename(backups, ".backups")} 恢复 ${path.basename(file, ".bound")}`;
     let copy = path.join(path.dirname(backups), `${name}.bound`);
-    for (let n = 2; yield* fs.exists(copy); n++) copy = path.join(path.dirname(backups), `${name} ${n}.bound`);
+    for (let n = 2; yield* fs.exists(copy); n++)
+      copy = path.join(path.dirname(backups), `${name} ${n}.bound`);
     yield* fs.copyFile(file, copy);
     return copy;
   });
@@ -85,11 +88,20 @@ const make = Effect.gen(function* () {
     if (path.dirname(file).endsWith(".backups") && file.endsWith(".bound")) {
       file = yield* restoreCopy(file).pipe(
         Effect.provideContext(app),
-        Effect.mapError((e) => new NotABook({ path: file, reason: `复制不出这份备份：${e.message}` })),
+        Effect.mapError(
+          (e) => new NotABook({ path: file, reason: `复制不出这份备份：${e.message}` }),
+        ),
       );
     }
     const now = Option.getOrUndefined(yield* ScopedRef.get(opened));
-    if (now?.book.path === file) return { ...now.book, title: (yield* Effect.provideContext(Plan.use((plan) => plan.get()), now.context)).title };
+    if (now?.book.path === file)
+      return {
+        ...now.book,
+        title: (yield* Effect.provideContext(
+          Plan.use((plan) => plan.get()),
+          now.context,
+        )).title,
+      };
     // The new book opens before the old one closes, so a failed open leaves the old one open.
     yield* ScopedRef.set(
       opened,
@@ -102,13 +114,17 @@ const make = Effect.gen(function* () {
     );
     const book = (yield* current).book;
     yield* Effect.logInfo(`打开书：${file}`);
-    yield* shelf.opened(file, book.title).pipe(Effect.catchCause((cause) => Effect.logWarning("记不下打开的书", cause)));
+    yield* shelf
+      .opened(file, book.title)
+      .pipe(Effect.catchCause((cause) => Effect.logWarning("记不下打开的书", cause)));
     return book;
   });
 
   const create = Effect.fn("Library.create")(function* (input: { path: string; title: string }) {
     const file = path.resolve(input.path);
-    yield* fs.makeDirectory(path.dirname(file), { recursive: true }).pipe(Effect.mapError((e) => new FileFailed({ path: file, detail: e.message })));
+    yield* fs
+      .makeDirectory(path.dirname(file), { recursive: true })
+      .pipe(Effect.mapError((e) => new FileFailed({ path: file, detail: e.message })));
     yield* BookDb.create(file, input.title).pipe(Effect.provideContext(app));
     return yield* open(file);
   });
@@ -116,7 +132,10 @@ const make = Effect.gen(function* () {
   /** Renames the open book, in it and on the shelf. */
   const rename = Effect.fn("Library.rename")(function* (input: { title: string }) {
     const book = yield* current;
-    yield* Effect.provideContext(Plan.use((plan) => plan.rename(input)), book.context);
+    yield* Effect.provideContext(
+      Plan.use((plan) => plan.rename(input)),
+      book.context,
+    );
     yield* shelf.opened(book.book.path, input.title);
   });
 
@@ -125,7 +144,8 @@ const make = Effect.gen(function* () {
     const documents = (yield* preferences.get()).booksDir;
     const name = input.title.replaceAll("/", "／").trim() || "未命名";
     let file = path.join(documents, `${name}.bound`);
-    for (let n = 2; yield* Effect.orElseSucceed(fs.exists(file), () => false); n++) file = path.join(documents, `${name} ${n}.bound`);
+    for (let n = 2; yield* Effect.orElseSucceed(fs.exists(file), () => false); n++)
+      file = path.join(documents, `${name} ${n}.bound`);
     return file;
   });
 
@@ -133,8 +153,14 @@ const make = Effect.gen(function* () {
   const choose = Effect.fn("Library.choose")(function* () {
     const script = 'POSIX path of (choose file with prompt "打开书籍" of type {"bound"})';
     const fail = (e: { message: string }) => new FileFailed({ path: "", detail: e.message });
-    const handle = yield* spawner.spawn(ChildProcess.make("osascript", ["-e", script])).pipe(Effect.mapError(fail));
-    const out = yield* handle.stdout.pipe(Stream.decodeText(), Stream.mkString, Effect.mapError(fail));
+    const handle = yield* spawner
+      .spawn(ChildProcess.make("osascript", ["-e", script]))
+      .pipe(Effect.mapError(fail));
+    const out = yield* handle.stdout.pipe(
+      Stream.decodeText(),
+      Stream.mkString,
+      Effect.mapError(fail),
+    );
     // Cancel exits non-zero: no book chosen.
     return (yield* handle.exitCode.pipe(Effect.mapError(fail))) === 0 ? out.trim() : null;
   });
@@ -149,15 +175,21 @@ const make = Effect.gen(function* () {
     recent: () => shelf.recent(),
     forget: (path: string) => shelf.forget(path),
     /** Runs `effect` on the open book's services. */
-    use: <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E | NoBookOpen, Exclude<R, BookServices>> =>
+    use: <A, E, R>(
+      effect: Effect.Effect<A, E, R>,
+    ): Effect.Effect<A, E | NoBookOpen, Exclude<R, BookServices>> =>
       Effect.flatMap(current, (book) => Effect.provideContext(effect, book.context)),
     /** Runs `stream` on the open book's services; it ends when the book closes. */
-    stream: <A, E, R>(stream: Stream.Stream<A, E, R>): Stream.Stream<A, E | NoBookOpen, Exclude<R, BookServices>> =>
+    stream: <A, E, R>(
+      stream: Stream.Stream<A, E, R>,
+    ): Stream.Stream<A, E | NoBookOpen, Exclude<R, BookServices>> =>
       Stream.unwrap(Effect.map(current, (book) => Stream.provideContext(stream, book.context))),
   };
 });
 
 /** Creating and opening books, the one book that is open, and the books opened before. */
-export class Library extends Context.Service<Library, Effect.Success<typeof make>>()("bound/Library") {
+export class Library extends Context.Service<Library, Effect.Success<typeof make>>()(
+  "bound/Library",
+) {
   static readonly layer = Layer.effect(Library, make);
 }

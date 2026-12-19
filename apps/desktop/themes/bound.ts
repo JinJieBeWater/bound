@@ -23,8 +23,6 @@ export const bound = defineTheme({
   // A button's corner follows its size: 8 at md, half that at sm.
   controls: {
     button: { corner: { sm: 4, md: 8, lg: 8 } },
-    // ⌘K's rows mark the query's matches in the lime, which a lime highlight would swallow.
-    list: { option: { highlight: "accent" } },
   },
   motion: {
     presets: {

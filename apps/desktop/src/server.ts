@@ -26,7 +26,8 @@ export function startServer(onLog: (line: string) => void): Promise<RunningServe
   return new Promise((resolve, reject) => {
     child.on("stdout", (line) => {
       const listening = /^LISTENING (\d+) (\S+)$/.exec(line);
-      if (listening) resolve({ port: Number(listening[1]), token: listening[2]!, stop: () => child.kill() });
+      if (listening)
+        resolve({ port: Number(listening[1]), token: listening[2]!, stop: () => child.kill() });
       else onLog(line);
     });
     child.on("stderr", onLog);

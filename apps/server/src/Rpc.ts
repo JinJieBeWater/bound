@@ -29,14 +29,18 @@ type Translated<E> = Exclude<E, SqlError | MigrationError | Schema.SchemaError> 
 
 /** Database failures, and rows the book's tables should never hold, become the contract's error; the rest already are contract errors. */
 const translate = <E>(error: E): Translated<E> => {
-  if (error instanceof SqlError || error instanceof MigrationError) return new DatabaseFailed({ detail: error.message });
-  if (Schema.isSchemaError(error)) return new DatabaseFailed({ detail: `书里的数据不对：${error.message}` });
+  if (error instanceof SqlError || error instanceof MigrationError)
+    return new DatabaseFailed({ detail: error.message });
+  if (Schema.isSchemaError(error))
+    return new DatabaseFailed({ detail: `书里的数据不对：${error.message}` });
   return error as Exclude<E, SqlError | MigrationError | Schema.SchemaError>;
 };
 
 /** A defect is a bug: logged here, and the client gets a `ServerFailure` instead of a dropped request. */
 const defectToFailure = (defect: unknown) =>
-  Effect.logError("请求出错", Cause.die(defect)).pipe(Effect.andThen(Effect.fail(new ServerFailure({ message: String(defect) }))));
+  Effect.logError("请求出错", Cause.die(defect)).pipe(
+    Effect.andThen(Effect.fail(new ServerFailure({ message: String(defect) }))),
+  );
 
 const serve = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(Effect.mapError(translate), Effect.catchDefect(defectToFailure));
@@ -85,7 +89,10 @@ export const RpcHandlers = (dataDir: string) =>
         RestoreDeleted: (input) => book(Plan.use((plan) => plan.restore(input))),
 
         WatchDocument: (ref) => watch(Manuscript.useSync((manuscript) => manuscript.watch(ref))),
-        ApplyChange: (input) => book(Manuscript.use((manuscript) => manuscript.applyChange({ ...input, author: Writer }))),
+        ApplyChange: (input) =>
+          book(
+            Manuscript.use((manuscript) => manuscript.applyChange({ ...input, author: Writer })),
+          ),
 
         Search: ({ query }) => book(Search.use((search) => search.search(query))),
 
@@ -129,9 +136,10 @@ export const ServicesLayer = (dataDir: string) =>
 /** The rpc websocket route at `/rpc/<token>` with every handler; needs an `HttpServer`. */
 export const RpcRoute = (options: { dataDir: string; token: string }) =>
   HttpRouter.serve(
-    RpcServer.layerHttp({ group: BoundRpcs, path: `/rpc/${options.token}`, protocol: "websocket" }).pipe(
-      Layer.provide(RpcHandlers(options.dataDir)),
-      Layer.provide(RpcSerialization.layerJson),
-    ),
+    RpcServer.layerHttp({
+      group: BoundRpcs,
+      path: `/rpc/${options.token}`,
+      protocol: "websocket",
+    }).pipe(Layer.provide(RpcHandlers(options.dataDir)), Layer.provide(RpcSerialization.layerJson)),
     { disableListenLog: true, disableLogger: true },
   ).pipe(Layer.provide(ServicesLayer(options.dataDir)));

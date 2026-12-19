@@ -17,7 +17,11 @@ export const DocumentRef = Schema.Struct({ doc: Schema.String, part: TextPart })
 export type DocumentRef = typeof DocumentRef.Type;
 
 /** An edit: `base` is the text the edit started from, `text` what it became. */
-export const ApplyChangeInput = Schema.Struct({ ...DocumentRef.fields, base: Schema.String, text: Schema.String });
+export const ApplyChangeInput = Schema.Struct({
+  ...DocumentRef.fields,
+  base: Schema.String,
+  text: Schema.String,
+});
 export type ApplyChangeInput = typeof ApplyChangeInput.Type;
 
 /** The text now reads `text`: the edit merged by sentence with the text as it was; where both changed one sentence, the edit's wins. */

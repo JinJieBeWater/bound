@@ -33,7 +33,10 @@ type Row =
   | { kind: "chapter"; key: string; chapter: PlanChapter; volume: string; indented: boolean };
 
 /** Reads an open volume's outlines into the table's map while the volume shows. */
-function Outlines(props: { volume: string; into: (volume: string, outlines: ReadonlyArray<ChapterOutline>) => void }) {
+function Outlines(props: {
+  volume: string;
+  into: (volume: string, outlines: ReadonlyArray<ChapterOutline>) => void;
+}) {
   const outlines = watch((c) => c.WatchOutlines({ volume: props.volume }));
   effect(() => {
     const list = outlines();
@@ -48,7 +51,9 @@ function Outlines(props: { volume: string; into: (volume: string, outlines: Read
  * label and a line of its outline; one not yet written is fainter and says 未写. 新卷 closes it.
  */
 export function Toc(props: TocProps) {
-  const currentVolume = computed(() => props.plan.volumes.find((v) => v.chapters.some((c) => c.id === props.current))?.id);
+  const currentVolume = computed(
+    () => props.plan.volumes.find((v) => v.chapters.some((c) => c.id === props.current))?.id,
+  );
   // Volumes the writer opened or closed by hand; the rest follow the chapter being written.
   const toggled = signal<ReadonlyMap<string, boolean>>(new Map());
   const isOpen = (id: string) => toggled().get(id) ?? id === currentVolume();
@@ -68,9 +73,21 @@ export function Toc(props: TocProps) {
   const rows = computed<Row[]>(() => {
     const out: Row[] = [];
     for (const volume of props.plan.volumes) {
-      if (headers()) out.push(props.naming === volume.id ? { kind: "naming", key: `n:${volume.id}`, volume } : { kind: "volume", key: `v:${volume.id}`, volume });
+      if (headers())
+        out.push(
+          props.naming === volume.id
+            ? { kind: "naming", key: `n:${volume.id}`, volume }
+            : { kind: "volume", key: `v:${volume.id}`, volume },
+        );
       if (!shown(volume)) continue;
-      for (const chapter of volume.chapters) out.push({ kind: "chapter", key: chapter.id, chapter, volume: volume.id, indented: headers() });
+      for (const chapter of volume.chapters)
+        out.push({
+          kind: "chapter",
+          key: chapter.id,
+          chapter,
+          volume: volume.id,
+          indented: headers(),
+        });
     }
     return out;
   });
@@ -187,7 +204,9 @@ export function Toc(props: TocProps) {
           <View class="w-4 items-center">
             <Icon icon={ChevronDown} size={14} tint={token("muted-foreground")} />
           </View>
-          <Text class={`${type.ui} font-semibold text-muted-foreground`}>{volumeLabel({ ...r().volume, title: "" })} ·</Text>
+          <Text class={`${type.ui} font-semibold text-muted-foreground`}>
+            {volumeLabel({ ...r().volume, title: "" })} ·
+          </Text>
           <Input
             testID="volume-name"
             placeholder="输入卷名…"
@@ -215,7 +234,9 @@ export function Toc(props: TocProps) {
         label={chapterLabel(r().chapter)}
         detail={outlineOf(r().volume, r().chapter.id) || undefined}
         end={todo() ? "未写" : undefined}
-        accessibilityLabel={todo() ? `${chapterLabel(r().chapter)}，未写` : chapterLabel(r().chapter)}
+        accessibilityLabel={
+          todo() ? `${chapterLabel(r().chapter)}，未写` : chapterLabel(r().chapter)
+        }
         onPress={() => props.onOpen(r().chapter.id)}
         onContextMenu={() => props.onChapterMenu(r().chapter)}
         ref={keys.ref(r().key)}

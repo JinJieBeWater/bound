@@ -1,6 +1,10 @@
 import * as Schema from "effect/Schema";
 
-export const OpenedBook = Schema.Struct({ path: Schema.String, id: Schema.String, title: Schema.String });
+export const OpenedBook = Schema.Struct({
+  path: Schema.String,
+  id: Schema.String,
+  title: Schema.String,
+});
 export type OpenedBook = typeof OpenedBook.Type;
 
 /** A book opened before; `missing` when its file is no longer at `path`. */

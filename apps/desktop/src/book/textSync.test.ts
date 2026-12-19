@@ -3,7 +3,11 @@ import { debounced, finishSaves, TextSync } from "./textSync.ts";
 
 /** A server that holds one text and merges by appending what the base lacked (enough to see merges). */
 function server(initial: string) {
-  const state = { text: initial, saves: [] as Array<[string, string]>, gate: undefined as Promise<void> | undefined };
+  const state = {
+    text: initial,
+    saves: [] as Array<[string, string]>,
+    gate: undefined as Promise<void> | undefined,
+  };
   return {
     state,
     save: async (base: string, text: string) => {
@@ -37,7 +41,10 @@ test("edits made while a save runs go next, against what that save answered", as
   open();
   await first;
   await sync.flush();
-  expect(s.state.saves).toEqual([["", "一"], ["一", "一二"]]);
+  expect(s.state.saves).toEqual([
+    ["", "一"],
+    ["一", "一二"],
+  ]);
   expect(s.state.text).toBe("一二");
 });
 
@@ -64,7 +71,13 @@ test("a save that fails is not retried until the writer types again, and counts 
     if (fail) throw new Error("NoBookOpen");
     return text;
   };
-  const sync = new TextSync("", save, () => {}, 1000, (failures) => states.push(failures));
+  const sync = new TextSync(
+    "",
+    save,
+    () => {},
+    1000,
+    (failures) => states.push(failures),
+  );
   sync.edit("夜");
   await sync.flush();
   expect(saves).toEqual(["夜"]);

@@ -68,4 +68,8 @@ export function Presence<T>(props: {
   );
 }
 
-const motionSpec = (opacity: [number, number], t: Timing) => ({ keyframes: { opacity }, duration: t.duration, easing: t.timingFunction });
+const motionSpec = (opacity: [number, number], t: Timing) => ({
+  keyframes: { opacity },
+  duration: t.duration,
+  easing: t.timingFunction,
+});

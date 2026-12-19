@@ -15,7 +15,12 @@ const make = Effect.gen(function* () {
 
   const toc = Effect.fn("Agents.toc")(function* () {
     const { title, volumes } = yield* plan.get();
-    const result: AgentToc = { title, notes: yield* manuscript.read({ doc: AGENT_NOTES, part: "text" }), volumes, lore: yield* lore.list() };
+    const result: AgentToc = {
+      title,
+      notes: yield* manuscript.read({ doc: AGENT_NOTES, part: "text" }),
+      volumes,
+      lore: yield* lore.list(),
+    };
     return result;
   });
 
@@ -23,9 +28,9 @@ const make = Effect.gen(function* () {
   const read = Effect.fn("Agents.read")(function* (docs: ReadonlyArray<string>) {
     return yield* Effect.forEach(docs, (doc) =>
       Effect.gen(function* () {
-        const kind = yield* manuscript.kindOf({ doc, part: "text" }).pipe(
-          Effect.catchTag("NoSuchDocument", () => manuscript.kindOf({ doc, part: "title" })),
-        );
+        const kind = yield* manuscript
+          .kindOf({ doc, part: "text" })
+          .pipe(Effect.catchTag("NoSuchDocument", () => manuscript.kindOf({ doc, part: "title" })));
         const texts: { -readonly [P in TextPart]?: string } = {};
         for (const part of PARTS) {
           const text = yield* manuscript.read({ doc, part }).pipe(Effect.option);

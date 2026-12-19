@@ -9,7 +9,17 @@ export default defineConfig({
     },
   },
   fmt: {
-    ignorePatterns: ["node_modules/**", "**/node_modules/**"],
+    // Copied or tool-written files keep their own formatting: shadcn-nsh's copies, nsh.json
+    // (release.sh rewrites it), the locked NSH skills and Artideck's files.
+    ignorePatterns: [
+      "node_modules/**",
+      "**/node_modules/**",
+      "apps/desktop/components/ui/**",
+      "apps/desktop/lib/ui/**",
+      "apps/desktop/nsh.json",
+      ".agents/skills/**",
+      ".artideck/**",
+    ],
     singleQuote: false,
     semi: true,
     sortPackageJson: true,

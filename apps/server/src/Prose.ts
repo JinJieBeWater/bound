@@ -35,24 +35,38 @@ export function splitSentences(text: string): string[] {
 
 export type MergeChunk =
   | { readonly _tag: "Ok"; readonly text: string }
-  | { readonly _tag: "Conflict"; readonly base: string; readonly ours: string; readonly theirs: string };
+  | {
+      readonly _tag: "Conflict";
+      readonly base: string;
+      readonly ours: string;
+      readonly theirs: string;
+    };
 
 export type MergeResult =
   | { readonly _tag: "Clean"; readonly text: string }
   | { readonly _tag: "Conflict"; readonly chunks: readonly MergeChunk[] };
 
-const atBoundary = (ch: string | undefined) => ch === undefined || ch === "\n" || SENTENCE_END.includes(ch) || CLOSERS.includes(ch);
+const atBoundary = (ch: string | undefined) =>
+  ch === undefined || ch === "\n" || SENTENCE_END.includes(ch) || CLOSERS.includes(ch);
 
 /**
  * diff3 calls an edit a conflict when the other side only added sentences right before or after the edited ones;
  * such a region merges as the edit plus the additions. Returns nothing for a real conflict.
  */
-function besideAdditions(o: ReadonlyArray<string>, a: ReadonlyArray<string>, b: ReadonlyArray<string>) {
+function besideAdditions(
+  o: ReadonlyArray<string>,
+  a: ReadonlyArray<string>,
+  b: ReadonlyArray<string>,
+) {
   const base = o.join("");
   if (base === "") return undefined;
   /** What `side` added before and after the base, when that is all it did. */
   const added = (side: string) => {
-    if (side.length > base.length && side.startsWith(base) && (atBoundary(base.at(-1)) || side[base.length] === "\n")) {
+    if (
+      side.length > base.length &&
+      side.startsWith(base) &&
+      (atBoundary(base.at(-1)) || side[base.length] === "\n")
+    ) {
       return { before: "", after: side.slice(base.length) };
     }
     if (side.length > base.length && side.endsWith(base) && atBoundary(side.at(-base.length - 1))) {
@@ -75,7 +89,8 @@ export function merge3(base: string, ours: string, theirs: string): MergeResult 
   });
   const chunks: MergeChunk[] = [];
   for (const region of regions) {
-    const resolved = region.conflict && besideAdditions(region.conflict.o, region.conflict.a, region.conflict.b);
+    const resolved =
+      region.conflict && besideAdditions(region.conflict.o, region.conflict.a, region.conflict.b);
     if (region.ok || resolved) {
       const text = (region.ok ?? resolved!).join("");
       const last = chunks.at(-1);
@@ -158,7 +173,8 @@ export function applyHunk(text: string, hunk: Hunk): string {
 
 const MARKDOWN_MARKERS = /^(\s*(#{1,6}\s+|>\s?|[-*+]\s+|\d+\.\s+))|[*_`~]/gm;
 // A Han character, or a run of letters and digits; `'`, `’` and `.` inside a run keep `don't` and `3.14` one word.
-const WORD = /\p{Script=Han}|(?:(?!\p{Script=Han})[\p{L}\p{N}\p{M}])+(?:['’.](?:(?!\p{Script=Han})[\p{L}\p{N}\p{M}])+)*/gu;
+const WORD =
+  /\p{Script=Han}|(?:(?!\p{Script=Han})[\p{L}\p{N}\p{M}])+(?:['’.](?:(?!\p{Script=Han})[\p{L}\p{N}\p{M}])+)*/gu;
 
 /** Words as web-novel platforms count them: each Han character, plus each other word (a number, a Latin word). Markdown markers do not count. */
 export function countWords(text: string): number {

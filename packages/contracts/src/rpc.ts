@@ -2,9 +2,24 @@ import * as Schema from "effect/Schema";
 import { Rpc, RpcGroup } from "effect/rpc";
 import { AgentToc, DocumentTexts } from "./agents.ts";
 import { OpenedBook, RecentBook } from "./book.ts";
-import { BookExists, BookInUse, DatabaseFailed, FileFailed, NoBookOpen, NotABook, ServerFailure } from "./errors.ts";
+import {
+  BookExists,
+  BookInUse,
+  DatabaseFailed,
+  FileFailed,
+  NoBookOpen,
+  NotABook,
+  ServerFailure,
+} from "./errors.ts";
 import { ApplyChangeInput, ApplyResult, DocumentRef, NoSuchDocument } from "./manuscript.ts";
-import { ChangeNotFound, Draft, DraftNotFound, DraftReview, DraftSubmitted, EditNotApplicable } from "./drafts.ts";
+import {
+  ChangeNotFound,
+  Draft,
+  DraftNotFound,
+  DraftReview,
+  DraftSubmitted,
+  EditNotApplicable,
+} from "./drafts.ts";
 import { DiffSegment, Version, VersionNotFound, VersionRef } from "./history.ts";
 import { LoreEntry } from "./lore.ts";
 import { Preferences, PreferencesChange } from "./preferences.ts";
@@ -81,7 +96,11 @@ export class BookRpcs extends RpcGroup.make(
   /** The outlines of a volume's chapters, in order, now and after one changes. */
   watch("WatchOutlines", { volume: Schema.String }, Schema.Array(ChapterOutline)),
   /** Returns the new volume's id; `index` defaults to the end. Titles are renamed through ApplyChange on part `title`. */
-  rpc("CreateVolume", { title: Schema.optional(Schema.String), index: Schema.optional(Schema.Number) }, Schema.String),
+  rpc(
+    "CreateVolume",
+    { title: Schema.optional(Schema.String), index: Schema.optional(Schema.Number) },
+    Schema.String,
+  ),
   /** Moves an empty volume to the recycle bin. */
   rpc("DeleteVolume", { id: Schema.String }, Schema.Void),
   rpc("MoveVolume", { id: Schema.String, index: Schema.Number }, Schema.Void),
@@ -89,10 +108,18 @@ export class BookRpcs extends RpcGroup.make(
    * Returns the new chapter's id; it has no title yet. `index` defaults to the end of the volume. In a volume of
    * only extras, the new chapter is an extra too.
    */
-  rpc("CreateChapter", { volume: Schema.String, index: Schema.optional(Schema.Number) }, Schema.String),
+  rpc(
+    "CreateChapter",
+    { volume: Schema.String, index: Schema.optional(Schema.Number) },
+    Schema.String,
+  ),
   /** Makes a chapter an extra (番外), which takes no chapter number, or a numbered chapter again. */
   rpc("SetChapterExtra", { id: Schema.String, extra: Schema.Boolean }, Schema.Void),
-  rpc("MoveChapter", { id: Schema.String, volume: Schema.String, index: Schema.Number }, Schema.Void),
+  rpc(
+    "MoveChapter",
+    { id: Schema.String, volume: Schema.String, index: Schema.Number },
+    Schema.Void,
+  ),
   /** Moves a chapter to the recycle bin. */
   rpc("DeleteChapter", { id: Schema.String }, Schema.Void),
   query("ListTrash", Trash),
@@ -109,7 +136,11 @@ export class BookRpcs extends RpcGroup.make(
    */
   watch("WatchVersions", { doc: Schema.String }, Schema.Array(Version)),
   rpc("TextAt", { ...DocumentRef.fields, version: Schema.Number }, Schema.String),
-  rpc("Compare", { ...DocumentRef.fields, from: VersionRef, to: VersionRef }, Schema.Array(DiffSegment)),
+  rpc(
+    "Compare",
+    { ...DocumentRef.fields, from: VersionRef, to: VersionRef },
+    Schema.Array(DiffSegment),
+  ),
   rpc("Search", { query: Schema.String }, Schema.Array(SearchHit)),
 
   /** The lore entries now, and after each change to one. */
@@ -117,8 +148,20 @@ export class BookRpcs extends RpcGroup.make(
   /** The lore entries whose name or an alias appears in `text` (the writer's selection), longer names first. */
   rpc("FindLore", { text: Schema.String }, Schema.Array(LoreEntry)),
   /** Returns the new entry's id. Its name is renamed, and its text written, through ApplyChange. */
-  rpc("CreateLore", { name: Schema.String, category: Schema.String, aliases: Schema.optional(Schema.Array(Schema.String)) }, Schema.String),
-  rpc("SetLoreInfo", { id: Schema.String, category: Schema.String, aliases: Schema.Array(Schema.String) }, Schema.Void),
+  rpc(
+    "CreateLore",
+    {
+      name: Schema.String,
+      category: Schema.String,
+      aliases: Schema.optional(Schema.Array(Schema.String)),
+    },
+    Schema.String,
+  ),
+  rpc(
+    "SetLoreInfo",
+    { id: Schema.String, category: Schema.String, aliases: Schema.Array(Schema.String) },
+    Schema.Void,
+  ),
   /** Moves a lore entry to the recycle bin. */
   rpc("DeleteLore", { id: Schema.String }, Schema.Void),
 
@@ -135,16 +178,36 @@ export class BookRpcs extends RpcGroup.make(
   query("AgentToc", AgentToc),
   rpc("ReadDocuments", { docs: Schema.Array(Schema.String) }, Schema.Array(DocumentTexts)),
   /** Returns the new draft's id. */
-  rpc("CreateDraft", { agent: Schema.String, task: Schema.String, note: Schema.optional(Schema.String) }, Schema.String),
-  rpc("EditDraft", { draft: Schema.String, ...DocumentRef.fields, old: Schema.String, new: Schema.String }, Schema.Void),
+  rpc(
+    "CreateDraft",
+    { agent: Schema.String, task: Schema.String, note: Schema.optional(Schema.String) },
+    Schema.String,
+  ),
+  rpc(
+    "EditDraft",
+    { draft: Schema.String, ...DocumentRef.fields, old: Schema.String, new: Schema.String },
+    Schema.Void,
+  ),
   rpc(
     "ProposeChapter",
-    { draft: Schema.String, after: Schema.String, title: Schema.String, outline: Schema.String, text: Schema.String },
+    {
+      draft: Schema.String,
+      after: Schema.String,
+      title: Schema.String,
+      outline: Schema.String,
+      text: Schema.String,
+    },
     Schema.Void,
   ),
   rpc(
     "ProposeLore",
-    { draft: Schema.String, name: Schema.String, category: Schema.String, aliases: Schema.Array(Schema.String), text: Schema.String },
+    {
+      draft: Schema.String,
+      name: Schema.String,
+      category: Schema.String,
+      aliases: Schema.Array(Schema.String),
+      text: Schema.String,
+    },
     Schema.Void,
   ),
   rpc("SubmitDraft", { draft: Schema.String, note: Schema.optional(Schema.String) }, Schema.Void),

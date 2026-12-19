@@ -19,7 +19,9 @@ const connect = Effect.gen(function* () {
   // Made before the server, so it is removed after the server closed the book in it.
   const root = yield* fs.makeTempDirectoryScoped({ prefix: "bound-book-" });
   const server = yield* Layer.build(
-    RpcRoute({ dataDir: home, token: "test-token" }).pipe(Layer.provideMerge(BunHttpServer.layer({ port: 0, hostname: "127.0.0.1" }))),
+    RpcRoute({ dataDir: home, token: "test-token" }).pipe(
+      Layer.provideMerge(BunHttpServer.layer({ port: 0, hostname: "127.0.0.1" })),
+    ),
   );
   const { address } = Context.get(server, HttpServer.HttpServer);
   if (address._tag === "UnixPathAddress") throw new Error("expected a tcp address");
@@ -42,7 +44,9 @@ describe("rpc", () => {
 
       const created = yield* client.CreateBook({ path, title: "夜行" });
       expect(created).toMatchObject({ path, title: "夜行" });
-      expect((yield* Effect.flip(client.CreateBook({ path, title: "夜行" })))._tag).toBe("BookExists");
+      expect((yield* Effect.flip(client.CreateBook({ path, title: "夜行" })))._tag).toBe(
+        "BookExists",
+      );
       yield* client.CloseBook();
       expect(yield* client.OpenBook({ path })).toEqual(created);
       expect((yield* client.RecentBooks()).map((b) => b.path)).toEqual([path]);
@@ -51,17 +55,28 @@ describe("rpc", () => {
       expect(notABook).toMatchObject({ _tag: "NotABook", path: `${root}/没有.bound` });
 
       const synopsis = { doc: "synopsis", part: "text" } as const;
-      expect(yield* client.ApplyChange({ ...synopsis, base: "", text: "总纲。" })).toEqual({ _tag: "Saved", text: "总纲。" });
-      expect(yield* Effect.map(Stream.runHead(client.WatchDocument(synopsis)), Option.getOrThrow)).toBe("总纲。");
-      expect(yield* Effect.flip(client.ApplyChange({ doc: "没有", part: "text", base: "", text: "x" }))).toMatchObject({ _tag: "NoSuchDocument" });
+      expect(yield* client.ApplyChange({ ...synopsis, base: "", text: "总纲。" })).toEqual({
+        _tag: "Saved",
+        text: "总纲。",
+      });
+      expect(
+        yield* Effect.map(Stream.runHead(client.WatchDocument(synopsis)), Option.getOrThrow),
+      ).toBe("总纲。");
+      expect(
+        yield* Effect.flip(client.ApplyChange({ doc: "没有", part: "text", base: "", text: "x" })),
+      ).toMatchObject({ _tag: "NoSuchDocument" });
 
       const volume = yield* client.CreateVolume({ title: "卷一" });
       const chapter = yield* client.CreateChapter({ volume });
       yield* client.ApplyChange({ doc: chapter, part: "text", base: "", text: "雨。" });
-      expect(yield* Effect.map(Stream.runHead(client.WatchPlan()), Option.getOrThrow)).toMatchObject({ _tag: "Full", plan: { words: 1 } });
+      expect(
+        yield* Effect.map(Stream.runHead(client.WatchPlan()), Option.getOrThrow),
+      ).toMatchObject({ _tag: "Full", plan: { words: 1 } });
       yield* client.DeleteChapter({ id: chapter });
       expect((yield* client.ListTrash()).chapters.map((c) => c.id)).toEqual([chapter]);
-      expect(yield* Effect.flip(client.DeleteVolume({ id: "没有" }))).toMatchObject({ _tag: "NotInPlan" });
+      expect(yield* Effect.flip(client.DeleteVolume({ id: "没有" }))).toMatchObject({
+        _tag: "NotInPlan",
+      });
 
       yield* client.ForgetBook({ path });
       expect(yield* client.RecentBooks()).toEqual([]);

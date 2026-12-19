@@ -6,7 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { ListItem } from "@/components/ui/list-item";
 import { surfaceShadow } from "@/lib/ui/theme";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -27,11 +33,21 @@ const PAGES: ReadonlyArray<{ id: SettingsPage; label: string; icon: typeof Setti
 
 /** The app's icon, as in the Dock. */
 export function AppIcon(props: { size: number }) {
-  return <Image src={icon} style={{ width: props.size, height: props.size }} accessibilityLabel="Bound" />;
+  return (
+    <Image
+      src={icon}
+      style={{ width: props.size, height: props.size }}
+      accessibilityLabel="Bound"
+    />
+  );
 }
 
 /** 设置 (⌘,): the app's preferences, every change in force at once in every window. */
-export function Settings(props: { page: () => SettingsPage; setPage: (page: SettingsPage) => void; updates: Updates }) {
+export function Settings(props: {
+  page: () => SettingsPage;
+  setPage: (page: SettingsPage) => void;
+  updates: Updates;
+}) {
   const move = (by: 1 | -1) => {
     const at = PAGES.findIndex((p) => p.id === props.page());
     props.setPage(PAGES[(at + by + PAGES.length) % PAGES.length]!.id);
@@ -88,7 +104,10 @@ function Group(props: { title: string; children: JSX.Element }) {
       <Text role="header" class={`${type.meta} px-1 text-muted-foreground`}>
         {props.title}
       </Text>
-      <View class="rounded-xl border border-border bg-card" style={{ boxShadow: surfaceShadow("card") }}>
+      <View
+        class="rounded-xl border border-border bg-card"
+        style={{ boxShadow: surfaceShadow("card") }}
+      >
         {props.children}
       </View>
     </View>
@@ -116,9 +135,19 @@ function Row(props: { label: string; detail?: string; children?: JSX.Element; fi
 }
 
 /** A choice among a few, shown at once. */
-function Segmented<T extends string | number>(props: { label: string; value: T; options: ReadonlyArray<[T, string]>; onChange: (value: T) => void }) {
+function Segmented<T extends string | number>(props: {
+  label: string;
+  value: T;
+  options: ReadonlyArray<[T, string]>;
+  onChange: (value: T) => void;
+}) {
   return (
-    <Tabs value={String(props.value)} onValueChange={(v) => props.onChange(props.options.find(([value]) => String(value) === v)![0])}>
+    <Tabs
+      value={String(props.value)}
+      onValueChange={(v) =>
+        props.onChange(props.options.find(([value]) => String(value) === v)![0])
+      }
+    >
       <TabsList accessibilityLabel={props.label}>
         {props.options.map(([value, label]) => (
           <TabsTrigger value={String(value)}>{label}</TabsTrigger>
@@ -155,7 +184,10 @@ function General(props: { prefs: Preferences; updates: Updates }) {
   const detail = () => {
     const state = updates.state();
     const got = updates.progress();
-    if (state.kind === "downloading") return got ? `${megabytes(got.received)}${got.total ? ` / ${megabytes(got.total)}` : ""}` : "";
+    if (state.kind === "downloading")
+      return got
+        ? `${megabytes(got.received)}${got.total ? ` / ${megabytes(got.total)}` : ""}`
+        : "";
     if (state.kind === "ready") return state.onQuit ? "退出时自动安装" : "重启后生效";
     return `${ago(updates.checked())}${updates.build() ? ` · Build ${updates.build()}` : ""}`;
   };
@@ -198,7 +230,10 @@ function General(props: { prefs: Preferences; updates: Updates }) {
           </View>
           <If when={updates.state().kind === "downloading"}>
             <View class="h-1 overflow-hidden rounded-full bg-accent">
-              <View class="h-1 rounded-full bg-primary" style={{ width: `${Math.round(fraction() * 100)}%` }} />
+              <View
+                class="h-1 rounded-full bg-primary"
+                style={{ width: `${Math.round(fraction() * 100)}%` }}
+              />
             </View>
           </If>
         </View>
@@ -224,13 +259,20 @@ function General(props: { prefs: Preferences; updates: Updates }) {
           <Button variant="secondary" size="sm" testID="pref-books-dir" onPress={chooseBooksDir}>
             更改…
           </Button>
-          <Button variant="ghost" size="sm" onPress={() => revealPath(props.prefs.booksDir).catch(() => {})}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onPress={() => revealPath(props.prefs.booksDir).catch(() => {})}
+          >
             在 Finder 中显示
           </Button>
         </Row>
         <Row label="启动时打开">
           <View class="w-48">
-            <Select value={props.prefs.launch} onValueChange={(v) => setPrefs({ launch: v === "shelf" ? "shelf" : "lastBook" })}>
+            <Select
+              value={props.prefs.launch}
+              onValueChange={(v) => setPrefs({ launch: v === "shelf" ? "shelf" : "lastBook" })}
+            >
               <SelectTrigger size="sm" testID="pref-launch" accessibilityLabel="启动时打开">
                 <SelectValue />
               </SelectTrigger>
@@ -289,7 +331,9 @@ function Writing(props: { prefs: Preferences }) {
           <View class="w-48">
             <Select
               value={props.prefs.proseFont}
-              onValueChange={(v) => setPrefs({ proseFont: FONTS.find(([font]) => font === v)?.[0] ?? "songti" })}
+              onValueChange={(v) =>
+                setPrefs({ proseFont: FONTS.find(([font]) => font === v)?.[0] ?? "songti" })
+              }
             >
               <SelectTrigger size="sm" testID="pref-font" accessibilityLabel="正文字体">
                 <SelectValue />
@@ -342,44 +386,49 @@ function Writing(props: { prefs: Preferences }) {
       </Group>
       <Group title="实时预览">
         <View testID="prose-preview" class="px-5 pb-2 pt-4">
-          <Text class={`${prose(props.prefs)} ${paragraph} text-foreground`}>陆衡的宅子在城东，门口两盏灯笼，写的是“陆”字，墨色很新。</Text>
-          <Text class={`${prose(props.prefs)} ${paragraph} text-foreground`}>“坐。”陆衡没有起身，“十年不见，你还是喜欢站在门口。”</Text>
+          <Text class={`${prose(props.prefs)} ${paragraph} text-foreground`}>
+            陆衡的宅子在城东，门口两盏灯笼，写的是“陆”字，墨色很新。
+          </Text>
+          <Text class={`${prose(props.prefs)} ${paragraph} text-foreground`}>
+            “坐。”陆衡没有起身，“十年不见，你还是喜欢站在门口。”
+          </Text>
         </View>
       </Group>
     </>
   );
 }
 
-const KEYS: ReadonlyArray<{ title: string; keys: ReadonlyArray<[string, ReadonlyArray<string>]> }> = [
-  {
-    title: "窗口与导航",
-    keys: [
-      ["搜索全书与命令", ["⌘K"]],
-      ["显示 / 隐藏侧栏", ["⌘B"]],
-      ["显示 / 隐藏章纲", ["⌘\\"]],
-      ["书架", ["⇧⌘O"]],
-      ["新建书籍", ["⌘N"]],
-      ["打开", ["⌘O"]],
-      ["设置", ["⌘,"]],
-    ],
-  },
-  {
-    title: "写作与查找",
-    keys: [
-      ["在本章查找", ["⌘F"]],
-      ["查找下一个 / 上一个", ["⌘G", "⇧⌘G"]],
-      ["查看选中设定", ["⌘I"]],
-    ],
-  },
-  {
-    title: "章节与历史",
-    keys: [
-      ["历史版本", ["⌥⌘Y"]],
-      ["删除章节", ["⌘⌫"]],
-      ["撤销", ["⌘Z"]],
-    ],
-  },
-];
+const KEYS: ReadonlyArray<{ title: string; keys: ReadonlyArray<[string, ReadonlyArray<string>]> }> =
+  [
+    {
+      title: "窗口与导航",
+      keys: [
+        ["搜索全书与命令", ["⌘K"]],
+        ["显示 / 隐藏侧栏", ["⌘B"]],
+        ["显示 / 隐藏章纲", ["⌘\\"]],
+        ["书架", ["⇧⌘O"]],
+        ["新建书籍", ["⌘N"]],
+        ["打开", ["⌘O"]],
+        ["设置", ["⌘,"]],
+      ],
+    },
+    {
+      title: "写作与查找",
+      keys: [
+        ["在本章查找", ["⌘F"]],
+        ["查找下一个 / 上一个", ["⌘G", "⇧⌘G"]],
+        ["查看选中设定", ["⌘I"]],
+      ],
+    },
+    {
+      title: "章节与历史",
+      keys: [
+        ["历史版本", ["⌥⌘Y"]],
+        ["删除章节", ["⌘⌫"]],
+        ["撤销", ["⌘Z"]],
+      ],
+    },
+  ];
 
 function Keys() {
   return (

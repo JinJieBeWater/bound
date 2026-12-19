@@ -12,7 +12,10 @@ import { SqliteClient } from "@effect/sql-sqlite-bun";
 import * as Rows from "./Rows.ts";
 
 /** The open book: its file, and the id and title stored inside it. Every service built for one book reads it from here. */
-export class Book extends Context.Service<Book, { readonly file: string; readonly id: string; readonly title: string }>()("bound/Book") {}
+export class Book extends Context.Service<
+  Book,
+  { readonly file: string; readonly id: string; readonly title: string }
+>()("bound/Book") {}
 
 /** The book's tables. No real users yet: change this migration in place instead of adding another. */
 const migrations = Migrator.fromRecord({
@@ -88,9 +91,12 @@ const migrate = Migrator.make({})({ loader: migrations });
  */
 const connect = (file: string, options: { create: boolean }) =>
   Effect.gen(function* () {
-    const client = yield* SqliteClient.make({ filename: file, create: options.create, disableWAL: true, busyTimeout: 0 }).pipe(
-      Effect.provide(Reactivity.layer),
-    );
+    const client = yield* SqliteClient.make({
+      filename: file,
+      create: options.create,
+      disableWAL: true,
+      busyTimeout: 0,
+    }).pipe(Effect.provide(Reactivity.layer));
     const lock = Effect.gen(function* () {
       yield* client`PRAGMA locking_mode = EXCLUSIVE`;
       yield* client`BEGIN EXCLUSIVE`;
@@ -98,13 +104,16 @@ const connect = (file: string, options: { create: boolean }) =>
     });
     yield* lock.pipe(
       Effect.mapError((error: SqlError) =>
-        error.reason._tag === "LockTimeoutError" ? new BookInUse({ path: file }) : new NotABook({ path: file, reason: error.message }),
+        error.reason._tag === "LockTimeoutError"
+          ? new BookInUse({ path: file })
+          : new NotABook({ path: file, reason: error.message }),
       ),
     );
     return client;
   });
 
-const exists = (fs: FileSystem.FileSystem, file: string) => Effect.orElseSucceed(fs.exists(file), () => false);
+const exists = (fs: FileSystem.FileSystem, file: string) =>
+  Effect.orElseSucceed(fs.exists(file), () => false);
 
 /**
  * Reads the file's first bytes off the server's thread: macOS holds a first read in 文稿 while it asks the writer,
@@ -113,7 +122,9 @@ const exists = (fs: FileSystem.FileSystem, file: string) => Effect.orElseSucceed
 const readable = (fs: FileSystem.FileSystem, file: string) =>
   Effect.scoped(Effect.flatMap(fs.open(file), (handle) => handle.readAlloc(16))).pipe(
     Effect.mapError((e) =>
-      e.reason._tag === "NotFound" ? new NotABook({ path: file, reason: "文件不存在" }) : new FileFailed({ path: file, detail: e.message }),
+      e.reason._tag === "NotFound"
+        ? new NotABook({ path: file, reason: "文件不存在" })
+        : new FileFailed({ path: file, detail: e.message }),
     ),
   );
 
@@ -122,13 +133,19 @@ const oneFile = (client: SqlClient.SqlClient) => client`PRAGMA journal_mode = DE
 
 const isBook = (client: SqlClient.SqlClient) =>
   Effect.map(
-    Rows.all(Schema.Struct({ n: Schema.Number }), () => client`SELECT count(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'meta'`),
+    Rows.all(
+      Schema.Struct({ n: Schema.Number }),
+      () => client`SELECT count(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'meta'`,
+    ),
     (rows) => rows[0]?.n === 1,
   );
 
 const readMeta = (client: SqlClient.SqlClient) =>
   Effect.map(
-    Rows.all(Schema.Struct({ key: Schema.String, value: Schema.String }), () => client`SELECT key, value FROM meta`),
+    Rows.all(
+      Schema.Struct({ key: Schema.String, value: Schema.String }),
+      () => client`SELECT key, value FROM meta`,
+    ),
     (rows) => new Map(rows.map((r) => [r.key, r.value])),
   );
 
@@ -161,12 +178,15 @@ export const layer = (file: string) =>
       const fs = yield* FileSystem.FileSystem;
       yield* readable(fs, file);
       const client = yield* connect(file, { create: false });
-      if (!(yield* isBook(client))) return yield* new NotABook({ path: file, reason: "文件格式不受支持" });
+      if (!(yield* isBook(client)))
+        return yield* new NotABook({ path: file, reason: "文件格式不受支持" });
       yield* oneFile(client);
       yield* migrate.pipe(Effect.provideService(SqlClient.SqlClient, client));
       const meta = yield* readMeta(client);
       const id = meta.get("id");
       if (id === undefined) return yield* new NotABook({ path: file, reason: "书里没有 id" });
-      return Context.make(SqlClient.SqlClient, client as SqlClient.SqlClient).pipe(Context.add(Book, { file, id, title: meta.get("title") ?? "" }));
+      return Context.make(SqlClient.SqlClient, client as SqlClient.SqlClient).pipe(
+        Context.add(Book, { file, id, title: meta.get("title") ?? "" }),
+      );
     }),
   );

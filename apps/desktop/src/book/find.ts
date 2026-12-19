@@ -11,7 +11,11 @@ export interface Range {
  * at or before its start, both wrapping round; with 0 (the word just changed) the first at or after its start, so the
  * hit already selected stays while it still matches.
  */
-export function pick(hits: ReadonlyArray<Range>, selection: Range, by: 1 | -1 | 0): Range | undefined {
+export function pick(
+  hits: ReadonlyArray<Range>,
+  selection: Range,
+  by: 1 | -1 | 0,
+): Range | undefined {
   if (by === -1) return hits.findLast((h) => h.to <= selection.from) ?? hits.at(-1);
   const after = by === 1 ? selection.to : selection.from;
   return hits.find((h) => h.from >= after) ?? hits[0];
@@ -43,13 +47,25 @@ export function cut<S extends { readonly text: string }>(
   let at = start;
   for (const segment of segments) {
     const end = at + segment.text.length;
-    const edges = [at, ...hits.flatMap((h) => [h.from, h.to]).filter((p) => p > at && p < end), end].sort((a, b) => a - b);
+    const edges = [
+      at,
+      ...hits.flatMap((h) => [h.from, h.to]).filter((p) => p > at && p < end),
+      end,
+    ].sort((a, b) => a - b);
     for (let i = 0; i + 1 < edges.length; i++) {
       const [from, to] = [edges[i]!, edges[i + 1]!];
       if (from === to) continue;
       const hit = hits.find((h) => h.from <= from && from < h.to);
       const text = segment.text.slice(from - at, to - at);
-      pieces.push(hit === undefined ? { ...segment, text } : { ...segment, text, hit: hit.from === current?.from && hit.to === current?.to ? "current" : "hit" });
+      pieces.push(
+        hit === undefined
+          ? { ...segment, text }
+          : {
+              ...segment,
+              text,
+              hit: hit.from === current?.from && hit.to === current?.to ? "current" : "hit",
+            },
+      );
     }
     at = end;
   }

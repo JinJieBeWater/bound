@@ -56,12 +56,27 @@ export function toastUndo(toast: ToastApi, text: string, undo: Undo, gone?: () =
   live.set(entry);
   settling.set(toast, settle);
   open.add(settle);
-  void toast(text, { id: "toast", testID: "toast", duration: TOAST_DURATION, action: { label: "撤销", onPress: take }, onDismiss: settle });
+  void toast(text, {
+    id: "toast",
+    testID: "toast",
+    duration: TOAST_DURATION,
+    action: { label: "撤销", onPress: take },
+    onDismiss: settle,
+  });
 }
 
 /** A toast without 撤销 (at most one other action, such as 打开): it also ends what ⌘Z could take back. */
-export function toastPlain(toast: ToastApi, text: string, action?: { label: string; run: () => void }) {
+export function toastPlain(
+  toast: ToastApi,
+  text: string,
+  action?: { label: string; run: () => void },
+) {
   replace(toast);
   live.set(undefined);
-  void toast(text, { id: "toast", testID: "toast", duration: TOAST_DURATION, action: action && { label: action.label, onPress: action.run } });
+  void toast(text, {
+    id: "toast",
+    testID: "toast",
+    duration: TOAST_DURATION,
+    action: action && { label: action.label, onPress: action.run },
+  });
 }

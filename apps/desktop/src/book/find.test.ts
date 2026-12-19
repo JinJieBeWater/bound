@@ -29,7 +29,17 @@ test("cuts a paragraph's marked segments where hits begin and end, across segmen
     { kind: "added", text: "子在城东" },
   ];
   // The paragraph starts at 10; hits at 陆衡 (10–12) and 宅子 (13–15), the second the current one.
-  expect(cut(segments, 10, [{ from: 10, to: 12 }, { from: 13, to: 15 }], { from: 13, to: 15 })).toEqual([
+  expect(
+    cut(
+      segments,
+      10,
+      [
+        { from: 10, to: 12 },
+        { from: 13, to: 15 },
+      ],
+      { from: 13, to: 15 },
+    ),
+  ).toEqual([
     { kind: "same", text: "陆衡", hit: "hit" },
     { kind: "same", text: "的" },
     { kind: "same", text: "宅", hit: "current" },

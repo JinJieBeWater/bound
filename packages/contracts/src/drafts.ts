@@ -64,9 +64,18 @@ export type DraftChange = typeof DraftChange.Type;
 export const DraftReview = Schema.Struct({ draft: Draft, changes: Schema.Array(DraftChange) });
 export type DraftReview = typeof DraftReview.Type;
 
-export class DraftNotFound extends Schema.TaggedError<DraftNotFound>()("DraftNotFound", { id: Schema.String }) {}
-export class ChangeNotFound extends Schema.TaggedError<ChangeNotFound>()("ChangeNotFound", { id: Schema.String }) {}
+export class DraftNotFound extends Schema.TaggedError<DraftNotFound>()("DraftNotFound", {
+  id: Schema.String,
+}) {}
+export class ChangeNotFound extends Schema.TaggedError<ChangeNotFound>()("ChangeNotFound", {
+  id: Schema.String,
+}) {}
 /** A submitted draft is the writer's to review; the agent starts another one. */
-export class DraftSubmitted extends Schema.TaggedError<DraftSubmitted>()("DraftSubmitted", { id: Schema.String }) {}
+export class DraftSubmitted extends Schema.TaggedError<DraftSubmitted>()("DraftSubmitted", {
+  id: Schema.String,
+}) {}
 /** An agent's edit whose `old` text is not in the text exactly once. */
-export class EditNotApplicable extends Schema.TaggedError<EditNotApplicable>()("EditNotApplicable", { reason: Schema.String }) {}
+export class EditNotApplicable extends Schema.TaggedError<EditNotApplicable>()(
+  "EditNotApplicable",
+  { reason: Schema.String },
+) {}

@@ -48,13 +48,25 @@ const NewChapter = Schema.Struct({
 type NewChapter = typeof NewChapter.Type;
 const NewChapterJson = Schema.fromJsonString(NewChapter);
 
-const NewLore = Schema.Struct({ name: Schema.String, category: Schema.String, aliases: Schema.Array(Schema.String), text: Schema.String });
+const NewLore = Schema.Struct({
+  name: Schema.String,
+  category: Schema.String,
+  aliases: Schema.Array(Schema.String),
+  text: Schema.String,
+});
 type NewLore = typeof NewLore.Type;
 const NewLoreJson = Schema.fromJsonString(NewLore);
 
 /** One proposal of a draft: an edit to a text (the text as the agent found it and as it left it), or a new chapter or lore entry. */
 const ItemRow = Schema.Union([
-  Schema.Struct({ id: Schema.Number, kind: Schema.Literal("edit"), doc: Schema.String, part: TextPart, base: Schema.String, proposed: Schema.String }),
+  Schema.Struct({
+    id: Schema.Number,
+    kind: Schema.Literal("edit"),
+    doc: Schema.String,
+    part: TextPart,
+    base: Schema.String,
+    proposed: Schema.String,
+  }),
   Schema.Struct({ id: Schema.Number, kind: Schema.Literal("chapter"), payload: NewChapterJson }),
   Schema.Struct({ id: Schema.Number, kind: Schema.Literal("lore"), payload: NewLoreJson }),
 ]);
@@ -87,14 +99,25 @@ const make = Effect.gen(function* () {
   const now = Effect.map(DateTime.now, DateTime.formatIso);
 
   const draftRow = Rows.by(DraftRow, (id) => sql`SELECT * FROM drafts WHERE id = ${id}`);
-  const submittedDrafts = Rows.all(DraftRow, () => sql`SELECT * FROM drafts WHERE submitted_at IS NOT NULL AND closed_at IS NULL ORDER BY submitted_at, id`);
-  const itemsOf = Rows.by(ItemRow, (draft) => sql`SELECT * FROM draft_items WHERE draft = ${draft} ORDER BY id`);
+  const submittedDrafts = Rows.all(
+    DraftRow,
+    () =>
+      sql`SELECT * FROM drafts WHERE submitted_at IS NOT NULL AND closed_at IS NULL ORDER BY submitted_at, id`,
+  );
+  const itemsOf = Rows.by(
+    ItemRow,
+    (draft) => sql`SELECT * FROM draft_items WHERE draft = ${draft} ORDER BY id`,
+  );
   const editItem = SqlSchema.findAll({
     Request: Schema.Struct({ draft: Schema.String, doc: Schema.String, part: TextPart }),
     Result: ItemRow,
-    execute: (ref) => sql`SELECT * FROM draft_items WHERE draft = ${ref.draft} AND kind = 'edit' AND doc = ${ref.doc} AND part = ${ref.part}`,
+    execute: (ref) =>
+      sql`SELECT * FROM draft_items WHERE draft = ${ref.draft} AND kind = 'edit' AND doc = ${ref.doc} AND part = ${ref.part}`,
   });
-  const decisionsOf = Rows.by(Schema.Struct({ change: Schema.String, state: ChangeState }), (draft) => sql`SELECT change, state FROM draft_decisions WHERE draft = ${draft}`);
+  const decisionsOf = Rows.by(
+    Schema.Struct({ change: Schema.String, state: ChangeState }),
+    (draft) => sql`SELECT change, state FROM draft_decisions WHERE draft = ${draft}`,
+  );
   const acceptedChapters = Rows.by(
     Schema.Struct({ item: Schema.Number, created: Schema.String, payload: NewChapterJson }),
     (draft) => sql`
@@ -115,14 +138,20 @@ const make = Effect.gen(function* () {
     return row;
   });
 
-  const create = Effect.fn("Drafts.create")(function* (input: { agent: string; task: string; note?: string }) {
+  const create = Effect.fn("Drafts.create")(function* (input: {
+    agent: string;
+    task: string;
+    note?: string;
+  }) {
     const id = crypto.randomUUID();
     yield* sql`INSERT INTO drafts ${sql.insert({ id, agent: input.agent, task: input.task, note: input.note ?? "", created_at: yield* now })}`;
     return id;
   });
 
   /** Replaces `old`, which must appear exactly once, in the draft's version of a text (the book's, until the draft changes it). */
-  const edit = Effect.fn("Drafts.edit")(function* (input: DocumentRef & { draft: string; old: string; new: string }) {
+  const edit = Effect.fn("Drafts.edit")(function* (
+    input: DocumentRef & { draft: string; old: string; new: string },
+  ) {
     yield* lock.withPermits(1)(
       Effect.gen(function* () {
         yield* writable(input.draft);
@@ -135,7 +164,12 @@ const make = Effect.gen(function* () {
         if (input.old === "" ? current !== "" : occurrences(current, input.old) !== 1) {
           const n = input.old === "" ? 0 : occurrences(current, input.old);
           return yield* new EditNotApplicable({
-            reason: input.old === "" ? "原文不是空的：给出要替换的原文" : n === 0 ? "找不到要替换的原文" : `要替换的原文出现了 ${n} 次：多带一些上下文`,
+            reason:
+              input.old === ""
+                ? "原文不是空的：给出要替换的原文"
+                : n === 0
+                  ? "找不到要替换的原文"
+                  : `要替换的原文出现了 ${n} 次：多带一些上下文`,
           });
         }
         const proposed = input.old === "" ? input.new : current.replace(input.old, () => input.new);
@@ -156,15 +190,30 @@ const make = Effect.gen(function* () {
     text: string;
   }) {
     yield* writable(input.draft);
-    const volume = (yield* plan.get()).volumes.find((v) => v.chapters.some((c) => c.id === input.after));
+    const volume = (yield* plan.get()).volumes.find((v) =>
+      v.chapters.some((c) => c.id === input.after),
+    );
     if (volume === undefined) return yield* new NotInPlan({ id: input.after });
-    const payload: NewChapter = { after: input.after, volume: volume.id, title: input.title, outline: input.outline, text: input.text };
+    const payload: NewChapter = {
+      after: input.after,
+      volume: volume.id,
+      title: input.title,
+      outline: input.outline,
+      text: input.text,
+    };
     yield* sql`INSERT INTO draft_items ${sql.insert({ draft: input.draft, kind: "chapter", payload: yield* Schema.encodeEffect(NewChapterJson)(payload) })}`;
   });
 
-  const proposeLore = Effect.fn("Drafts.proposeLore")(function* (input: NewLore & { draft: string }) {
+  const proposeLore = Effect.fn("Drafts.proposeLore")(function* (
+    input: NewLore & { draft: string },
+  ) {
     yield* writable(input.draft);
-    const payload: NewLore = { name: input.name, category: input.category, aliases: input.aliases, text: input.text };
+    const payload: NewLore = {
+      name: input.name,
+      category: input.category,
+      aliases: input.aliases,
+      text: input.text,
+    };
     yield* sql`INSERT INTO draft_items ${sql.insert({ draft: input.draft, kind: "lore", payload: yield* Schema.encodeEffect(NewLoreJson)(payload) })}`;
   });
 
@@ -177,7 +226,15 @@ const make = Effect.gen(function* () {
       if (item.kind === "edit") {
         return Prose.paragraphHunks(item.base, item.proposed).map((hunk, i) => {
           const id = `${item.id}#${i}`;
-          return { _tag: "Edit", id, doc: item.doc, part: item.part, hunk, diff: Prose.diffChars(hunk.fromText, hunk.toText), state: stateOf(id) };
+          return {
+            _tag: "Edit",
+            id,
+            doc: item.doc,
+            part: item.part,
+            hunk,
+            diff: Prose.diffChars(hunk.fromText, hunk.toText),
+            state: stateOf(id),
+          };
         });
       }
       const id = String(item.id);
@@ -191,7 +248,10 @@ const make = Effect.gen(function* () {
   });
 
   const review = Effect.fnUntraced(function* (id: string) {
-    const result: DraftReview = { draft: toDraft(yield* findDraft(id)), changes: yield* changesOf(id) };
+    const result: DraftReview = {
+      draft: toDraft(yield* findDraft(id)),
+      changes: yield* changesOf(id),
+    };
     return result;
   });
 
@@ -210,7 +270,8 @@ const make = Effect.gen(function* () {
     yield* lock.withPermits(1)(
       Effect.gen(function* () {
         yield* writable(input.draft);
-        if (input.note !== undefined) yield* sql`UPDATE drafts SET note = ${input.note} WHERE id = ${input.draft}`;
+        if (input.note !== undefined)
+          yield* sql`UPDATE drafts SET note = ${input.note} WHERE id = ${input.draft}`;
         yield* sql`UPDATE drafts SET submitted_at = ${yield* now} WHERE id = ${input.draft}`;
         yield* settle(input.draft);
       }),
@@ -225,16 +286,25 @@ const make = Effect.gen(function* () {
   /** What a decision did: its state, and the chapter or lore entry an accepted proposal created. */
   type Decision = { readonly state: ChangeState; readonly created?: string };
 
-  const decide = <E, R>(input: { draft: string; change: string }, act: (change: DraftChange, item: ItemRow, author: Author) => Effect.Effect<Decision, E, R>) =>
+  const decide = <E, R>(
+    input: { draft: string; change: string },
+    act: (change: DraftChange, item: ItemRow, author: Author) => Effect.Effect<Decision, E, R>,
+  ) =>
     lock.withPermits(1)(
       Effect.gen(function* () {
         const draft = yield* findDraft(input.draft);
-        if (draft.submitted_at === null || draft.closed_at !== null) return yield* new DraftNotFound({ id: input.draft });
+        if (draft.submitted_at === null || draft.closed_at !== null)
+          return yield* new DraftNotFound({ id: input.draft });
         const change = (yield* changesOf(input.draft)).find((c) => c.id === input.change);
         if (change === undefined) return yield* new ChangeNotFound({ id: input.change });
         if (change.state === "open") {
-          const item = (yield* itemsOf(input.draft)).find((i) => i.id === Number.parseInt(input.change, 10))!;
-          const { state, created } = yield* act(change, item, { _tag: "Agent", agent: draft.agent });
+          const item = (yield* itemsOf(input.draft)).find(
+            (i) => i.id === Number.parseInt(input.change, 10),
+          )!;
+          const { state, created } = yield* act(change, item, {
+            _tag: "Agent",
+            agent: draft.agent,
+          });
           yield* sql`INSERT INTO draft_decisions ${sql.insert({ draft: input.draft, change: input.change, state, created: created ?? null })}`;
         }
         return yield* settle(input.draft);
@@ -245,7 +315,11 @@ const make = Effect.gen(function* () {
    * Where an accepted new chapter goes: after its anchor, or after the chapters this draft already added after that
    * anchor (so proposals keep their order); else at the end of the anchor's volume, else of the last volume.
    */
-  const placeFor = Effect.fnUntraced(function* (draft: string, itemId: number, chapter: NewChapter) {
+  const placeFor = Effect.fnUntraced(function* (
+    draft: string,
+    itemId: number,
+    chapter: NewChapter,
+  ) {
     const { volumes } = yield* plan.get();
     const siblings = (yield* acceptedChapters(draft))
       .filter((row) => row.item < itemId && row.payload.after === chapter.after)
@@ -266,8 +340,16 @@ const make = Effect.gen(function* () {
         if (change._tag === "Edit" && item.kind === "edit") {
           const base = item.base;
           const result = yield* manuscript
-            .applyChange({ doc: change.doc, part: change.part, base, text: Prose.applyHunk(base, change.hunk), author })
-            .pipe(Effect.catchTag("NoSuchDocument", () => Effect.succeed({ _tag: "Stale" } as const)));
+            .applyChange({
+              doc: change.doc,
+              part: change.part,
+              base,
+              text: Prose.applyHunk(base, change.hunk),
+              author,
+            })
+            .pipe(
+              Effect.catchTag("NoSuchDocument", () => Effect.succeed({ _tag: "Stale" } as const)),
+            );
           return { state: result._tag === "Saved" ? "accepted" : "stale" } satisfies Decision;
         }
         if (item.kind === "chapter") {
@@ -276,14 +358,16 @@ const make = Effect.gen(function* () {
           const id = yield* plan.createChapter(place);
           for (const part of ["title", "outline", "text"] as const) {
             const text = item.payload[part];
-            if (text !== "") yield* manuscript.applyChange({ doc: id, part, base: "", text, author });
+            if (text !== "")
+              yield* manuscript.applyChange({ doc: id, part, base: "", text, author });
           }
           return { state: "accepted", created: id } satisfies Decision;
         }
         if (item.kind === "lore") {
           const { name, category, aliases, text } = item.payload;
           const id = yield* lore.create({ name, category, aliases });
-          if (text !== "") yield* manuscript.applyChange({ doc: id, part: "text", base: "", text, author });
+          if (text !== "")
+            yield* manuscript.applyChange({ doc: id, part: "text", base: "", text, author });
           return { state: "accepted", created: id } satisfies Decision;
         }
         return { state: "stale" } satisfies Decision;

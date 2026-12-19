@@ -17,17 +17,20 @@ const make = Effect.gen(function* () {
   const listVersions = SqlSchema.findAll({
     Request: Schema.String,
     Result: Version,
-    execute: (doc) => sql`SELECT id, at, author, words, delta FROM versions WHERE doc = ${doc} ORDER BY id DESC`,
+    execute: (doc) =>
+      sql`SELECT id, at, author, words, delta FROM versions WHERE doc = ${doc} ORDER BY id DESC`,
   });
   const versionBody = SqlSchema.findAll({
     Request: Schema.Struct({ doc: Schema.String, version: Schema.Number }),
     Result: Schema.Struct({ body: Schema.Uint8Array }),
-    execute: ({ doc, version }) => sql`SELECT body FROM versions WHERE id = ${version} AND doc = ${doc}`,
+    execute: ({ doc, version }) =>
+      sql`SELECT body FROM versions WHERE id = ${version} AND doc = ${doc}`,
   });
 
   /** A document's versions, newest first; the newest is the document as it is now. */
   const versions = Effect.fn("History.versions")(function* (input: { doc: string }) {
-    if ((yield* manuscript.kindOfDoc(input.doc)) === undefined) return yield* new NoSuchDocument({ doc: input.doc, part: "text" });
+    if ((yield* manuscript.kindOfDoc(input.doc)) === undefined)
+      return yield* new NoSuchDocument({ doc: input.doc, part: "text" });
     return yield* listVersions(input.doc);
   });
 
@@ -37,13 +40,24 @@ const make = Effect.gen(function* () {
     return yield* unzip(row.body);
   });
 
-  const textAt = Effect.fn("History.textAt")(function* (input: { doc: string; part: TextPart; version: number }) {
+  const textAt = Effect.fn("History.textAt")(function* (input: {
+    doc: string;
+    part: TextPart;
+    version: number;
+  }) {
     return (yield* snapshotAt(input.doc, input.version))[input.part] ?? "";
   });
 
-  const compare = Effect.fn("History.compare")(function* (input: { doc: string; part: TextPart; from: number | null; to: number | null }) {
+  const compare = Effect.fn("History.compare")(function* (input: {
+    doc: string;
+    part: TextPart;
+    from: number | null;
+    to: number | null;
+  }) {
     const text = (version: number | null) =>
-      version === null ? manuscript.read({ doc: input.doc, part: input.part }) : textAt({ ...input, version });
+      version === null
+        ? manuscript.read({ doc: input.doc, part: input.part })
+        : textAt({ ...input, version });
     return Prose.diffChars(yield* text(input.from), yield* text(input.to));
   });
 
@@ -55,7 +69,8 @@ const make = Effect.gen(function* () {
   return {
     versions,
     /** A document's versions now, and after each save to it. */
-    watchVersions: (input: { doc: string }) => events.watch(versions(input), (e) => e._tag === "Versioned" && e.doc === input.doc),
+    watchVersions: (input: { doc: string }) =>
+      events.watch(versions(input), (e) => e._tag === "Versioned" && e.doc === input.doc),
     textAt,
     compare,
     restore,
@@ -63,6 +78,8 @@ const make = Effect.gen(function* () {
 });
 
 /** Each document's versions: listing, comparing and restoring them. Manuscript records them with every save. */
-export class History extends Context.Service<History, Effect.Success<typeof make>>()("bound/History") {
+export class History extends Context.Service<History, Effect.Success<typeof make>>()(
+  "bound/History",
+) {
   static readonly layer = Layer.effect(History, make);
 }

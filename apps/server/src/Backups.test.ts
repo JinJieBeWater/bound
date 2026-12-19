@@ -12,25 +12,35 @@ import { addChapter, BookTestLayer } from "./testing.ts";
 const backups = Effect.flatMap(Backups, (b) => b.list());
 
 describe("Backups", () => {
-  it.effect("closing the book copies it, last version included, into a backup that opens as a book", () =>
-    Effect.gen(function* () {
-      const library = yield* Library;
-      const { file } = yield* Book;
-      const doc = yield* addChapter("夜雨");
-      yield* (yield* Manuscript).applyChange({ doc, part: "text", base: "", text: "雨。", author: Writer });
-      const before = (yield* backups).length;
+  it.effect(
+    "closing the book copies it, last version included, into a backup that opens as a book",
+    () =>
+      Effect.gen(function* () {
+        const library = yield* Library;
+        const { file } = yield* Book;
+        const doc = yield* addChapter("夜雨");
+        yield* (yield* Manuscript).applyChange({
+          doc,
+          part: "text",
+          base: "",
+          text: "雨。",
+          author: Writer,
+        });
+        const before = (yield* backups).length;
 
-      yield* library.close();
-      yield* library.open(file);
-      const after = yield* library.use(backups);
-      expect(after).toHaveLength(before + 1);
-      expect(after.at(-1)).toMatch(/夜行\.backups\/.+\.bound$/);
+        yield* library.close();
+        yield* library.open(file);
+        const after = yield* library.use(backups);
+        expect(after).toHaveLength(before + 1);
+        expect(after.at(-1)).toMatch(/夜行\.backups\/.+\.bound$/);
 
-      yield* library.open(after.at(-1)!);
-      const ref = { doc, part: "text" } as const;
-      expect(yield* library.use(Effect.flatMap(Manuscript, (m) => m.read(ref)))).toBe("雨。");
-      expect((yield* library.use(Effect.flatMap(History, (h) => h.versions(ref)))).map((v) => v.words)).toEqual([1]);
-    }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
+        yield* library.open(after.at(-1)!);
+        const ref = { doc, part: "text" } as const;
+        expect(yield* library.use(Effect.flatMap(Manuscript, (m) => m.read(ref)))).toBe("雨。");
+        expect(
+          (yield* library.use(Effect.flatMap(History, (h) => h.versions(ref)))).map((v) => v.words),
+        ).toEqual([1]);
+      }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
 
   it.effect(`keeps the newest ${KEPT_BACKUPS} backups`, () =>
@@ -48,25 +58,33 @@ describe("Backups", () => {
     }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
 
-  it.effect("opening a backup opens a copy beside the book, which keeps working when the book's backups rotate", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const library = yield* Library;
-      const { file } = yield* Book;
-      const doc = yield* addChapter("夜雨");
-      const service = yield* Backups;
-      for (let i = 0; i < KEPT_BACKUPS; i++) {
-        yield* service.backup();
-        yield* TestClock.adjust("1 minute");
-      }
-      const [oldest] = yield* service.list();
+  it.effect(
+    "opening a backup opens a copy beside the book, which keeps working when the book's backups rotate",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const library = yield* Library;
+        const { file } = yield* Book;
+        const doc = yield* addChapter("夜雨");
+        const service = yield* Backups;
+        for (let i = 0; i < KEPT_BACKUPS; i++) {
+          yield* service.backup();
+          yield* TestClock.adjust("1 minute");
+        }
+        const [oldest] = yield* service.list();
 
-      const opened = yield* library.open(oldest!);
-      expect(opened.path).not.toContain(".backups/");
-      expect(opened.path.startsWith(file.replace(/\.bound$/, ""))).toBe(true);
-      expect(yield* fs.exists(opened.path)).toBe(true);
-      yield* library.use(Effect.flatMap(Manuscript, (m) => m.applyChange({ doc, part: "text", base: "", text: "雨。", author: Writer })));
-      expect(yield* library.use(Effect.flatMap(Manuscript, (m) => m.read({ doc, part: "text" })))).toBe("雨。");
-    }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
+        const opened = yield* library.open(oldest!);
+        expect(opened.path).not.toContain(".backups/");
+        expect(opened.path.startsWith(file.replace(/\.bound$/, ""))).toBe(true);
+        expect(yield* fs.exists(opened.path)).toBe(true);
+        yield* library.use(
+          Effect.flatMap(Manuscript, (m) =>
+            m.applyChange({ doc, part: "text", base: "", text: "雨。", author: Writer }),
+          ),
+        );
+        expect(
+          yield* library.use(Effect.flatMap(Manuscript, (m) => m.read({ doc, part: "text" }))),
+        ).toBe("雨。");
+      }).pipe(Effect.provide(BookTestLayer), Effect.scoped),
   );
 });

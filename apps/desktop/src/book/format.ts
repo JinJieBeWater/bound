@@ -81,7 +81,8 @@ export function dayLabel(at: Date, now: Date): string {
 export const timeLabel = (at: Date) => `${pad(at.getHours())}:${pad(at.getMinutes())}`;
 
 /** +1,042 字, −37 字. */
-export const deltaLabel = (delta: number) => `${delta < 0 ? "−" : "+"}${groupDigits(Math.abs(delta))} 字`;
+export const deltaLabel = (delta: number) =>
+  `${delta < 0 ? "−" : "+"}${groupDigits(Math.abs(delta))} 字`;
 
 /** When something was deleted: 刚刚, 5 分钟前, 今天 17:32, 昨天 23:10, 12 月 3 日 — followed by 删除. */
 export function deletedLabel(at: Date, now: Date): string {
@@ -93,4 +94,5 @@ export function deletedLabel(at: Date, now: Date): string {
 }
 
 /** A name as a toast quotes it: past 16 characters it is cut, with an ellipsis. */
-export const clip = (name: string) => ([...name].length > 16 ? `${[...name].slice(0, 16).join("")}…` : name);
+export const clip = (name: string) =>
+  [...name].length > 16 ? `${[...name].slice(0, 16).join("")}…` : name;

@@ -17,7 +17,9 @@ import * as Rows from "./Rows.ts";
  * `BOUND_DATA_DIR`, else the app's folder in the user's Application Support.
  */
 export const DataDir = Config.String("BOUND_DATA_DIR").pipe(
-  Config.orElse(() => Config.map(Config.String("HOME"), (home) => `${home}/Library/Application Support/bound`)),
+  Config.orElse(() =>
+    Config.map(Config.String("HOME"), (home) => `${home}/Library/Application Support/bound`),
+  ),
 );
 
 /** The root database's tables. No real users yet: change this migration in place. */
@@ -48,15 +50,16 @@ const make = Effect.gen(function* () {
     }),
     recent: Effect.fn("Shelf.recent")(function* () {
       const rows = yield* books;
-      return yield* Effect.forEach(
-        rows,
-        (row): Effect.Effect<RecentBook> =>
-          Effect.map(Effect.orElseSucceed(fs.exists(row.path), () => false), (exists) => ({
+      return yield* Effect.forEach(rows, (row): Effect.Effect<RecentBook> =>
+        Effect.map(
+          Effect.orElseSucceed(fs.exists(row.path), () => false),
+          (exists) => ({
             path: row.path,
             title: row.title,
             openedAt: row.opened_at,
             missing: !exists,
-          })),
+          }),
+        ),
       );
     }),
     forget: Effect.fn("Shelf.forget")(function* (path: string) {

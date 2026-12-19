@@ -4,7 +4,10 @@ import process from "process";
 // Runs with `nsh test --target macos` (processes and the network need a real host), with BOUND_SERVER_ENTRY and a
 // throwaway folder as both BOUND_DATA_DIR and BOUND_BOOKS_DIR: the shelf, the books it makes and the screenshots
 // stay in it.
-const dataDir = process.env.BOUND_BOOKS_DIR === process.env.BOUND_DATA_DIR ? process.env.BOUND_DATA_DIR : undefined;
+const dataDir =
+  process.env.BOUND_BOOKS_DIR === process.env.BOUND_DATA_DIR
+    ? process.env.BOUND_DATA_DIR
+    : undefined;
 
 test("the shelf makes a book, opens it in the book window, shows it on the shelf after, and moves it to the Trash and back", async () => {
   if (!dataDir) throw new Error("set BOUND_DATA_DIR and BOUND_BOOKS_DIR to one throwaway folder");
@@ -24,7 +27,8 @@ test("the shelf makes a book, opens it in the book window, shows it on the shelf
   await app.setColorScheme("light");
   await app.window("shelf").screenshot(`${dataDir}/shelf.png`);
   await app.rightClick("id:cover-夜行");
-  if (!app.menu()?.some((item) => item.label === "移到废纸篓")) throw new Error(`menu: ${JSON.stringify(app.menu())}`);
+  if (!app.menu()?.some((item) => item.label === "移到废纸篓"))
+    throw new Error(`menu: ${JSON.stringify(app.menu())}`);
   await app.closeMenu();
   await app.setColorScheme("dark");
   await app.window("shelf").screenshot(`${dataDir}/shelf-dark.png`);
@@ -35,7 +39,9 @@ test("the shelf makes a book, opens it in the book window, shows it on the shelf
   await app.keyboard.press("shift+cmd+o");
   await app.rightClick("id:cover-夜行");
   await app.chooseMenuItem("移到废纸篓");
-  await app.waitUntil(() => !app.shows("id:book-window") && !app.shows("id:cover-夜行"), { timeout: 10000 });
+  await app.waitUntil(() => !app.shows("id:book-window") && !app.shows("id:cover-夜行"), {
+    timeout: 10000,
+  });
   await app.waitUntil(() => app.texts().includes("已将《夜行》移到废纸篓"), { timeout: 10000 });
   // ⌘Z takes it back while the toast shows: the file returns where it was, and opens.
   await app.keyboard.press("mod+z");
@@ -64,13 +70,24 @@ test("the book window: write a chapter's title, outline and text, and find them 
   await app.waitUntil(() => app.texts().includes("当前 25 字"), { timeout: 10000 });
   // ⌘Z and ⇧⌘Z go through the editor's own history.
   await app.type("id:chapter-text", "灯下无人。");
-  await app.waitUntil(() => (app.value("id:chapter-text") ?? "").includes("灯下无人。"), { timeout: 10000 });
+  await app.waitUntil(() => (app.value("id:chapter-text") ?? "").includes("灯下无人。"), {
+    timeout: 10000,
+  });
   await app.keyboard.press("mod+z");
-  await app.waitUntil(() => !(app.value("id:chapter-text") ?? "").includes("灯下无人。"), { timeout: 10000 });
+  await app.waitUntil(() => !(app.value("id:chapter-text") ?? "").includes("灯下无人。"), {
+    timeout: 10000,
+  });
   await app.keyboard.press("shift+mod+z");
-  await app.waitUntil(() => (app.value("id:chapter-text") ?? "").includes("灯下无人。"), { timeout: 10000 });
+  await app.waitUntil(() => (app.value("id:chapter-text") ?? "").includes("灯下无人。"), {
+    timeout: 10000,
+  });
   await app.keyboard.press("mod+z");
-  await app.waitUntil(() => app.texts().includes("当前 25 字") && !(app.value("id:chapter-text") ?? "").includes("灯下无人。"), { timeout: 10000 });
+  await app.waitUntil(
+    () =>
+      app.texts().includes("当前 25 字") &&
+      !(app.value("id:chapter-text") ?? "").includes("灯下无人。"),
+    { timeout: 10000 },
+  );
   // No persistent shelf button in the book window; outline toggle hides and shows the right-hand margin note.
   if (app.count("id:top-shelf") > 0) throw new Error("top-shelf button should not be present");
   await app.setColorScheme("light");
@@ -84,7 +101,9 @@ test("the book window: write a chapter's title, outline and text, and find them 
   await app.waitFor("id:outline-margin", { timeout: 10000 });
   // Narrow window (< 920 main width): the same toggle flips the page to the full outline editor, and Esc returns to prose.
   await app.setViewport(760, 620);
-  await app.waitUntil(() => app.count("id:outline-margin") === 0 && app.shows("id:chapter-text"), { timeout: 10000 });
+  await app.waitUntil(() => app.count("id:outline-margin") === 0 && app.shows("id:chapter-text"), {
+    timeout: 10000,
+  });
   await app.window("book").screenshot(`${dataDir}/book-narrow.png`);
   await app.press("id:outline-toggle");
   await app.waitFor("id:outline-page", { timeout: 10000 });
@@ -96,8 +115,14 @@ test("the book window: write a chapter's title, outline and text, and find them 
   await app.window("book").pressClose();
   await app.press("id:cover-照夜");
   await app.waitFor("id:chapter-text", { timeout: 10000 });
-  await app.waitUntil(() => app.value("id:chapter-text") === "陆衡的宅子在城东，门口两盏灯笼。\n沈砚进门时，席已经摆好了。", { timeout: 10000 });
-  if (app.value("id:chapter-title") !== "夜宴") throw new Error(`title: ${app.value("id:chapter-title")}`);
+  await app.waitUntil(
+    () =>
+      app.value("id:chapter-text") ===
+      "陆衡的宅子在城东，门口两盏灯笼。\n沈砚进门时，席已经摆好了。",
+    { timeout: 10000 },
+  );
+  if (app.value("id:chapter-title") !== "夜宴")
+    throw new Error(`title: ${app.value("id:chapter-title")}`);
 });
 
 test("the table of contents: new chapters and volumes, deleting with 撤销 or ⌘Z, extras", async () => {
@@ -108,8 +133,10 @@ test("the table of contents: new chapters and volumes, deleting with 撤销 or �
   await app.type("id:new-title", "目录");
   await app.press("id:create-book");
   await app.waitFor("id:chapter-text", { timeout: 10000 });
-  const shows = (text: string) => app.waitUntil(() => app.texts().includes(text), { timeout: 10000 });
-  const gone = (text: string) => app.waitUntil(() => !app.texts().includes(text), { timeout: 10000 });
+  const shows = (text: string) =>
+    app.waitUntil(() => app.texts().includes(text), { timeout: 10000 });
+  const gone = (text: string) =>
+    app.waitUntil(() => !app.texts().includes(text), { timeout: 10000 });
   // After a native context menu the test's window takes one press to become key again: spend it on a harmless one.
   const choose = async (label: string) => {
     await app.chooseMenuItem(label);
@@ -167,7 +194,8 @@ test("设定: a lore entry under its category; the home page renames the book an
   await app.type("id:new-title", "照夜");
   await app.press("id:create-book");
   await app.waitFor("id:chapter-text", { timeout: 10000 });
-  const shows = (text: string) => app.waitUntil(() => app.texts().includes(text), { timeout: 10000 });
+  const shows = (text: string) =>
+    app.waitUntil(() => app.texts().includes(text), { timeout: 10000 });
 
   await app.press("id:tab-lore");
   await app.waitFor("id:lore-empty", { timeout: 10000 });
@@ -186,7 +214,8 @@ test("设定: a lore entry under its category; the home page renames the book an
   await app.waitFor("id:home-title", { timeout: 10000 });
   if (app.count("id:top-history") > 0) throw new Error("history icon should hide on home page");
   // One volume: the home page, like the table of contents, shows no volumes.
-  if (app.texts().some((t) => t.startsWith("第一卷"))) throw new Error(`volumes on the home page: ${app.texts()}`);
+  if (app.texts().some((t) => t.startsWith("第一卷")))
+    throw new Error(`volumes on the home page: ${app.texts()}`);
   await app.type("id:home-title", "传");
   await app.type("id:home-synopsis", "被逐出师门的沈砚为洗清弑师的罪名潜入京城。");
   await shows("照夜传");
@@ -209,7 +238,10 @@ test("selecting a lore name in the text: the bar names it, and its card shows th
   await app.type("id:lore-category", "人物");
   await app.type("id:lore-aliases", "陆三");
   // Four lines in the card: with the name on the first line of the page there is no room for the card above it.
-  await app.type("id:lore-text", "府衙通判，四十出头。沈砚师父当年的引荐人，表面温和，说话爱绕圈子。十年前师父出事那晚，他在城外，这件事只有老周知道。爱喝酒，但从不在外人面前喝醉。左手戴一枚旧扳指，是师父送的。想要的东西，他从不开口要。");
+  await app.type(
+    "id:lore-text",
+    "府衙通判，四十出头。沈砚师父当年的引荐人，表面温和，说话爱绕圈子。十年前师父出事那晚，他在城外，这件事只有老周知道。爱喝酒，但从不在外人面前喝醉。左手戴一枚旧扳指，是师父送的。想要的东西，他从不开口要。",
+  );
   await app.press("id:tab-toc");
   await app.press("text:第一章");
   await app.waitFor("id:chapter-text", { timeout: 10000 });
@@ -228,7 +260,9 @@ test("selecting a lore name in the text: the bar names it, and its card shows th
   await app.keyboard.press("mod+i");
   await app.waitFor("id:lore-card", { timeout: 10000 });
   await app.keyboard.press("escape");
-  await app.waitUntil(() => !app.shows("id:lore-card") && app.shows("id:selection-bar"), { timeout: 10000 });
+  await app.waitUntil(() => !app.shows("id:lore-card") && app.shows("id:selection-bar"), {
+    timeout: 10000,
+  });
   await app.keyboard.press("mod+i");
   await app.waitFor("id:lore-card", { timeout: 10000 });
   await app.keyboard.press("enter");
@@ -243,7 +277,8 @@ test("搜索全书 from a selection: the palette finds every place, lists them i
   await app.type("id:new-title", "搜索");
   await app.press("id:create-book");
   await app.waitFor("id:chapter-text", { timeout: 10000 });
-  const shows = (text: string) => app.waitUntil(() => app.texts().some((t) => t.includes(text)), { timeout: 10000 });
+  const shows = (text: string) =>
+    app.waitUntil(() => app.texts().some((t) => t.includes(text)), { timeout: 10000 });
 
   await app.type("id:chapter-title", "告示");
   await app.type("id:chapter-text", "画像");
@@ -273,7 +308,9 @@ test("搜索全书 from a selection: the palette finds every place, lists them i
   // The results take the sidebar: neither 目录 nor 设定 shows.
   if (app.count("id:tab-toc") > 0) throw new Error("the tabs show beside the search results");
   await app.press("text:宫里的画师只给活人画画像。");
-  await app.waitUntil(() => (app.value("id:chapter-text") ?? "").startsWith("老周"), { timeout: 10000 });
+  await app.waitUntil(() => (app.value("id:chapter-text") ?? "").startsWith("老周"), {
+    timeout: 10000,
+  });
   await app.window("book").screenshot(`${dataDir}/search-results.png`);
 
   // The query stays editable and the hits follow it.
@@ -305,12 +342,16 @@ test("history: the chapter's versions in a dialog over its text, closed with 关
   await app.waitUntil(() => app.texts().includes("当前 · +19 字"), { timeout: 10000 });
   if (!app.shows("id:chapter-text")) throw new Error("the history took the text's place");
   await app.window("book").screenshot(`${dataDir}/history.png`);
-  if (app.enabled("id:history-restore")) throw new Error("the current version cannot be restored over itself");
+  if (app.enabled("id:history-restore"))
+    throw new Error("the current version cannot be restored over itself");
   await app.press("id:history-exit");
   await app.waitFor("id:chapter-text", { timeout: 10000 });
   // Back in the text, the caret is where the writer left it.
   await app.type("id:chapter-text", "雨很大。");
-  await app.waitUntil(() => app.value("id:chapter-text") === "雨是从黄昏开始下的。\n沈砚把斗笠压得更低些。雨很大。", { timeout: 10000 });
+  await app.waitUntil(
+    () => app.value("id:chapter-text") === "雨是从黄昏开始下的。\n沈砚把斗笠压得更低些。雨很大。",
+    { timeout: 10000 },
+  );
 });
 
 test("回收站: a deleted chapter is listed with where it was, and 恢复 puts it back", async () => {
@@ -321,7 +362,8 @@ test("回收站: a deleted chapter is listed with where it was, and 恢复 puts 
   await app.type("id:new-title", "回收");
   await app.press("id:create-book");
   await app.waitFor("id:chapter-text", { timeout: 10000 });
-  const shows = (text: string) => app.waitUntil(() => app.texts().some((t) => t.includes(text)), { timeout: 10000 });
+  const shows = (text: string) =>
+    app.waitUntil(() => app.texts().some((t) => t.includes(text)), { timeout: 10000 });
   await app.press("id:sidebar-add");
   await app.waitFor("id:new-chapter", { timeout: 10000 });
   await app.press("id:new-chapter");
@@ -405,11 +447,15 @@ test("⌘F finds in the chapter: Return goes to the next hit, Esc puts the keys 
   await app.keyboard.press("escape");
   await app.waitUntil(() => app.count("id:find-bar") === 0, { timeout: 10000 });
   await app.keyboard.press("mod+x");
-  await app.waitUntil(() => app.value("id:chapter-text") === "陆衡的宅子在城东。\n给自己斟满。", { timeout: 10000 });
+  await app.waitUntil(() => app.value("id:chapter-text") === "陆衡的宅子在城东。\n给自己斟满。", {
+    timeout: 10000,
+  });
   // ⌘G with the bar closed goes on with the same word, to the one hit left.
   await app.keyboard.press("mod+g");
   await app.keyboard.press("mod+x");
-  await app.waitUntil(() => app.value("id:chapter-text") === "的宅子在城东。\n给自己斟满。", { timeout: 10000 });
+  await app.waitUntil(() => app.value("id:chapter-text") === "的宅子在城东。\n给自己斟满。", {
+    timeout: 10000,
+  });
 
   // In the history too; its first Esc closes the bar, the next leaves the history.
   await app.keyboard.press("alt+mod+y");
@@ -439,10 +485,13 @@ test("the page follows the caret while typing, a chapter opened again shows its 
 
   // The caret is at the end of the text: the text's bottom edge is on screen, not above it.
   await app.type("id:chapter-text", "雨是从黄昏开始下的。\n".repeat(60) + "城门口站着画师。");
-  await app.waitUntil(() => {
-    const t = text();
-    return t !== null && t.y < 0 && t.y + t.height > 400 && t.y + t.height <= 820;
-  }, { timeout: 10000 });
+  await app.waitUntil(
+    () => {
+      const t = text();
+      return t !== null && t.y < 0 && t.y + t.height > 400 && t.y + t.height <= 820;
+    },
+    { timeout: 10000 },
+  );
 
   // Opened again after the book was closed, the chapter starts at its top: its text is on screen.
   await app.press("id:sidebar-add");
@@ -454,10 +503,13 @@ test("the page follows the caret while typing, a chapter opened again shows its 
   await app.waitFor("label:第一章", { timeout: 10000 });
   await app.press("label:第一章");
   await app.waitUntil(() => (app.value("id:chapter-text") ?? "").length > 500, { timeout: 10000 });
-  await app.waitUntil(() => {
-    const t = text();
-    return t !== null && t.y > 0;
-  }, { timeout: 10000 });
+  await app.waitUntil(
+    () => {
+      const t = text();
+      return t !== null && t.y > 0;
+    },
+    { timeout: 10000 },
+  );
 
   // A jump to a hit near the end of the chapter scrolls the page to it.
   await app.keyboard.press("mod+k");
@@ -465,10 +517,13 @@ test("the page follows the caret while typing, a chapter opened again shows its 
   await app.type("id:palette >> nth=0", "画师");
   await app.waitFor("id:palette >> text:城门口站着画师。", { timeout: 10000 });
   await app.press("id:palette >> text:城门口站着画师。");
-  await app.waitUntil(() => {
-    const t = text();
-    return t !== null && t.y < 0 && t.y + t.height <= 820;
-  }, { timeout: 10000 });
+  await app.waitUntil(
+    () => {
+      const t = text();
+      return t !== null && t.y < 0 && t.y + t.height <= 820;
+    },
+    { timeout: 10000 },
+  );
   await app.window("book").screenshot(`${dataDir}/jump-far.png`);
 });
 
@@ -483,13 +538,18 @@ test("设置 is one window: ⌘, again brings it back on its page, and the title
 
   // The sidebar's toggle sits beside the book's name; collapsed, both stay at the title bar's start.
   await app.press("id:sidebar-toggle");
-  await app.waitUntil(() => !app.shows("id:tab-toc") && app.shows("id:book-title"), { timeout: 10000 });
+  await app.waitUntil(() => !app.shows("id:tab-toc") && app.shows("id:book-title"), {
+    timeout: 10000,
+  });
   await app.window("book").screenshot(`${dataDir}/book-collapsed.png`);
   await app.press("id:sidebar-toggle");
   await app.waitFor("id:tab-toc", { timeout: 10000 });
   // Its edge drags it wider, as far as 360, and it stays that wide.
   await app.drag("id:sidebar-edge", { x: 200 });
-  await app.waitUntil(() => app.layout("id:sidebar")?.width === 360 && app.storage()["sidebar-width"] === "360", { timeout: 10000 });
+  await app.waitUntil(
+    () => app.layout("id:sidebar")?.width === 360 && app.storage()["sidebar-width"] === "360",
+    { timeout: 10000 },
+  );
 
   await app.keyboard.press("mod+k");
   await app.waitFor("id:palette", { timeout: 10000 });
@@ -505,7 +565,12 @@ test("设置 is one window: ⌘, again brings it back on its page, and the title
   // Asked for again from the book window, it is the same window, still on its page.
   await app.press("id:tab-toc");
   await app.keyboard.press("mod+,");
-  await app.waitUntil(() => app.windowIds().filter((id) => id === "settings").length === 1 && app.texts().includes("查看选中设定"), {
-    timeout: 10000,
-  });
+  await app.waitUntil(
+    () =>
+      app.windowIds().filter((id) => id === "settings").length === 1 &&
+      app.texts().includes("查看选中设定"),
+    {
+      timeout: 10000,
+    },
+  );
 });

@@ -1,5 +1,17 @@
 import type { RecentBook } from "@bound/contracts";
-import { cleanup, effect, reduceMotion, resource, Scroll, signal, Text, token, untracked, View, type ViewRef } from "nsh";
+import {
+  cleanup,
+  effect,
+  reduceMotion,
+  resource,
+  Scroll,
+  signal,
+  Text,
+  token,
+  untracked,
+  View,
+  type ViewRef,
+} from "nsh";
 import { Button as Press } from "nsh/base";
 import { Menu, moveToTrash, revealPath } from "nsh/desktop";
 import { call } from "../client.ts";
@@ -7,7 +19,13 @@ import { clip } from "../book/format.ts";
 import { toastPlain, toastUndo } from "../undo.ts";
 import { toastUpdate, type UpdateNotice } from "../updates.ts";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
@@ -55,12 +73,25 @@ export function titleColumns(title: string, rows: number): string[][] {
  * A cover: grey, the title set top to bottom in Songti from its top right, as shadcn's Avatar fallback is a muted
  * square with text. A book whose file is gone fades and says 找不到; its menu can take it off the shelf.
  */
-function Cover(props: { book: RecentBook; onOpen: () => void; onTrash: () => void; onFocus: (on: boolean) => void }) {
+function Cover(props: {
+  book: RecentBook;
+  onOpen: () => void;
+  onTrash: () => void;
+  onFocus: (on: boolean) => void;
+}) {
   const menu = () =>
     Menu.popup([
-      { label: "在 Finder 中显示", disabled: props.book.missing, onSelect: () => void revealPath(props.book.path) },
+      {
+        label: "在 Finder 中显示",
+        disabled: props.book.missing,
+        onSelect: () => void revealPath(props.book.path),
+      },
       { type: "separator" },
-      { label: props.book.missing ? "从书架移除" : "移到废纸篓", shortcut: "cmd+backspace", onSelect: props.onTrash },
+      {
+        label: props.book.missing ? "从书架移除" : "移到废纸篓",
+        shortcut: "cmd+backspace",
+        onSelect: props.onTrash,
+      },
     ]);
   return (
     <Press
@@ -77,7 +108,9 @@ function Cover(props: { book: RecentBook; onOpen: () => void; onTrash: () => voi
       style={{ boxShadow: surfaceShadow("card") }}
     >
       {/* Pressed, the cover's own grey deepens by the press wash. */}
-      <View class={`absolute inset-0 rounded-md group-active:bg-press ${motionClass("colors", themeMotion.fast)}`} />
+      <View
+        class={`absolute inset-0 rounded-md group-active:bg-press ${motionClass("colors", themeMotion.fast)}`}
+      />
       {titleColumns(props.book.title || "未命名", 8).map((column) => (
         <View class={props.book.missing ? "opacity-35" : ""}>
           {column.map((ch) => (
@@ -86,14 +119,21 @@ function Cover(props: { book: RecentBook; onOpen: () => void; onTrash: () => voi
         </View>
       ))}
       <If when={props.book.missing}>
-        <Text class={`absolute bottom-3.5 left-4 ${type.meta} text-muted-foreground`}>文件缺失</Text>
+        <Text class={`absolute bottom-3.5 left-4 ${type.meta} text-muted-foreground`}>
+          文件缺失
+        </Text>
       </If>
     </Press>
   );
 }
 
 /** The new-book dialog: only the title. The book goes to ~/Documents/bound/, numbered past a name taken. */
-function NewBook(props: { open: boolean; onClose: () => void; onCancel: () => void; onOpen: (path: string) => void }) {
+function NewBook(props: {
+  open: boolean;
+  onClose: () => void;
+  onCancel: () => void;
+  onOpen: (path: string) => void;
+}) {
   const title = signal("");
   const error = signal("");
   const creating = signal(false);
@@ -129,7 +169,13 @@ function NewBook(props: { open: boolean; onClose: () => void; onCancel: () => vo
         </DialogHeader>
         <Field invalid={error() !== ""}>
           <FieldLabel>书名</FieldLabel>
-          <Input value={title()} onValueChange={title.set} onSubmit={create} autoFocus testID="new-title" />
+          <Input
+            value={title()}
+            onValueChange={title.set}
+            onSubmit={create}
+            autoFocus
+            testID="new-title"
+          />
           <If when={error()}>
             <FieldError>{error()}</FieldError>
           </If>
@@ -138,7 +184,12 @@ function NewBook(props: { open: boolean; onClose: () => void; onCancel: () => vo
           <Button variant="secondary" onPress={props.onCancel}>
             取消
           </Button>
-          <Button onPress={create} disabled={title().trim() === ""} pending={creating()} testID="create-book">
+          <Button
+            onPress={create}
+            disabled={title().trim() === ""}
+            pending={creating()}
+            testID="create-book"
+          >
             创建
           </Button>
         </DialogFooter>
@@ -165,13 +216,24 @@ const openFailure = (tag: string | undefined, title: string) =>
 export function Shelf(props: ShelfProps) {
   const books = resource(() => call((c) => c.RecentBooks()), { initialValue: [] });
   const { toast, toaster: Toaster } = createToaster();
-  const reveal = (path: string) => ({ label: "在 Finder 中显示", run: () => void revealPath(path) });
-  const titleOf = (path: string) => clip(books().find((b) => b.path === path)?.title || nameOf(path));
+  const reveal = (path: string) => ({
+    label: "在 Finder 中显示",
+    run: () => void revealPath(path),
+  });
+  const titleOf = (path: string) =>
+    clip(books().find((b) => b.path === path)?.title || nameOf(path));
   const open = (path: string) =>
-    void props.onOpen(path).then(() => hide(path, false)).catch((e: { _tag?: string }) => {
-      toastPlain(toast, openFailure(e._tag, titleOf(path)), e._tag === undefined ? reveal(path) : undefined);
-      books.refetch();
-    });
+    void props
+      .onOpen(path)
+      .then(() => hide(path, false))
+      .catch((e: { _tag?: string }) => {
+        toastPlain(
+          toast,
+          openFailure(e._tag, titleOf(path)),
+          e._tag === undefined ? reveal(path) : undefined,
+        );
+        books.refetch();
+      });
   // A book trashed or taken off stays on the shelf, hidden, while its toast can bring it back; it is forgotten after.
   const away = signal<ReadonlySet<string>>(new Set());
   const hide = (path: string, on: boolean) =>
@@ -187,17 +249,28 @@ export function Shelf(props: ShelfProps) {
     const title = clip(book.title || "未命名");
     if (book.missing) {
       hide(book.path, true);
-      return toastUndo(toast, `已将《${title}》从书架移除`, { what: "从书架移除", run: () => hide(book.path, false) }, forget(book.path));
+      return toastUndo(
+        toast,
+        `已将《${title}》从书架移除`,
+        { what: "从书架移除", run: () => hide(book.path, false) },
+        forget(book.path),
+      );
     }
     // The file goes to the Trash once the toast leaves: macOS lets no app take it back out of ~/.Trash for 撤销.
     void props.onRelease(book.path).then(() => {
       hide(book.path, true);
-      toastUndo(toast, `已将《${title}》移到废纸篓`, { what: "移到废纸篓", run: () => hide(book.path, false) }, () =>
-        moveToTrash(book.path).then(forget(book.path), () => {
-          hide(book.path, false);
-          const where = book.path.startsWith("/Volumes/") ? `无法将外接磁盘上的《${title}》移到废纸篓` : `无法将《${title}》移到废纸篓`;
-          toastPlain(toast, where, reveal(book.path));
-        }),
+      toastUndo(
+        toast,
+        `已将《${title}》移到废纸篓`,
+        { what: "移到废纸篓", run: () => hide(book.path, false) },
+        () =>
+          moveToTrash(book.path).then(forget(book.path), () => {
+            hide(book.path, false);
+            const where = book.path.startsWith("/Volumes/")
+              ? `无法将外接磁盘上的《${title}》移到废纸篓`
+              : `无法将《${title}》移到废纸篓`;
+            toastPlain(toast, where, reveal(book.path));
+          }),
       );
     });
   };
@@ -257,7 +330,11 @@ export function Shelf(props: ShelfProps) {
               </EmptyHeader>
               <EmptyContent class="items-center gap-5">
                 {newBook()}
-                <Button variant="secondary" testID="open-existing" onPress={() => props.setChoosing(true)}>
+                <Button
+                  variant="secondary"
+                  testID="open-existing"
+                  onPress={() => props.setChoosing(true)}
+                >
                   打开…
                 </Button>
               </EmptyContent>
@@ -278,13 +355,18 @@ export function Shelf(props: ShelfProps) {
         }
       >
         <Scroll class="flex-1" contentClass="items-center">
-          <View class="flex-row flex-wrap gap-x-12 gap-y-12 pb-12 pt-(--page-inset)" style={{ width: columns() * COVER + (columns() - 1) * GAP }}>
+          <View
+            class="flex-row flex-wrap gap-x-12 gap-y-12 pb-12 pt-(--page-inset)"
+            style={{ width: columns() * COVER + (columns() - 1) * GAP }}
+          >
             {shown().map((book) => (
               <Cover
                 book={book}
                 onOpen={() => open(book.path)}
                 onTrash={() => remove(book)}
-                onFocus={(on) => (on ? focused.set(book.path) : focused() === book.path && focused.set(undefined))}
+                onFocus={(on) =>
+                  on ? focused.set(book.path) : focused() === book.path && focused.set(undefined)
+                }
               />
             ))}
             {newBook()}

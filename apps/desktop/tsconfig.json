@@ -1,6 +1,14 @@
 {
   "extends": "./.nsh/tsconfig.json",
-  "compilerOptions": { "allowImportingTsExtensions": true, "paths": { "nsh": ["./.nsh/types/nsh/index.d.ts"], "nsh/*": ["./.nsh/types/nsh/*.d.ts"], "*": ["./.nsh/types/*.d.ts"], "@/*": ["./*"] } },
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "paths": {
+      "nsh": ["./.nsh/types/nsh/index.d.ts"],
+      "nsh/*": ["./.nsh/types/nsh/*.d.ts"],
+      "*": ["./.nsh/types/*.d.ts"],
+      "@/*": ["./*"]
+    }
+  },
   "include": ["**/*.ts", "**/*.tsx"],
   "exclude": [".nsh/out"]
 }

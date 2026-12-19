@@ -7,10 +7,14 @@ export class NotABook extends Schema.TaggedError<NotABook>()("NotABook", {
 }) {}
 
 /** Another bound server has this book open. */
-export class BookInUse extends Schema.TaggedError<BookInUse>()("BookInUse", { path: Schema.String }) {}
+export class BookInUse extends Schema.TaggedError<BookInUse>()("BookInUse", {
+  path: Schema.String,
+}) {}
 
 /** A new book needs a path where no file exists yet. */
-export class BookExists extends Schema.TaggedError<BookExists>()("BookExists", { path: Schema.String }) {}
+export class BookExists extends Schema.TaggedError<BookExists>()("BookExists", {
+  path: Schema.String,
+}) {}
 
 export class NoBookOpen extends Schema.TaggedError<NoBookOpen>()("NoBookOpen", {}) {}
 

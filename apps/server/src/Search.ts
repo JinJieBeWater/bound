@@ -18,11 +18,20 @@ const snippet = (line: string, column: number, length: number) => {
   return `${start > 0 ? "…" : ""}${line.slice(start, end)}${end < line.length ? "…" : ""}`;
 };
 
-function findIn(text: string, query: string, at: { doc: string; part: TextPart }, hits: SearchHit[]) {
+function findIn(
+  text: string,
+  query: string,
+  at: { doc: string; part: TextPart },
+  hits: SearchHit[],
+) {
   const needle = query.toLowerCase();
   text.split("\n").forEach((line, n) => {
     const haystack = line.toLowerCase();
-    for (let i = haystack.indexOf(needle); i !== -1 && hits.length < MAX_HITS; i = haystack.indexOf(needle, i + needle.length)) {
+    for (
+      let i = haystack.indexOf(needle);
+      i !== -1 && hits.length < MAX_HITS;
+      i = haystack.indexOf(needle, i + needle.length)
+    ) {
       hits.push({ ...at, line: n, column: i, snippet: snippet(line, i, needle.length) });
     }
   });
@@ -46,12 +55,20 @@ const make = Effect.gen(function* () {
     const hits: SearchHit[] = [];
     if (query.trim() === "") return hits;
     const { volumes } = yield* plan.get();
-    const order = [SYNOPSIS, ...volumes.flatMap((v) => [v.id, ...v.chapters.map((c) => c.id)]), ...(yield* lore.list()).map((e) => e.id)];
+    const order = [
+      SYNOPSIS,
+      ...volumes.flatMap((v) => [v.id, ...v.chapters.map((c) => c.id)]),
+      ...(yield* lore.list()).map((e) => e.id),
+    ];
     const rank = new Map(order.map((doc, i) => [doc, i]));
     const rows = yield* containing(`%${likeLiteral(query)}%`);
     const found = rows
       .filter((row) => rank.has(row.doc))
-      .sort((a, b) => rank.get(a.doc)! - rank.get(b.doc)! || PART_ORDER.indexOf(a.part) - PART_ORDER.indexOf(b.part));
+      .sort(
+        (a, b) =>
+          rank.get(a.doc)! - rank.get(b.doc)! ||
+          PART_ORDER.indexOf(a.part) - PART_ORDER.indexOf(b.part),
+      );
     for (const row of found) {
       findIn(row.body, query, { doc: row.doc, part: row.part }, hits);
       if (hits.length >= MAX_HITS) break;
