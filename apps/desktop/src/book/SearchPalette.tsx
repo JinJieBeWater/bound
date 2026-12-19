@@ -101,6 +101,8 @@ export function SearchPalette(props: SearchPaletteProps) {
 
   return (
     <Overlay onCancel={props.onClose} onPressOutside={props.onClose} class="absolute inset-0 items-center bg-scrim pt-[88px]" style={{ opacity: props.motion.opacity }}>
+      {/* The scrim is not the title bar: the second press of a double click on 搜索全书 would zoom the window. */}
+      <View desktop={{ windowDrag: false }} class="absolute inset-0" />
       <View testID="palette" class="w-[576px] rounded-lg shadow-lg" style={{ transform: props.motion.transform }}>
         <Command
           autoFocus
