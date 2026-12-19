@@ -17,8 +17,7 @@ import { Plus } from "@/components/icons";
 import { Icon } from "@/lib/ui/icons";
 import { motionClass } from "@/lib/ui/motion";
 import { feedback, motion as themeMotion } from "@/lib/ui/theme";
-import { animateLayout, type } from "../look.ts";
-import { entrance } from "../Presence.tsx";
+import { type } from "../look.ts";
 
 export interface ShelfProps {
   /** Open the book at `path` in the book window. */
@@ -56,8 +55,7 @@ export function titleColumns(title: string, rows: number): string[][] {
  * A cover: grey, the title set top to bottom in Songti from its top right, as shadcn's Avatar fallback is a muted
  * square with text. A book whose file is gone fades and says 找不到; its menu can take it off the shelf.
  */
-function Cover(props: { book: RecentBook; delay?: number; onOpen: () => void; onTrash: () => void; onFocus: (on: boolean) => void }) {
-  const fade = props.delay === undefined ? undefined : entrance({ timing: themeMotion.slower, y: 8, delay: props.delay });
+function Cover(props: { book: RecentBook; onOpen: () => void; onTrash: () => void; onFocus: (on: boolean) => void }) {
   const menu = () =>
     Menu.popup([
       { label: "在 Finder 中显示", disabled: props.book.missing, onSelect: () => void revealPath(props.book.path) },
@@ -75,7 +73,6 @@ function Cover(props: { book: RecentBook; delay?: number; onOpen: () => void; on
       onFocusOut={() => props.onFocus(false)}
       focusVisibleStyle={feedback.focusRing()}
       hoverStyle={reduceMotion() ? undefined : { transform: [{ scale: 1.01 }] }}
-      style={fade?.style}
       class={`group aspect-[3/4] w-(--w-cover) flex-row-reverse gap-1 rounded-md border border-border bg-cover p-4 shadow-sm ${motionClass("transform")}`}
     >
       {/* Pressed, the cover's own grey deepens by the press wash. */}
@@ -176,15 +173,13 @@ export function Shelf(props: ShelfProps) {
     });
   // A book trashed or taken off stays on the shelf, hidden, while its toast can bring it back; it is forgotten after.
   const away = signal<ReadonlySet<string>>(new Set());
-  const hide = (path: string, on: boolean) => {
-    animateLayout();
+  const hide = (path: string, on: boolean) =>
     away.update((paths) => {
       const next = new Set(paths);
       if (on) next.add(path);
       else next.delete(path);
       return next;
     });
-  };
   // Forgotten, it stays hidden until it is opened again (from 打开书…), so the shelf never shows it back meanwhile.
   const forget = (path: string) => () => call((c) => c.ForgetBook({ path })).finally(books.refetch);
   const remove = (book: RecentBook) => {
@@ -233,12 +228,6 @@ export function Shelf(props: ShelfProps) {
   const width = signal(0);
   const columns = () => Math.max(1, Math.floor((width() - 64 + GAP) / (COVER + GAP)));
   const shown = () => books().filter((book) => !away().has(book.path));
-  // The first 12 covers stagger in once, as the shelf opens; covers that come and go later move by layout.
-  let staggered = false;
-  effect(() => {
-    if (books.state() === "ready") queueMicrotask(() => (staggered = true));
-  });
-  const delayOf = (i: number) => (staggered || i >= 12 ? undefined : i * 50);
   // A first launch (or a shelf emptied) says what a book is and how to start; the first book brings the grid back.
   const empty = () => books.state() === "ready" && shown().length === 0;
   const newBook = () => (
@@ -289,10 +278,9 @@ export function Shelf(props: ShelfProps) {
       >
         <Scroll class="flex-1" contentClass="items-center">
           <View class="flex-row flex-wrap gap-x-12 gap-y-12 pb-12 pt-(--page-inset)" style={{ width: columns() * COVER + (columns() - 1) * GAP }}>
-            {shown().map((book, i) => (
+            {shown().map((book) => (
               <Cover
                 book={book}
-                delay={delayOf(i)}
                 onOpen={() => open(book.path)}
                 onTrash={() => remove(book)}
                 onFocus={(on) => (on ? focused.set(book.path) : focused() === book.path && focused.set(undefined))}

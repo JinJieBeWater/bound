@@ -40,7 +40,7 @@ export interface SearchPaletteProps {
   /** Goes to `hit`, selecting its `length` characters in a chapter's text. */
   onJump: (hit: SearchHit, length: number) => void;
   onListAll: (query: string, hits: ReadonlyArray<SearchHit>) => void;
-  /** Its entrance and exit (`Presence`): the scrim takes the fade, the panel the rise. */
+  /** Its entrance and exit (`Presence`): the scrim takes the fade, the panel the scale. */
   motion: Motion;
 }
 

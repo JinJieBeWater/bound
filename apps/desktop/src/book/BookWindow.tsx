@@ -5,7 +5,7 @@ import { currentWindow, Menu } from "nsh/desktop";
 import { call, watch } from "../client.ts";
 import { createToaster } from "@/components/ui/toast";
 import { chapterLabel, chineseNumber, clip, volumeLabel } from "./format.ts";
-import { animateLayout, sidebarGround, type } from "../look.ts";
+import { sidebarGround, type } from "../look.ts";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ListItem } from "@/components/ui/list-item";
@@ -15,7 +15,7 @@ import { FilePlus, FolderPlus, History, PanelLeft, Plus, Search, TextAlignStart 
 import { motionClass } from "@/lib/ui/motion";
 import { Toggle } from "@/components/ui/toggle";
 import { motion as themeMotion } from "@/lib/ui/theme";
-import { Appear, Presence } from "../Presence.tsx";
+import { Presence } from "../Presence.tsx";
 import { feedback } from "@/lib/ui/theme";
 import { ChapterEditor } from "./ChapterEditor.tsx";
 import type { Find } from "./find.ts";
@@ -104,7 +104,6 @@ export function BookWindow(props: BookWindowProps) {
   effect(() => {
     const update = updates();
     if (update === undefined) return;
-    if (update._tag === "Full" && untracked(plan) !== undefined) animateLayout();
     plan.update((p) => applyUpdate(p, update));
   });
 
@@ -239,7 +238,6 @@ export function BookWindow(props: BookWindowProps) {
   };
   const toggleOutline = () => {
     if (chapterShown() === undefined) return;
-    animateLayout();
     if (wide()) marginOpen.update((on) => !on);
     else narrowOutline.update((on) => !on);
   };
@@ -472,7 +470,6 @@ export function BookWindow(props: BookWindowProps) {
     onPanResponderGrant: (e) => {
       from = props.sidebarWidth();
       if (!lastRelease.moved && e.timestamp - lastRelease.at < 400) {
-        animateLayout();
         props.setSidebarWidth(280, true);
       }
     },
@@ -551,46 +548,40 @@ export function BookWindow(props: BookWindowProps) {
           </If>
           <If when={tab() === "toc" ? plan() : undefined}>
             {(p) => (
-              <Appear class="flex-1">
-                <Toc
-                  plan={p()}
-                  current={current()?.id}
-                  onOpen={open}
-                  onNewChapter={newChapter}
-                  onChapterMenu={chapterMenu}
-                  onVolumeMenu={volumeMenu}
-                  onFocusVolume={focusedVolume.set}
-                  naming={naming()}
-                  focusCurrent={fromSearch()}
-                  onNamed={named}
-                />
-              </Appear>
+              <Toc
+                plan={p()}
+                current={current()?.id}
+                onOpen={open}
+                onNewChapter={newChapter}
+                onChapterMenu={chapterMenu}
+                onVolumeMenu={volumeMenu}
+                onFocusVolume={focusedVolume.set}
+                naming={naming()}
+                focusCurrent={fromSearch()}
+                onNamed={named}
+              />
             )}
           </If>
           <If when={tab() === "search" ? plan() : undefined}>
             {(p) => (
               <Each of={resultList()} key={(r) => r}>
                 {(r) => (
-                  <Appear class="flex-1" timing={themeMotion.base}>
-                    <SearchResults
-                      plan={p()}
-                      query={r().query}
-                      hits={r().hits}
-                      onJump={jump}
-                      onBack={() => {
-                        fromSearch.set(true);
-                        tab.set("toc");
-                      }}
-                    />
-                  </Appear>
+                  <SearchResults
+                    plan={p()}
+                    query={r().query}
+                    hits={r().hits}
+                    onJump={jump}
+                    onBack={() => {
+                      fromSearch.set(true);
+                      tab.set("toc");
+                    }}
+                  />
                 )}
               </Each>
             )}
           </If>
           <If when={tab() === "lore"}>
-            <Appear class="flex-1">
-              <LoreTab entries={lore() ?? []} current={view().kind === "lore" ? (view() as { id: string }).id : undefined} onOpen={openLore} onMenu={loreMenu} />
-            </Appear>
+            <LoreTab entries={lore() ?? []} current={view().kind === "lore" ? (view() as { id: string }).id : undefined} onOpen={openLore} onMenu={loreMenu} />
           </If>
           <View testID="sidebar-edge" {...resize.panHandlers} style={{ cursor: "col-resize" }} class="absolute bottom-0 right-0 top-0 w-1.5" />
         </View>
@@ -692,7 +683,7 @@ export function BookWindow(props: BookWindowProps) {
           {titleRow()}
         </View>
       </If>
-      <Presence when={props.palette() !== undefined ? plan() : undefined} enter={{ timing: themeMotion.base, y: 8, scale: 0.97 }} exit={themeMotion.fast}>
+      <Presence when={props.palette() !== undefined ? plan() : undefined} enter={{ scale: 0.98 }} exit={themeMotion.fast}>
         {(p, fade) => (
           <SearchPalette
             motion={fade}

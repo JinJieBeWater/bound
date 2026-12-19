@@ -77,16 +77,16 @@ Something that is on (the 章纲 switch, the lore name in the selection bar) is 
 | Token | Duration | Use |
 |---|---|---|
 | `instant` | 120 | Hover grounds, colour changes, overlays leaving |
-| `fast` | 180 | Press, control states, the selection bar appearing, chapter cross-fade |
-| `base` | 240 | The current ground sliding, chevrons, layout changes, toasts, ⌘K |
-| `slow` | 360 | Dialogs opening |
-| `slower` | 500 | Covers staggering in when the bookshelf opens |
+| `fast` | 180 | Press, control states, the selection bar, ⌘K and dialogs opening |
+| `base` | 240 | The current ground sliding, chevrons, folds, toasts |
+| `slow`, `slower` | 360, 500 | Not used |
 
+- Only what the writer calls up over the page moves: ⌘K, dialogs, menus, the selection bar, toasts. Pages, chapters, tabs, the margin outline and list rows change in place, as in T3 Code.
 - Entering eases out, moving between two places eases in-out, and leaving eases in. Leaving is faster than entering.
-- Offsets are 4, 8 and 16. Entering starts from a scale of 0.97.
+- Entering starts from a scale of 0.98, with no offset; a toast slides in from its edge.
 - Nothing repaints continuously.
 - With Reduce Motion on, transitions finish at once, with no offset or scale. Layout changes jump.
-- A page, chapter or tab's content that takes the place fades in (`Appear`); an overlay that comes and goes keeps itself through its exit (`Presence`). Both are in `src/Presence.tsx`.
+- An overlay that comes and goes keeps itself through its exit with `Presence` (`src/Presence.tsx`).
 
 ## Words
 

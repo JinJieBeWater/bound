@@ -1,7 +1,6 @@
 import { SYNOPSIS, type Plan, type PlanVolume } from "@bound/contracts";
 import { Scroll, signal, Text, token, View } from "nsh";
 import { Input } from "nsh/base";
-import { Appear } from "../Presence.tsx";
 import { Separator } from "@/components/ui/separator";
 import { call } from "../client.ts";
 import { useText } from "./ChapterEditor.tsx";
@@ -42,7 +41,7 @@ export function HomePage(props: { plan: Plan }) {
     later(() => call((c) => c.RenameBook({ title: value.trim() })));
   };
   return (
-    <Appear class="flex-1">
+    <View class="flex-1">
       <TopBar />
       <Scroll fadingEdgeLength={{ start: token("fade"), end: token("fade") }} class="flex-1" contentClass="items-center px-6">
         <View testID="home" class={`${column()} pb-24`}>
@@ -68,6 +67,6 @@ export function HomePage(props: { plan: Plan }) {
           </If>
         </View>
       </Scroll>
-    </Appear>
+    </View>
   );
 }

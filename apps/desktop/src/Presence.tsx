@@ -1,39 +1,24 @@
-import { cleanup, createMotion, effect, signal, untracked, View, type JSX, type Motion } from "nsh";
+import { cleanup, createMotion, effect, signal, untracked, type JSX, type Motion } from "nsh";
 import { motion as themeMotion, type Timing } from "@/lib/ui/theme";
 
-// The motion inventory's entrances and exits (document/desktop-ui, 「动效清单」), each from the theme's five steps.
+// A floating surface's entrance and exit (document/desktop-ui, 「动效清单」): pages, tabs and lists change in place.
 // Reduced motion finishes them at once: `createMotion` plays nothing then.
 
-/** How a view comes in: from transparent, `y` points below where it rests (negative: above) and at `scale`, after
- * `delay` (a stagger's step). */
+/** How a surface comes in: from transparent and at `scale`. */
 export interface Entrance {
   timing?: Timing;
-  y?: number;
   scale?: number;
-  delay?: number;
 }
 
-/** A motion that brings its view in as it mounts (淡入, and a page's 交叉淡入): bind its `style`. */
-export function entrance(e: Entrance = {}): Motion {
+function entrance(e: Entrance = {}): Motion {
   const t = e.timing ?? themeMotion.fast;
   return createMotion({
     enter: {
-      keyframes: { opacity: [0, 1], ...(e.y ? { translateY: [e.y, 0] } : {}), ...(e.scale ? { scale: [e.scale, 1] } : {}) },
+      keyframes: { opacity: [0, 1], ...(e.scale ? { scale: [e.scale, 1] } : {}) },
       duration: t.duration,
       easing: t.timingFunction,
-      delay: e.delay,
     },
   });
-}
-
-/** A view that comes in as it mounts: what a page, a chapter or a tab's content does when it takes the place. */
-export function Appear(props: Entrance & { class?: string; testID?: string; tooltip?: JSX.Element; children?: JSX.Element }) {
-  const motion = entrance(props);
-  return (
-    <View testID={props.testID} class={props.class} tooltip={props.tooltip} style={motion.style}>
-      {props.children}
-    </View>
-  );
 }
 
 /**

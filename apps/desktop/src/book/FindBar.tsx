@@ -22,7 +22,7 @@ export interface FindBarProps {
 export function FindBar(props: FindBarProps) {
   const find = props.find;
   let input: InputRef | undefined;
-  const fade = createMotion({ enter: { keyframes: { opacity: [0, 1], translateY: [-4, 0] }, duration: motion.fast.duration, easing: motion.fast.timingFunction } });
+  const fade = createMotion({ enter: { keyframes: { opacity: [0, 1] }, duration: motion.fast.duration, easing: motion.fast.timingFunction } });
   let closing = false;
   const close = () => {
     if (closing) return;

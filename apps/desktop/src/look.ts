@@ -54,8 +54,8 @@ export const column = () => `${columnWidth()} pt-(--page-inset)`;
 /** The sidebar's ground: the system material, or an opaque grey when the writer turned it off. */
 export const sidebarGround = () => (prefs()?.translucentSidebar === false ? "bg-sidebar-solid" : "bg-sidebar");
 
-/** Rows moving for the next change (a volume folding, a chapter added or gone, the sidebar going): base unless said,
- * and none with reduced motion. */
+/** Rows moving for the next change the writer asked for (a volume or category folding, the lore card growing): base
+ * unless said, and none with reduced motion. */
 export function animateLayout(timing = themeMotion.base) {
   if (!reduceMotion()) LayoutAnimation.configureNext(LayoutAnimation.create(timing.duration, "easeInEaseOut", "opacity"));
 }

@@ -1,11 +1,9 @@
 import type { Plan, Trash } from "@bound/contracts";
 import { computed, List, resource, signal, Text, token, View, type ViewRef } from "nsh";
-import { Appear } from "../Presence.tsx";
-import { motion as themeMotion } from "@/lib/ui/theme";
 import { call } from "../client.ts";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft } from "@/components/icons";
-import { animateLayout, column, columnWidth, type } from "../look.ts";
+import { column, columnWidth, type } from "../look.ts";
 import { TopBar } from "./TopBar.tsx";
 import { deletedLabel, volumeLabel } from "./format.ts";
 
@@ -51,7 +49,6 @@ export function TrashPage(props: { plan: () => Plan; lore: () => unknown; onExit
     const items = rows().filter((r) => !("section" in r));
     const at = items.findIndex((r) => r.key === restored.id);
     const next = items[at + 1] ?? items[at - 1];
-    animateLayout();
     gone.update((set) => new Set(set).add(restored.id));
     queueMicrotask(() => (next ? buttons.get(next.key) : exit)?.focus());
     void call((c) => c.RestoreDeleted({ id: restored.id })).then(() => {
@@ -99,7 +96,7 @@ export function TrashPage(props: { plan: () => Plan; lore: () => unknown; onExit
   });
 
   return (
-    <Appear testID="trash" class="flex-1" timing={themeMotion.base}>
+    <View testID="trash" class="flex-1">
       <TopBar>
         <View class={`${columnWidth()} flex-1 flex-row items-center`}>
           <Button
@@ -127,9 +124,7 @@ export function TrashPage(props: { plan: () => Plan; lore: () => unknown; onExit
               回收站
             </Text>
             <If when={empty()}>
-              <Appear class="mt-4">
-                <Text class={`${type.ui} text-muted-foreground`}>回收站为空</Text>
-              </Appear>
+              <Text class={`mt-4 ${type.ui} text-muted-foreground`}>回收站为空</Text>
             </If>
           </View>
         }
@@ -153,6 +148,6 @@ export function TrashPage(props: { plan: () => Plan; lore: () => unknown; onExit
           </Each>
         )}
       </List>
-    </Appear>
+    </View>
   );
 }

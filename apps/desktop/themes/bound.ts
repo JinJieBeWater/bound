@@ -98,8 +98,9 @@ export const bound = defineTheme({
     slow: { duration: 360, easing: "out-cubic" },
     slower: { duration: 500, easing: "out-cubic" },
     presets: {
-      popoverEnter: { fromScale: 0.97, fromY: 0, timing: "fast" },
-      dialogEnter: { fromScale: 0.97, fromY: 10, timing: "slow" },
+      // Floating surfaces come in as T3 Code's do: a quick fade from 0.98, no travel.
+      popoverEnter: { fromScale: 0.98, fromY: 0, timing: "fast" },
+      dialogEnter: { fromScale: 0.98, fromY: 0, timing: "fast" },
       indicatorGlide: { timing: "base" },
       press: { timing: { duration: 180, easing: "soft-settle" } },
       themeSwitch: { kind: "none", duration: 0 },
